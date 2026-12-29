@@ -1,0 +1,167 @@
+import XCTest
+
+/// Real touches on a simulator, in the demo with invented music. With PICTURES set to a folder, each step leaves one there.
+@MainActor final class TouchTests: XCTestCase {
+    private var app: XCUIApplication!
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    override func setUp() async throws { continueAfterFailure = false; XCUIDevice.shared.orientation = .portrait }
+    override func tearDown() async throws { picture("last"); app?.terminate(); XCUIDevice.shared.orientation = .portrait }
+
+    private func launch(_ arguments: String...) {
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES"] + arguments
+        app.launch()
+    }
+    private func picture(_ name: String) {
+        let shot = XCUIScreen.main.screenshot()
+        if let folder = ProcessInfo.processInfo.environment["PICTURES"] { try? shot.pngRepresentation.write(to: URL(filePath: folder).appending(path: "\(isPad ? "pad" : "phone")-\(name).png")) }
+    }
+    private func text(_ start: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
+    private func see(_ start: String, _ seconds: Double = 8, line: UInt = #line) { XCTAssertTrue(text(start).waitForExistence(timeout: seconds), "no “\(start)”", line: line) }
+    private func tap(_ button: String, line: UInt = #line) {
+        let b = app.buttons[button].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "no button “\(button)”", line: line); b.tap()
+    }
+    /// The simulator explains its keyboard once.
+    private func keyboard() { let b = app.buttons["Continue"]; if b.waitForExistence(timeout: 1.5) { b.tap() } }
+    private func startTyping() {
+        let field = app.textFields["line"], button = app.buttons["Add a song"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8) || button.waitForExistence(timeout: 3))
+        // The search page takes the keyboard by itself. A tap while it slides in would hit a key.
+        if field.exists { if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() } } else { button.tap(); XCTAssertTrue(field.waitForExistence(timeout: 4)) }
+        keyboard()
+    }
+
+    func testAddAndTakeBack() {
+        launch("-open", "playlist:Sunday")
+        see("8 songs"); picture("playlist")
+        startTyping()
+        app.textFields["line"].typeText("salt bin")
+        tap("Add Salt Bin")
+        see("Added as number 9"); picture("typing")
+        tap("Undo")
+        see("Add taken back"); see("8 songs")
+        tap("Done")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Shuffle"].waitForExistence(timeout: 4), "the head should be back")
+    }
+
+    func testRemoveBySwipe() {
+        launch("-open", "playlist:Sunday")
+        see("Sem pressa")
+        text("4, Sem pressa").swipeLeft()
+        tap("Remove")
+        see("Removed 1 song"); see("7 songs")
+    }
+
+    func testMoveInPlaylist() {
+        launch("-open", "playlist:Sunday")
+        see("8 songs")
+        tap("More")
+        let entry = app.buttons["Move and Remove Songs"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 4)); entry.tap()
+        let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
+        XCTAssertTrue(handles.firstMatch.waitForExistence(timeout: 4)); picture("moving")
+        drag(handles, 2, to: 0)
+        see("Moved 1 song"); see("1, The Milking Bell"); picture("moved")
+        XCTAssertTrue(wait { self.text("2, Dimanche").exists && self.text("3, Glasshouse Weather").exists })
+        // Once more, downwards and without a pause.
+        drag(handles, 0, to: 3)
+        see("4, The Milking Bell"); see("1, Dimanche")
+        XCTAssertTrue(wait { self.text("1, Dimanche").frame.minY < self.text("4, The Milking Bell").frame.minY && self.text("4, The Milking Bell").frame.minY < self.text("5, Blue Hour").frame.minY })
+    }
+
+    /// Without the handles: picked up by a long press, as for dragging it into another list.
+    func testMoveByLongPress() {
+        launch("-open", "playlist:Sunday")
+        see("8 songs")
+        let end = text("1, Dimanche").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.1))
+        text("3, The Milking Bell").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).press(forDuration: 0.9, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
+        see("Moved 1 song"); see("1, The Milking Bell")
+    }
+
+    func testQueue() {
+        launch("-open", "queue")
+        see("Rest of Drive"); picture("queue")
+        let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
+        XCTAssertTrue(handles.firstMatch.waitForExistence(timeout: 4))
+        // Third queued song to the top, then the first one of the rest into the queue.
+        drag(handles, 2, to: 0)
+        sleep(1)
+        XCTAssertTrue(wait { self.text("Voicemail From a Tunnel").frame.minY < self.text("Canal Lights").frame.minY })
+        drag(handles, 3, to: 1)
+        see("4 songs"); picture("queue-moved")
+    }
+
+    func testPlayer() {
+        launch("-open", "playlist:Sunday")
+        see("8 songs"); see("Salt Year")
+        app.buttons.matching(NSPredicate(format: "label == 'Now Playing' OR label BEGINSWITH 'Salt Year, Vesper'")).firstMatch.tap()
+        see("Playing from"); see("Next: 赤いポスト"); picture("player")
+        tap("Next Song")
+        see("Next: Canal Lights"); picture("player-next")
+        text("FLAC").tap(); see("In your library"); picture("player-sound")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        tap("Close")
+        XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4))
+    }
+
+    func testSearchPlaysNext() {
+        launch("-open", "search")
+        startTyping(); app.textFields["line"].typeText("okafor")
+        tap("Play next")
+        see("Plays next"); picture("search")
+        tap("Add to Queue"); tap("Add to queue")
+        see("Added to the queue, after 4 songs")
+    }
+
+    func testNewPlaylist() throws {
+        launch("-open", "home")
+        if isPad { throw XCTSkip("the iPad names it on a page of its own") }
+        see("Sunday Morning"); picture("home")
+        let f = app.textFields["New playlist"]; f.tap(); keyboard(); f.typeText("Rainy Trams\n")
+        XCTAssertTrue(app.textFields["line"].waitForExistence(timeout: 5))
+        app.textFields["line"].typeText("dimanche"); tap("Add Dimanche")
+        see("Added as number 1"); picture("new")
+        tap("Done"); tap("Library"); see("Artists"); picture("library")
+        text("Albums, 32").tap(); see("Hedgerow Hymns"); picture("albums")
+        text("Hedgerow Hymns").tap(); see("The Milking Bell"); picture("album")
+    }
+
+    func testAcross() throws {
+        guard isPad else { throw XCTSkip("the iPad turns, the phone's player does in its own picture") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-open", "playlist:Sunday")
+        see("8 songs"); picture("across")
+        let before = text("5, Blue Hour").frame.minX
+        startTyping()
+        app.textFields["line"].typeText("salt")
+        tap("Add Salt Bin"); see("Added as number 9"); picture("across-typing")
+        XCTAssertEqual(text("7, Symphony").frame.minX, before, "the playlist stays where it is")
+        tap("Done")
+        XCTAssertTrue(app.textFields["line"].waitForNonExistence(timeout: 4), "Done should close the results")
+        tap("Show Sidebar")
+        see("Up next"); picture("across-sidebar")
+        text("Now Playing").tap(); see("Playing from"); picture("across-player")
+    }
+
+    func testLargeText() {
+        launch("-open", "playlist:Sunday", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        see("8 songs"); picture("large")
+        app.terminate(); launch("-open", "player", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL", "-theme", "dark")
+        see("Playing from"); sleep(1); picture("large-player")
+        XCTAssertTrue(app.buttons["Next Song"].firstMatch.isHittable)
+    }
+
+    /// Lets go past the middle of the other row; on the middle, above and below are equally right.
+    private func drag(_ handles: XCUIElementQuery, _ from: Int, to: Int) {
+        let end = handles.element(boundBy: to).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from > to ? 0.1 : 0.9))
+        handles.element(boundBy: from).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: end)
+    }
+    private func wait(_ what: @escaping () -> Bool) -> Bool {
+        let end = Date.now + 5
+        while Date.now < end { if what() { return true }; RunLoop.current.run(until: .now + 0.1) }
+        return what()
+    }
+}

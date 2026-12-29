@@ -15,14 +15,30 @@
 		A10000000000000000000065 /* MockServer in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000045 /* MockServer */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000080 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000007;
+			remoteInfo = needle;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* needle.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = needle.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000081 /* TouchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TouchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000003 /* needle */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = needle;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000082 /* TouchTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TouchTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -48,6 +64,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000003 /* needle */,
+				A10000000000000000000082 /* TouchTests */,
 				A10000000000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -56,6 +73,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000002 /* needle.app */,
+				A10000000000000000000081 /* TouchTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -91,6 +109,25 @@
 			productReference = A10000000000000000000002 /* needle.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A10000000000000000000083 /* TouchTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000084;
+			buildPhases = (
+				A10000000000000000000085 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000086 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000082 /* TouchTests */,
+			);
+			name = TouchTests;
+			productName = TouchTests;
+			productReference = A10000000000000000000081 /* TouchTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -119,6 +156,7 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000007 /* needle */,
+				A10000000000000000000083 /* TouchTests */,
 			);
 		};
 /* End PBXProject section */
@@ -141,7 +179,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000085 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000086 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000007 /* needle */;
+			targetProxy = A10000000000000000000080 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000020 /* Debug */ = {
@@ -235,6 +288,38 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000087 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle.touchtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = needle;
+			};
+			name = Debug;
+		};
+		A10000000000000000000088 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle.touchtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = needle;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -252,6 +337,15 @@
 			buildConfigurations = (
 				A10000000000000000000022 /* Debug */,
 				A10000000000000000000023 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000084 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000087 /* Debug */,
+				A10000000000000000000088 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
