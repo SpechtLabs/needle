@@ -52,6 +52,7 @@ extension MockNavidrome {
         let cover: CatalogueFile.Cover?
         if kind == "al-", let album = library.album(rest) {
             cover = album.source.cover
+            if cover != nil, let d = Covers.jpeg(artist: album.source.artist, title: album.source.title, size: r.value("size").flatMap(Int.init) ?? 600) { return HTTPResponse(type: "image/jpeg", body: d) }
         } else if kind == "ar-", let artist = library.artist(rest) {
             cover = artist.albumIDs.compactMap(library.album).compactMap(\.source.cover).first
         } else if kind == "pl-", let playlist = state.with({ $0.writes.playlists.first { $0.id == rest } }) {

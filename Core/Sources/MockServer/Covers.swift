@@ -4,7 +4,20 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum Covers {
-    /// The one place that draws a sleeve. Nil gives the picture a server shows for an album that has none.
+    private static let index: [String: String] = Bundle.module.url(forResource: "covers", withExtension: "json").flatMap { try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: $0)) } ?? [:]
+
+    /// The drawn sleeve of an invented album, if there's one.
+    static func jpeg(artist: String, title: String, size: Int) -> Data? {
+        guard let name = index["\(artist) | \(title)"],
+              let url = Bundle.module.url(forResource: name, withExtension: "jpg") ?? Bundle.module.url(forResource: name, withExtension: "jpg", subdirectory: "covers"),
+              let s = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: min(max(size, 16), 800)] as CFDictionary) else { return nil }
+        let d = NSMutableData(), to = CGImageDestinationCreateWithData(d, UTType.jpeg.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(to, i, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(to) ? d as Data : nil
+    }
+
+    /// Draws a plain sleeve for albums without a drawn one. Nil gives the picture a server shows for an album that has none.
     static func png(_ cover: CatalogueFile.Cover?, size: Int) -> Data {
         let side = CGFloat(min(max(size, 16), 1500))
         let space = CGColorSpace(name: CGColorSpace.sRGB)!

@@ -131,10 +131,11 @@ private func signal(_ spec: AudioSpec, rate: Int, from: Int, count: Int) -> [Flo
         }
         let cover = try #require(albums.compactMap(\.coverArt).first)
         let (data, response) = try await load(client.coverArtURL(id: cover, size: 120))
-        #expect(response.value(forHTTPHeaderField: "Content-Type") == "image/png")
+        #expect(response.value(forHTTPHeaderField: "Content-Type") == "image/jpeg")
         #expect(try width(data) == 120)
         let bare = try #require(albums.first { $0.coverArt == nil })
-        #expect(try width(await load(client.coverArtURL(id: "al-\(bare.id)")).0) == 600)
+        let (placeholder, plain) = try await load(client.coverArtURL(id: "al-\(bare.id)"))
+        #expect(try width(placeholder) == 600 && plain.value(forHTTPHeaderField: "Content-Type") == "image/png")
         let unknown = try await load(client.coverArtURL(id: "al-nope")).0
         #expect(String(decoding: unknown, as: UTF8.self).contains("Artwork not found"))
     }
