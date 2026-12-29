@@ -1,217 +1,392 @@
-# needle: UX research
+# needle: UX research, second round
 
-Research for needle, a native player (one SwiftUI app for macOS 26, iOS 26 and iPadOS 26) for one person's own library on a Navidrome server: a few thousand songs, mostly FLAC. Written on 2026-12-29, before anything was drawn. It proposes no visual design.
+Written on 2026-12-29. It replaces the first round, which git keeps. The first round assumed that people sit down with whole albums, and the design that came of it made the album the unit of everything. The owner looked at the prototype and wrote:
 
-## How to read this
+> This is not how one listens music. I typically listen to playlists not albums. I look up individual songs I want to play next. I want to either build a playlist or build an ad-hoc queue of songs with "play next" (inserts at the top of the stack) and "add to queue" (inserts at the bottom of the stack). If a playlist is going, or an album? The order is: currently playing / -------- / play next marker / add to queue marker / -------- / rest of playlist or album
 
-Findings carry an ID (L3, P7, R2, A4, X1) so the closing sections can point back at them. What a source says is plain text with a link. What I conclude from it starts with **So:** and is mine, not the source's.
+That message outranks everything below. Albums stay supported; they're one more thing you can start.
 
-Two marks on sources. *(read)* means I downloaded the page and read its text. *(snippet)* means I only saw a search engine's summary, so check the wording before reusing it. Apple's pages were read from their JSON. The strength of each source is named where it matters: a study, a survey, a vendor's own numbers, a review, or a forum post.
+**How to read this.** What a source says is plain text with a link. *(read)* means I read the page's text, *(snippet)* means I only saw a search engine's summary. What I conclude starts with **So:**. If you have five minutes, read sections 11 to 13: the tasks, the testable requirements with the exact queue rules, and the decisions that are yours. This document proposes no screens.
 
-## 1. How people listen
+**What the library says today** (counted read-only): a few hundred albums and a few thousand songs. The app's sign-in sees no playlists, plays, stars or ratings. Many song titles occur more than once, some songs have several artists, a good number of titles aren't in Latin script, and the longest is far wider than any row. So playlists start from nothing and get made in needle, and there's no history to lean on. Since this document's first version the owner has decided that playlists are written to the Navidrome server, so every device has them. Nothing else is written: no stars, ratings, plays or scrobbles.
 
-| ID | Source | Strength | What it says |
+## 1. What the first round had in front of it and didn't use
+
+Its own table held the answer. Kamalzadeh, Baur and Möller's [survey of 222 people with owned collections](https://archives.ismir.net/ismir2012/paper/000373.pdf) *(read)* found that the preferred way to start listening was "a prepared playlist or folder of songs" (29%), ahead of picking an artist, album or genre (22%) and shuffle (19%). The same paper cites an older study in which "I search for a single song" was the second most liked way to play, says the median respondent kept 2 to 4 playlists, and ends on a line that describes the owner's queue: "there seems to be an inherent impulsiveness in the choice of music. That is, at any point during a session of listening, the listener might want to steer the experience to a new direction." Deezer's [survey](https://newsroom-deezer.com/2020/01/over-half-admit-to-listening-to-less-albums-in-last-five-years/) in that table had almost 40% favouring playlists against 9% for albums.
+
+The first round read these and built on the second-place answer. The sample is old and mostly engineers, which happens to resemble this owner more than it resembles the public.
+
+## 2. Building a playlist
+
+After the first version of this document the owner decided: "The playlists should be written to the Navidrome server. But the UX for building a playlist should be a top notch experience." So this is the centre of the research, and section 3 covers what writing to the server brings with it.
+
+### How people build one
+
+Cunningham, Bainbridge and Falconer ([ISMIR 2006](https://archives.ismir.net/ismir2006/paper/000085.pdf), *read*; 13 interviews plus forum posts, small and old) describe the path. It starts with an occasion or a mood and a few songs that "pop into the head". Then comes a walk through the collection for candidates. One contributor: "I always pick twice as much music as I need [...] then force myself to start winnowing things down." Arranging follows, and it can take "anywhere from an hour to a week". Personal playlists get reused many times and therefore mostly play shuffled, though three people wanted pairs of songs kept together. People keep notes on paper because the software has no place for them. One participant couldn't remove a single wrong song on her player and had to delete the whole list.
+
+In Kamalzadeh's survey mood was the top factor in making playlists. Android Central describes the other common way in: "Trying to build a playlist by adding songs to the queue and seeing how they sound in the mix?" ([article](https://www.androidcentral.com/spotify-add-queue), *read*).
+
+### Who does each part best, and where they fail
+
+| Part of the path | Best I found | Where others fail |
+|---|---|---|
+| Keeping the playlist in view while you look for songs | iTunes 11's Add To, which put the playlist in a column on the right while you browsed the library and dragged into it ([reviews](https://www.engadget.com/2013-02-07-itunes-101-making-playlists-in-itunes-11.html), *snippet*; [OSXDaily](https://osxdaily.com/2012/12/03/make-new-playlists-add-songs-to-existing-playlists-easily-with-itunes-11/), *read*). Music's Open in New Window, which a user describes as their way to build playlists and variations of them. Swinsian lists "Separate playlist windows" ([site](https://swinsian.com/), *read*) | Open in New Window broke in macOS 26 ([Apple community](https://discussions.apple.com/thread/256160510), *snippet*). On phones nobody keeps the playlist in view |
+| Adding many songs without losing your place | A selection on the Mac. Music has a key for it, "Create a playlist from a selection of songs", Shift-Command-N ([shortcuts](https://support.apple.com/guide/music/mus1019/mac), *read*) | Spotify on a phone: "every time I try to add a song to my Spotify playlist it puts me back to the search screen again. Then I have to put in the same artist again" ([thread](https://community.spotify.com/t5/Android/Having-Trouble-Efficiently-Creating-Playlists/td-p/4896792), *read*). And: "you have to click 4-5 times through the pop up menus for each song" ([idea](https://community.spotify.com/t5/Live-Ideas/Select-multiple-songs-to-add-to-a-playlist-at-once-from-anywhere/idc-p/7012510), *read*) |
+| Hearing a song before deciding | DJ software. In rekordbox "you just click around the waveform in the preview player", without loading the song and without it counting as played ([quoted on Serato's forum](https://serato.com/forum/discussion/1564574), *read*). djay previews from the library list "while keeping the music moving" ([manual](https://help.algoriddim.com/user-manual/djay-ios/music-library/advanced/previewing), *read*) | The same quote on doing it the slow way: you "settle" for a song "because I got bored repeatedly loading tracks". I found no listening app that previews without replacing what plays |
+| Adding the song that's playing | Apple Music in iOS 26.4: one song, several playlists ticked in one go ([MacRumors](https://www.macrumors.com/how-to/ios-add-songs-multiple-playlists-music/), *read*) | A user with 600 playlists found the picker tedious ([Apple community](https://discussions.apple.com/thread/4596992), *snippet*) |
+| Knowing what's already in | Nothing I could confirm. Spotify reportedly swaps its plus for a tick (search summary), which shows the need more than a way to meet it | Reports conflict on whether Apple and Spotify warn about duplicates at all |
+| Ordering | Music on the Mac treats the playlist's own order as one sort among others, and dragging works only in that one ([Apple community](https://discussions.apple.com/thread/253323607), *snippet*). Spotify's guide states the same rule (*read*) | Music on the Mac stopped scrolling the list while you drag past its edge ([Apple community](https://discussions.apple.com/thread/256141210), *snippet*). A Spotify user with hundreds of songs: "Seems crazy to me that I have to scroll to the bottom of my playlist to play the track I just added" |
+| From the queue to a playlist | Symfonium and YouTube Music save a queue | Spotify and Apple don't (section 4) |
+| Keys | A foobar2000 interface: Enter plays, Ctrl+Enter queues, from the search box ([Columns UI](https://columns-ui.readthedocs.io/en/stable/playlist-view/keyboard-shortcuts.html), *read*) | foobar2000 has no built-in key for "send to this playlist" ([forum](https://hydrogenaudio.org/index.php/topic,112826.0.html), *snippet*); MusicBee's wiki names dragging and the context menu only (*snippet*) |
+
+I couldn't read the manuals of rekordbox, MusicBee or Swinsian; what's above is their sites, forum quotes and search summaries.
+
+### What a top experience takes
+
+**So: one playlist is the target.** The slow part everywhere is naming the playlist again for every song. iTunes 11, the separate window and Swinsian all solve it the same way: you say once where songs go, and then every song is one action away. While a playlist is the target, each song row anywhere in needle adds to it in one step and shows whether the song is already in. The target stays the target until the owner ends it, across search, albums, artists, the queue and a restart.
+
+**So: the playlist stays in view where there's room.** On the Mac and a wide iPad it sits beside the library, so a song lands where you drop it and you see the list grow. On the phone there's no room for two lists, so a bar names the target and counts what went in, one tap away from the list itself.
+
+**So: adding never moves you.** The query stays, the scroll position stays, the selection moves to the next row. Twenty songs from one artist are twenty presses, or one selection and one press.
+
+**So: a preview is a second, short playback that touches nothing.** The current song, the queue, the source and history stay as they are, and the music comes back at the second it left. With one output the music has to pause for it; DJ tools avoid that only because they have a second output for headphones. The preview needs a way to jump into the middle of a song, since the first ten seconds of many songs say little. This is the one part with no model in a listening app, so the design has to try it on people.
+
+**So: removing is as cheap as adding.** People overpick and cut. One step, several songs at once, undone with one step.
+
+**So: order is yours, and moving is more than dragging.** A drag works for ten songs. In a list of 300, a drag to the top is a long trip, so "move to top", "move to bottom" and moving a whole selection are needed, and the list scrolls while you drag.
+
+**So: coming back weeks later is a different task.** One song, no target set. From Now Playing or a search row it's "add to playlist", with the playlists used last on top and a field that filters them by typing.
+
+**So: the playlist can carry a note.** The server stores a comment per playlist (section 3), which is the place for "for long drives" that Cunningham's people kept on paper.
+
+### The steps it may take
+
+A step is one tap, click, key or gesture; typing counts as one.
+
+| Part | iPhone | Mac |
+|---|---|---|
+| New playlist, named, set as target | 3 | 2 |
+| Add a song from a list to the target | 1 | 1 |
+| Search for a song and add it | 3 the first time, 2 after | 2, with the cursor already in the field |
+| Add 20 songs from one list | 20, or 3 with a selection | 3 |
+| Preview a song and return to the music | 1, press and let go | 1, a key held or toggled |
+| Add the playing song to the target | 1 | 1 |
+| Add the playing song to another playlist, weeks later | 3 | 3 |
+| Save the queue as a playlist | 3 | 3 |
+| Move one song | 1 drag | 1 drag, or 1 key per row |
+| Move a selection to the top | 3 | 2 |
+| Remove a song; take it back | 1; 1 | 1; 1 |
+
+## 3. Playlists on the server
+
+### What the server can and can't do
+
+From the [OpenSubsonic documentation](https://opensubsonic.netlify.app/docs/endpoints/updateplaylist/) *(read)* and Navidrome's public source ([handlers](https://github.com/navidrome/navidrome/blob/master/server/subsonic/playlists.go), [logic](https://github.com/navidrome/navidrome/blob/master/core/playlists/playlists.go), *read*, the current main branch, which may differ from the installed version). Nothing was sent to the owner's server.
+
+- `createPlaylist` makes a playlist from a name and a list of songs. Called with an existing playlist's ID it replaces that playlist's whole song list.
+- `updatePlaylist` changes the name, the comment and the public switch, adds songs at the end, and removes songs by their position.
+- There's no call to move a song or to insert one at a place. A new order means sending the whole list again. Symfonium does the same, by clearing and re-adding ([forum](https://support.symfonium.app/t/navidrome-paylist-not-updated-by-symfonium/6789), *snippet*).
+- Nothing checks what the list looked like before. A playlist carries a `changed` time and no version, so a device with an old copy that sends a whole list wipes what another device added in between, without an error.
+- Removing by position has the same weakness: if the list changed elsewhere, position 12 is another song.
+- Duplicates: nothing in the code I read rejects the same song twice. Not tested.
+- Covers: the server makes one from up to four album covers. A custom cover can be uploaded in Navidrome's web page only ([options](https://www.navidrome.org/docs/usage/configuration/options/), *read*); the API needle uses has no call for it.
+- Only the owner may change a playlist. OpenSubsonic adds `readonly`, which Navidrome sets for smart playlists, for other people's playlists and for playlists it keeps in step with a file. For those, "clients should hide or disable UI actions that modify the playlist". A smart playlist's songs come from rules: "the list of tracks is read-only" ([docs](https://www.navidrome.org/docs/usage/features/smart-playlists/), *read*).
+- New playlists are private. Public ones are visible to every user of the server.
+
+### What goes wrong elsewhere
+
+A Spotify user made a playlist on a plane: "When I turned Spotify back into online mode my playlist had dissappeared." A moderator: "It might not be possible to retrieve the original playlist you've created in Offline mode" ([thread](https://community.spotify.com/t5/Android/Closed-ongoing-issue-Offline-changes-to-playlists-disappear-when/m-p/5310627), *read*). Another reordered a playlist on a laptop in the air; after landing, the phone came online and "the playlist on my computer reverted to the old version that was on my Android phone" ([thread](https://community.spotify.com/t5/Your-Library/2nd-Device-Overwrites-Playlist/m-p/5322717), *read*). An Apple Music user reports added songs that vanish after reopening the playlist ([thread](https://discussions.apple.com/thread/256302374), *snippet*).
+
+**So:** both failures are the same one. The app treated its last full copy as the truth and sent it. With this API needle can make exactly that mistake, because the only way to reorder is to send everything.
+
+**So:** the device keeps what the owner *did* (added this song, removed that entry, moved these, renamed), and the last list it got from the server. To sync it fetches the server's list, applies the pending changes to that, and writes the result. Songs added on two devices then both survive. A change that only adds at the end goes out as an add, which can't overwrite anything.
+
+**So:** two devices writing within the same few seconds can still collide, since the server offers no way to say "only if unchanged". needle reads the playlist back after each write and repairs it if something is missing. That's a limit of the API and the document shouldn't hide it.
+
+**So:** what the owner sees is their change, at once, online or not. A playlist with changes that haven't gone out says so in words in one place, and says nothing when it's in step. A failure that isn't about the network (the playlist was deleted elsewhere, or it's read-only) is said plainly, and the local copy is kept until the owner decides.
+
+**So:** a playlist that can't be edited still plays, queues and downloads like any other. It says whose it is or that it's a smart playlist, the editing controls are absent, and "Duplicate" makes an own copy that can be changed.
+
+**So:** deleting is the one action with no way back on the server. It asks first. Undo can rebuild the playlist from the device's copy, as a new one.
+
+## 4. The queue
+
+### How others do it, against the owner's order
+
+The owner's order has three parts: the song that's playing, then the songs they added by hand, then the rest of whatever was started. I'll call the middle part the **queue** and the last part the **source**.
+
+| Player | What it does | Fits? |
+|---|---|---|
+| Spotify | Three sections: Now playing, "Next in queue" for what you added, "Next from" for the playlist. Added songs "have priority" ([Spotify's explainer](https://community.spotify.com/forum/en/kb/articles/807-how-does-the-play-queue-work), *read*) | The same three parts, which shows the order works at scale. Nothing else here is worth copying: there's one action only, Add to Queue. A request for a second one is still a "Live Idea", and one commenter counts eleven years of asking ([thread](https://community.spotify.com/t5/Live-Ideas/Queue-Queue-to-Next-or-Last/idi-p/120484), *read*) |
+| Apple Music | One list. Play Next goes "right after the song that's playing", Add to Queue goes to "the bottom of your music queue" ([iPhone](https://support.apple.com/en-us/109336), *read*, March 2026). On the Mac: "When the album finishes, Music resumes playing the playlist" ([Mac guide](https://support.apple.com/guide/music/musb1e6d1c76/mac), *read*) | Half. Play Next fits. Add to Queue lands behind the rest of the playlist, so a song added during a 300-song playlist plays hours later |
+| Plex, Plexamp | Play Next goes after the current song, a second one in front of the first. Add to Up Next goes "at the end of customizations you've already made". Where that is depends on whether you started the album with its Play button or by tapping a song in it ([Plex's article](https://support.plex.tv/articles/202188298-play-queues/), *read*) | The right rule, hidden behind a distinction the article itself says behaves "subtly differently" |
+| Amperfy | Its code keeps a user queue and a context queue, each with insert and append ([source](https://github.com/BLeeEZ/amperfy/blob/master/AmperfyKit/Player/PlayQueueHandler.swift), *read*) | Yes in the model. I didn't see the app |
+| foobar2000 | A playback queue apart from the playlist that plays first; afterwards the playlist goes on ([Hydrogenaudio](https://hydrogenaud.io/index.php/topic,112840.0.html), *snippet*) | Yes in the model. Seeing the queue needs an add-on |
+| Symfonium | Play next and Queue. Starting something new makes a new queue and keeps the old one, up to 15. A queue can be saved as a playlist ([docs](https://docs.symfonium.app/wiki/other/multiple-media-queues/), *read*) | A different answer to a lost queue: keep them all |
+| Roon | A developer on requests for more verbs: "we've gone down this road before… it gets crazy", followed by six of them ([forum](https://community.roonlabs.com/t/new-queue-options/210837), *read*) | A warning. Two adding verbs and Play are enough |
+| Doppler | Play Next and Play Later in the context menu, Clear in Up Next ([docs](https://brushedtype.co/docs/doppler/add-to-queue), *read*) | Unknown. The docs don't say where Play Later lands |
+
+Tidal, YouTube Music, Swinsian and Narjo: I found nothing I could read that states their rules.
+
+### What people get angry about
+
+- **One wrong tap destroys the queue.** "I accidentally tap on a song title and it plays [...] Then my whole queue that I've spent all night adding to disappears!" Another in the same thread: "No 'control-z' function so massive time lost." A third: tapping the last song in the queue "DELETES all songs before it" ([Spotify community](https://community.spotify.com/t5/iOS-iPhone-iPad/Queue-lost-when-accidentally-selecting-a-song/td-p/4975465), *read*). Apple and Jellyfin have the same thread ([Apple](https://discussions.apple.com/thread/255735718), *snippet*; [Jellyfin](https://forum.jellyfin.org/t-change-clicking-on-song-behavior-in-search), *read*). Apple's answer is a question: play something outside the queue and "you'll see an option to clear your music queue" (iPhone page above).
+- **Starting another playlist clears it.** "I usually queue up a few songs and then go to another playlist to continue after those are over" ([Spotify community](https://community.spotify.com/t5/Android/Queue-clears-out-when-playing-another-playlist/td-p/5899128), *read*).
+- **A song brings its album along.** In Plexamp, playing one search result queues the rest of its album. Told to use Play Next, a user answers that the three-dot menu for it is "annoying and forgettable" ([forum](https://forums.plex.tv/t/plexamp-queue-behavior/905508), [forum](https://forums.plex.tv/t/plexamp-is-perfect-except/919083), *read*).
+- **Played songs vanish.** In Spotify a queued song is gone once it has played, and Previous doesn't go back to it ([Android Central](https://www.androidcentral.com/spotify-add-queue), *read*).
+- **You can't see all of it, or reach it.** Plexamp shows about a dozen upcoming songs; people with "huge playlists" can't remove one further down ([forum](https://forums.plex.tv/t/revamp-plexamps-up-next-section/764584), *read*). In Spotify the queue button exists only on the Now Playing screen (thread above).
+- **It can't be kept.** Saving the queue as a playlist has been asked of Spotify for years ([idea](https://community.spotify.com/t5/Live-Ideas/Queue-Playlist-from-current-Queue/idi-p/1586088), *read*) and of Apple ([thread](https://discussions.apple.com/thread/254711041), *snippet*). YouTube Music has it ([TechRadar](https://techradar.com/news/youtube-music-is-bringing-an-incredibly-useful-feature-to-android), *read*).
+
+**So:** the owner's order is sound, and it's the one model that answers the oldest complaint in this field. Because Add to Queue goes to the bottom of your own songs and not to the end of everything, several songs added in a row play in the order you added them and still play before the playlist goes on. Spotify's users have asked for exactly that for more than a decade.
+
+**So:** nearly every complaint is about losing something without having asked. The rules in section 12 follow from one sentence: nothing you added goes away unless you remove it, and every change can be taken back.
+
+**So:** tapping a song has to mean one predictable thing. My reading of the owner's message is that a song found by search is an interjection. It plays, and what was going on continues afterwards. A song tapped inside a playlist starts that playlist from there.
+
+## 5. Finding one song and doing something with it
+
+- Spotify's researchers found that 65% of music searches are "focused": the person wants one particular thing. Focused searchers type longer queries, take longer, and pick results further down the list ([Li et al., WWW 2019](https://pchandar.github.io/files/papers/Li2019.pdf), *read*). Streaming users, a vendor's own study.
+- Apple: "If search is important, give it a primary position", and search as people type. A search tab can open straight into the field with the keyboard up, which Apple recommends "to help people quickly find what they need" ([Searching](https://developer.apple.com/design/human-interface-guidelines/searching), [Search fields](https://developer.apple.com/design/human-interface-guidelines/search-fields), *read*).
+- Acting on a result. Symfonium has a swipe each way for Play next and Queue (docs). Apple: a context menu is "hidden by default, so people might not know it's there", so its items must exist in the main interface too ([Context menus](https://developer.apple.com/design/human-interface-guidelines/context-menus), *read*).
+- Keyboard. A foobar2000 interface gives the search box Enter for play, Ctrl+Enter for the queue, and the arrow keys to move through results while the cursor stays in the field ([Columns UI](https://columns-ui.readthedocs.io/en/stable/playlist-view/keyboard-shortcuts.html), *read*). Spotify's desktop users have an open request for a queue key ([idea](https://community.spotify.com/t5/Live-Ideas/Desktop-Keyboard-Hotkey-to-queue-Track-s/idi-p/57441), *read*). Apple's Music lists Command-F for search and no key at all for Play Next ([shortcuts](https://support.apple.com/guide/music/mus1019/mac), *read*); it offers dragging a song "to the top center of the Music window" (Mac guide).
+- Spotlight in macOS 26 runs actions that apps supply through App Intents, with short typed codes for them ([Apple newsroom](https://www.apple.com/newsroom/2025/06/macos-tahoe-26-makes-the-mac-more-capable-productive-and-intelligent-than-ever/), *snippet*).
+
+**So:** search is this person's main tool and gets the best place on every device. Results lead with songs. With 416 repeated titles, a row needs artist, album and length to tell two songs apart, and the search has to match words across title and artist together.
+
+**So:** the adding actions sit on the result row, and using one changes nothing else. The query stays, the list stays, the music goes on. Then adding five songs is five times "type, act".
+
+**So:** on the Mac the whole thing works without the mouse. No studied convention exists for the keys, so the design has to choose them and show them in the menus.
+
+I found no study on telling apart same-titled songs in results, and none on how people queue from search on a phone. Both conclusions are mine.
+
+## 6. The start screen
+
+Evidence is thin here. I found no study of start screens for a personal library. What there is: people start with a prepared list and want few decisions (Kamalzadeh); Apple says "Restore the previous state when your app restarts so people can continue where they left off" ([Launching](https://developer.apple.com/design/human-interface-guidelines/launching), *read*); and the first round found that the pile of recently used things is the oldest piece of collection furniture.
+
+**So, on day one:** there are no playlists and no history, and hundreds of albums the owner doesn't browse by. What's true and useful then is search, the whole library to walk through, and one sentence on how a playlist comes to be. Shelves for things that don't exist yet would be decoration.
+
+**So, after three months:** the same screen, now led by where the music stopped and by the owner's playlists, most recently played first. Each part appears when it has content.
+
+## 7. Now Playing in a mixed playlist
+
+Thin again. No study; one [forum thread](https://en.community.sonos.com/controllers-music-services-229131/how-do-i-identify-what-apple-music-playlist-is-playing-6928138) *(snippet)* of someone who couldn't tell which playlist was playing. From the first round: mobile listeners skip about half of all plays ([Lamere](https://musicmachinery.com/2014/05/02/the-skip/)), so the next song is always near.
+
+**So:** in a playlist the cover, the artist and the title all change every four minutes. They are the content. The album becomes a detail you can follow. Three questions need an answer without a tap: what is this, what's it playing from, and what comes next.
+
+**So:** the progress bar is the system's kind: one line, time gone on the left, time left on the right. The owner's first question about the old prototype was what its bar was. Any control that draws that question has failed.
+
+**So:** the honest sound line matters more than before, since a mixed playlist can go from FLAC to MP3 between two songs. The library has no loudness tags, so needle can't even out volume between albums and shouldn't pretend to.
+
+## 8. iPhone, iPad and Mac
+
+| | iPhone | iPad | Mac |
 |---|---|---|---|
-| L1 | Kamalzadeh, Baur, Möller, [A survey on music listening and management behaviours](https://archives.ismir.net/ismir2012/paper/000373.pdf), ISMIR 2012 *(read)* | Survey, 222 people, 73% male, 95% computing or engineering. Old and skewed, but about owned collections: the median was 2,540 songs | To start listening, 29% preferred "a prepared playlist or folder of songs", 22% "picking an artist, album, or genre", 19% "a shuffle on your whole collection". Radio, song after song and recommendations got 8%, 5% and 4%. Familiar songs won for every activity. People wanted control over mood but "prefer a minimal amount of interaction in general". Among the difficulties with their library apps they listed "lack of support in remembering old favourites" |
-| L2 | Cunningham, Jones, Jones, [Organizing digital music for use](https://archives.ismir.net/ismir2004/paper/000221.pdf), ISMIR 2004 *(read)* | Ethnography of CD and MP3 collections, qualitative | "The most frequently observed emergent structure is a small stack of CDs that are currently receiving a large amount of use." The last played disc goes on top and the others drift down until the owner prunes the stack. A cover "can be more quickly recognized than its title". Spines "are a sparse source of information, giving only the artist and title". Guests get invited to browse the collection and pick |
-| L3 | Paul Lamere, [The Skip](https://musicmachinery.com/2014/05/02/the-skip/), 2014 *(read)* | Spotify's own play data, written up in a blog by an employee. Streaming catalogue, not owned music | 24.14% of plays are abandoned in the first five seconds and 48.6% before the song ends. Mobile listeners skip more (51.1%) than desktop listeners (40.1%) |
-| L4 | Deezer, [album listening survey](https://newsroom-deezer.com/2020/01/over-half-admit-to-listening-to-less-albums-in-last-five-years/), 2020 *(read)* | Vendor press release, 8,000 people in four countries | 54% listen to fewer albums than 5 to 10 years ago. 9% favour albums, almost 40% playlists. 36% play an album's tracks in order. 94% call audio quality important for listening to a full album |
-| L5 | Sanfilippo et al., [Do the shuffle](https://pmc.ncbi.nlm.nih.gov/articles/PMC7004375/), PLOS One 2020 *(read)* | Study, 397 people who shuffled their own device library | People describe their own tracks by how they sound and by artist, album and genre more than by feelings, and they keep music "because they like it". It cites Heye and Lamont: shuffle was the largest category (35%) among people listening while travelling |
-| L7 | [MacRumors thread, 2015](https://forums.macrumors.com/threads/8-4-downloaded-music-stops-playing-when-signal-drops.1896802) *(read)*; [Spotify idea thread](https://community.spotify.com/t5/Live-Ideas/Prioritise-Offline-Playback-When-Connectivity-Is-Poor/idi-p/7011683) *(snippet)*; [Plex forum, 2020](https://forums.plex.tv/t/plexamp-full-offline-controls-and-support/575495) *(read)* | Forum posts. Anecdotes, but the same story on three services | A downloaded album kept stopping on the subway as the signal came and went: "why stop playback if the connection is unavailable?" Spotify users report the app hanging on downloaded music when the connection is poor, with airplane mode as the fix. A Plexamp user asks for a rolling cache of what they played before plus the next tracks fetched ahead: "It's very rare I'd like to bother my personal time on what I would need to download offline on my phone" |
-| L8 | Wikipedia, [Gapless playback](https://en.wikipedia.org/wiki/Gapless_playback) *(read)* | Encyclopedia | Gaps annoy listeners where tracks run into each other: "some classical music (opera in particular), progressive rock, concept albums, electronic music, and live recordings with audience noise between tracks" |
+| Finding a song | Search tab that opens with the keyboard up | The same, or Command-F with a keyboard | Command-F, arrows, a key per action |
+| Adding | A control on the row, a swipe as the shortcut, the menu as the full list | Those, plus dragging into the queue | Keys, the context menu, dragging; several rows with Shift and Command |
+| Seeing what's next | One step from the mini player | Beside the content when the window is wide | Can stay open beside the search results |
+| Taking it back | Undo offered where the change happened; the system's undo gestures | Both | Command-Z, named in the Edit menu |
+| Building playlists | A bar names the target; every row adds in one tap | The target beside the library, dragging between them | The target beside the library, keys, selections, dragging |
 
-**So:** picking an album and "just play something" are both normal ways in, and in the one survey of collections this size (L1) the second is about a fifth of listening. Neither is the edge case.
+Apple on undo: "Let people undo multiple times", and on the Mac people "expect to find undo and redo at the top of the Edit menu" ([Undo and redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo), *read*). The rules and the words are the same on all three devices. What differs is the hand.
 
-**So:** the "recently played" pile is the oldest piece of collection furniture there is (L2), and forgetting old favourites is a complaint with a citation (L1). A player for a fixed library has two jobs that pull apart: get me back to the stack, and show me what I've neglected.
+Siri and Spotlight really help in two places: "play my playlist" when the hands are busy, and Play Next from the Mac's Spotlight without bringing needle forward. Neither is needed on day one.
 
-**So:** skipping is constant, more so on a phone (L3). Next has to be instant and must never wait for the network. People want little interaction (L1), so the default after any single tap has to be good.
+## 9. Taste: Apple Music's flows without its clutter
 
-**So:** on a train the failure people report isn't missing music. It's a player that asks the network first when the file is already on the device (L7). Nobody wants to plan downloads.
+The owner on the two big players: "I hate and I mean passionately hate the Spotify UI and UX. [...] It's so tasteless. The Apple Music UX is better buy the ui is so cluttered." They didn't say which parts are cluttered. Everything below about *what* the clutter is, is my reading and not their words.
 
-I found nothing solid on listening at home through good headphones as its own situation: no study, only audiophile forum talk. The nearest facts are L4 (quality matters for whole albums, vendor survey), L8, and the sound-quality complaints in section 2.
+So Spotify appears in this document as a witness: its help pages state rules and its forum holds complaints. No screen or flow of needle should be modelled on it. Apple Music is the nearer reference for how things work (the action names, the mini player, the queue that resumes the playlist, ticking several playlists), and the thing to avoid is how much stands on its screens.
 
-## 2. What players get right and wrong
+Sourced evidence for the clutter is thin. TechRadar reports on the iOS 26.4 redesign under a headline that has users "begging for simplicity" ([article](https://www.techradar.com/audio/apple-music/apple-musics-5-new-upgrades-are-just-what-the-platform-needs-to-one-up-spotify-but-its-new-ui-has-users-begging-for-simplicity), *read*). 9to5Mac: since pages take their colours from the cover, "screens can be very bright at night" ([article](https://9to5mac.com/2026/03/31/the-new-adaptive-apple-music-design-draws-complaints-from-dark-mode-users/), *read*). Mac users object to the "huge unused blank space" and to controls that moved ([Apple community](https://discussions.apple.com/thread/256141210), *snippet*).
 
-"Cassette" is ambiguous. Navidrome's [apps page](https://www.navidrome.org/apps/) *(read)* lists Cassette, an open-source Subsonic client for iPhone, iPad and Mac, and separately Tape Deck, which plays albums as tapes with turning reels. I took the brief to mean the first; it's the one in the table.
+The rest is an inventory from my knowledge of the app, held against the 12 tasks in section 11. I didn't run Apple Music for this, so the next agent should check it against screenshots.
 
-| ID | App | Gets right | Gets wrong, or users complain |
+| Screen | What stands there that the 12 tasks don't need |
+|---|---|
+| Tabs and sidebar | Home, New, Radio and the Store serve a subscription catalogue. For an own library they're three or four places with nothing of the owner's in them |
+| Search | A wall of category tiles before you type, a switch between the catalogue and the library, and results that lead with a mixed "top results" block |
+| Song row | Besides cover, title and artist: a favourite star, a download or cloud mark, an explicit mark and a "more" button, on every row whether or not they say anything |
+| Playlist page | Cover-tinted page colours, a description, sharing and collaboration controls, and suggested songs under the list |
+| Queue | History, the queue and AutoPlay in one scroll, with a row of mode buttons on top |
+| Now Playing | Star, "more", lyrics, output, queue and volume all permanent, around artwork that may move |
+
+**So:** the clutter has two sources. One is the catalogue business, which needle doesn't have, so those parts simply don't exist here. The other is marks and buttons that are shown always and mean something rarely. The second kind is the one needle could repeat without noticing: its own candidates are the sound format, the "on this device" state, the sync state and the "in the target" mark.
+
+**So:** the rule that follows is about rest and exception. A row at rest shows what identifies the song. A mark appears when it says something that isn't the normal case. Controls that aren't one of the 12 tasks live in the menu. Section 12 turns this into checks.
+
+## 10. What holds from the first round, and what falls
+
+**Holds.** Honest sound in neutral words, which now changes per song. Offline: the disk before the server, no separate Downloads place, the library always there to browse; fetching ahead now follows the real order, queue first. Native first, with Apple's rules for glass, tab bars, sidebars, menus and the accessibility findings. The family traits: one accent with one meaning, plain sentences, system controls, evidence over decoration. The slop list. No panels for credits or lyrics the tags don't have. Read-only towards the server, with playlists now the one exception. The session survives a restart. Skipping is instant and has no animation. Every gesture also lives in a menu.
+
+**Falls.** The strip drawn to scale, in every role it had. The queue that holds records instead of songs. "Lately" as a stack of records, as the start. The album page and its transition as the heart of the app; the album page stays, as an ordinary place. The special page for one-song albums. "Play Later", and the interrupted record that waits underneath. Playing a neglected record when the queue runs out, as a default. And the test for "one strong idea": whatever it becomes, it can't be something the owner has to ask about.
+
+## 11. The tasks, by how often
+
+The order is my estimate, since there's no usage data yet. A step is one tap, click, key or gesture; typing a query counts as one. The steps of building a playlist are in section 2.
+
+| # | Task | iPhone | Mac |
 |---|---|---|---|
-| P1 | Apple Music | The MiniPlayer above the tab bar is Apple's own model for the iOS 26 tab accessory (see A2). Lossless labels exist | The lossless logo stays on while playing to AirPods ([Apple Community](https://discussions.apple.com/thread/255030220), *snippet*), though Apple's own [support page](https://support.apple.com/en-us/118295) *(read)* says "Bluetooth connections aren't lossless". On the Mac it doesn't switch the output's sample rate to match the file ([Apple Community](https://discussions.apple.com/thread/256138473), *snippet*). Queue: "Play Next" lands in unexpected places and an old queue comes back first ([Apple Community](https://discussions.apple.com/thread/255966163), *snippet*). In macOS 26 the controls moved to the bottom, and Up Next and History became one scrolling list ([Apple Community](https://discussions.apple.com/thread/256135938), *snippet*). TechCrunch on Apple's own iOS 26 press image: "it's difficult to make out the artist's name in its light gray font on a translucent bar" ([TechCrunch](https://techcrunch.com/2025/06/10/love-it-or-hate-it-apples-new-liquid-glass-design-is-getting-mixed-reviews), *read*) |
-| P2 | Apple Music Classical | Search by work, composer and recording, which reviewers called a real advance ([TidBITS](https://tidbits.com/2023/03/29/apple-music-classical-mostly-plays-the-right-chords/), *read*). Version 2.0 added album booklets ([MacRumors](https://www.macrumors.com/2024/09/24/apple-music-classical-2-full-album-booklets/), *snippet*) | At launch it was iPhone only and couldn't download for offline use; readers called an iPhone-only first-party app "inexcusable" (TidBITS comments, *read*). The booklets are PDFs you can't export (*snippet*). I didn't check its current state |
-| P3 | Plexamp | Pre-caching "because sometimes life brings you through tunnels", loudness levelling, gapless, an album's birthday as a reason to replay it ([plex.tv](https://www.plex.tv/plexamp/), *read*). The badge shows the stream that's really playing: "FLAC 44/16" at home, "Opus 128" on cellular ([forum](https://forums.plex.tv/t/plexamp-music-quality-confusion/696236), *read*) | The same thread: the threshold and the target bitrate live in two settings screens, and a cached FLAC queue kept playing as FLAC on cellular, so the user thought the badge was wrong. Album badges show the highest format of a mixed album; the developer: "not something which is common enough" ([forum](https://forums.plex.tv/t/bug-in-plexamp-the-badge-for-format-bit-depth-and-sample-rate-doesnt-account-for-mixed-formats/918056), *read*). Offline: no search of downloads, the home screen fails without the server, playlists cap at 24 hours of downloads; the developer: "Offline isn't intended for storing your entire library" ([forum](https://forums.plex.tv/t/plexamp-offline-functionality-broken/879294), *read*) |
-| P4 | Doppler | For owned files. Albums and artists first, a real Mac app with sidebar, an upcoming-tracks panel on the right, and "common actions are available in a right-click menu throughout the app" ([MacStories, 2021](https://www.macstories.net/reviews/doppler-for-mac-offers-an-excellent-album-and-artist-focused-listening-experience-for-your-owned-music-collection/), *read*) | No server: music is copied to each device with a helper app. I found no statement on how it shows quality |
-| P5 | Marvis Pro | Home is built from sections the user defines, each with its own sort rule, and you drag an album onto a drop zone to queue it ([MacStories](https://www.macstories.net/reviews/marvis-review-the-ultra-customizable-apple-music-client/), *read*, an early review) | The reviewer: the Now Playing gesture "feels unrefined", the look is "overly bland". Queue reordering was unreliable (*snippet*). It needs Apple's Music app underneath |
-| P6 | Albums | A grid of covers where a tap plays. Listening history, "Insights" that surface albums by how long since you played them, controls tinted from the cover, power features kept in context menus ([MacStories](https://www.macstories.net/reviews/albums-4-0-a-must-have-app-for-music-lovers/), *read*) | The reviewer liked it and still wouldn't make it his main player because he isn't album-only. A great many options |
-| P7 | Swinsian | Mac only. Gapless, ReplayGain, "Automatic changing of device sample rate", column browser, mini window, global shortcuts ([swinsian.com](https://swinsian.com/), *read*) | Looks like a version of old iTunes ([Digital Trends](https://digitaltrends.com/computing/best-free-music-players-for-macos), *snippet*). Nothing for the phone |
-| P8 | Cassette | "Your session is remembered: reopen the app and carry on where you stopped." "Real offline mode". Custom HTTP headers for servers behind a proxy ([App Store](https://apps.apple.com/us/app/id6763873806), *read*) | Four ratings, so no complaint data yet. The listing doesn't mention network-dependent quality or showing a transcode |
-| P9 | Roon, Roon ARC | Signal Path lists every step between file and output, "always just one click away", behind one small light: purple lossless, green high quality, yellow lossy, blue processed on purpose ([Roon](https://blog.roonlabs.com/signal-path), [SoundStage](https://soundstagesimplifi.com/index.php/feature-articles/263-little-colored-lights-drilling-down-in-roon), *read*) | Its words judge: MP3 owners object to "Low quality" as "sniffy audiophile snobbery" ([forum](https://community.roonlabs.com/t/lose-the-pejorative-low-quality-for-mp3-and-similar/31098), *read*). ARC offline: "you're restricted to just viewing the download list", and the Downloads section vanished when the library's storage went offline ([forum](https://community.roonlabs.com/t/roon-arc-offline-not-good-enough/249550), [forum](https://community.roonlabs.com/t/local-downloads-inaccessible-in-arc-when-main-library-offline-ref-0n6bqk/323977), *read*) |
-| P10 | Longplay | A wall of covers showing only complete albums. Sort orders with a point of view, such as "Negligence" for forgotten favourites. The queue holds albums, and album shuffle takes over when it ends. A widget of covers that play on tap. Mac: mini player, AppleScript ([MacStories](https://www.macstories.net/reviews/longplay-2-0-an-album-oriented-apple-music-player-with-loads-of-new-features/), [Six Colors, 2025](https://sixcolors.com/post/2025/07/next-album-up-longplay-comes-to-the-mac-at-last/), *read*) | Can't AirPlay from the Mac app. Albums only |
-| P11 | Subsonic clients | play:Sub: "Cached audio is upgraded to a better bitrate when available", and "Download music to keep it, or let the cache fill and trim itself" ([App Store](https://apps.apple.com/us/app/play-sub-music-streamer/id955329386), *read*). Narjo: separate streaming and download quality for Wi-Fi and cellular, and "Skip Matching Formats" for transcoding ([App Store](https://apps.apple.com/us/app/narjo/id6748359006), *read*). Amperfy: offline mode, CarPlay, gapless "for appropriate media file formats" ([README](https://github.com/BLeeEZ/amperfy), *read*). Arpeggi: SwiftUI, gapless, MP3 or Opus transcoding (Navidrome apps page, *read*) | Narjo's release notes fix "Content not playing offline when server is not reachable and iPhone is connected to Wi-Fi or Cellular". I found no reviews or forum threads for these four, only their own listings |
+| 1 | Skip, pause, go on | 1, also from the lock screen | 1, media keys |
+| 2 | See what's next | 1 | 0, it's visible |
+| 3 | Open the app and go on where it stopped | 1 | 1 |
+| 4 | Start a playlist, in order or shuffled | 2 | 2 |
+| 5 | Find a song and play it next | 4 | 3 |
+| 6 | Add another song right after | 3 each | 2 each |
+| 7 | Add the playing song to a playlist | 1 with a target, else 3 | 1 with a target, else 3 |
+| 8 | Sit down and build a playlist: dozens of songs | 1 per song from a list, 2 per searched song | 1 per song, 3 for any selection |
+| 9 | Hear a song before deciding | 1 | 1 |
+| 10 | Take back a slip | 1 | 1 |
+| 11 | Move or remove something, in the queue or a playlist | 1 each | 1 each |
+| 12 | Save the queue as a playlist | 3 | 3 |
 
-### Across the players
+## 12. Requirements
 
-**Sound quality (P12).** Three things can differ: the file, the stream the server sends, and what the output can carry. Apple Music labels the first two and ignores the third (P1). Plexamp shows the stream but rounds an album up to its best track (P3). Roon shows all three and is the only one whose display can't flatter (P9), yet its vocabulary annoys people who own MP3s.
-**So:** an honest display names all three in neutral words and never rounds up. This library has MP3 and Opus files next to the FLAC, so mixed albums aren't rare enough to ignore. And honesty includes the surprising cases: a cached original playing on cellular (P3) is good news that looks like an error unless the player says why.
+Each one can be checked by a test or by watching someone use the app.
 
-**Offline (P13).** Every offline complaint I read has the same shape: the file is on the device and the app still wants the server (L7, P3, P9, P11). The second pattern is a "Downloads" area apart from the library, reduced to a flat list without search (P3, P9).
-**So:** offline is the same library with some things unavailable, not a second, smaller app.
+### The queue rules
 
-**Queue (P14).** Apple's users are confused about where "Play Next" puts things and angry when an old queue returns (P1). Longplay queues whole albums (P10). Marvis makes queueing a drag (P5).
-**So:** the queue needs one visible rule for "next" and "last", a clear answer to "does playing something new replace this?", and it must survive a relaunch (P8).
+Four things exist. **Current** is the loaded song. The **queue** holds songs added by hand. The **source** is the playlist or album that was started, with a place in it; there's at most one. **History** is what played, in the order it played.
 
-**Gapless (P15).** Plexamp, Swinsian, play:Sub and Narjo all advertise it, and L8 says who suffers without it. It's expected, not a feature. Quality can change inside a queue (P3), so gapless has to hold across that change or the player has to say that it won't.
+1. **Order.** Current, then the queue from top to bottom, then the source from its place. No setting changes this.
+2. **Play Next** puts the song at the top of the queue. Two in a row: the later one plays first.
+3. **Add to Queue** puts it at the bottom of the queue, which is still before the source.
+4. **Several at once** (a selection, an album, a playlist) go in as one block, in the order shown. One undo removes the block.
+5. **Adding never changes the sound.** It doesn't start, stop or interrupt. If nothing is loaded, the first added song becomes current and waits at 0:00.
+6. **Play on a playlist or album, or on a song inside one:** that song plays now and the list becomes the source from there. The old source goes and remembers its place, so it can be resumed. The queue stays.
+7. **Play on a song anywhere else** (search, history, an artist's songs): it plays now, and queue and source stay as they were.
 
-**Space on iPad and Mac (P16).** Doppler's Mac window shows navigation, content and upcoming tracks at once (P4). Longplay spends the space on covers (P10). An iPhone layout on a bigger screen got Apple called out (P2), and moving the Mac's transport to the bottom drew complaints (P1).
+A queue song leaves the queue when it starts and joins history. Source songs stay in their list; only the place moves.
 
-## 3. Away from software
+8. **Tapping a song in the queue** plays it and takes only that one out. The songs above it stay.
+9. **Tapping a later song in the source** moves the place there. Nothing is removed from the playlist, and the queue plays after the tapped song.
+10. **Next** takes the top of the queue, otherwise the next source song, otherwise music stops.
+11. **Previous** restarts the song after 3 seconds. Before that it goes back one step in history, and the song you left returns to the front of where it came from. At least 200 steps.
+12. **Shuffle** acts on the source only, on the songs after the place. The queue never shuffles. The shuffled order is fixed when made and shown as it will play, each song once per pass. Switching it off continues in list order after the last source song that played.
+13. **Repeat all** starts the source again at its end. Queue songs don't repeat. **Repeat one** holds the current song until Next or until it's switched off.
+14. **Editing what's next.** Queue songs can be dragged and removed. Dragging a source song into the queue, or Play Next on it there, moves it, so it plays once in this pass. Removing a source song from what's next skips it for this pass. None of this changes the saved playlist. Changes to the playlist itself show in what's next at once.
 
-| ID | Thing | What it does for the listener | Source |
-|---|---|---|---|
-| R1 | Cover | 12.375 inches square. It identifies the record and advertises what's on it; people find a disc by its cover faster than by its title | Wikipedia, [Album cover](https://en.wikipedia.org/wiki/Album_cover) *(read)*; L2 |
-| R2 | Spine | Artist and title, readable when records are packed tight; colour helps recognition. A way to scan hundreds without pulling one out | L2 |
-| R3 | Gatefold, inner sleeve, liner notes | Room for what doesn't fit the front: lyrics, credits, an essay, sometimes the label's other records. On double albums, one disc in each half. The signed essay is "a custom that has largely died out", except in reissues and box sets | Wikipedia, [Gatefold](https://en.wikipedia.org/wiki/Gatefold), [Liner notes](https://en.wikipedia.org/wiki/Liner_notes) *(read)* |
-| R4 | Obi | A paper strip folded over the left edge of Japanese releases. Information sits beside the artwork instead of on it | Wikipedia, [Obi](https://en.wikipedia.org/wiki/Obi_(publishing)) *(read)* |
-| R5 | Run-out etching | The matrix number, the cut number ("12345-3" is the third cut of that side), the pressing plant, the cutting engineer's initials, sometimes a message such as "A Porky Prime Cut". It tells you which exact copy you hold and who made it | Wikipedia, [Matrix number](https://en.wikipedia.org/wiki/Matrix_number) *(read)* |
-| R6 | Hi-fi displays | A VU meter's needle rises in 300 ms, so it shows an average, and playback gear carries it "for aesthetics". A magic eye shows signal strength so you can tune by sight. A Chord Mojo glows a colour per sample rate; What Hi-Fi calls it "convoluted colour coding" that needs the manual | Wikipedia, [VU meter](https://en.wikipedia.org/wiki/VU_meter), [Magic eye tube](https://en.wikipedia.org/wiki/Magic_eye_tube) *(read)*; [What Hi-Fi](https://www.whathifi.com/reviews/chord-mojo-2) *(read)* |
-| R7 | Printed discographies | The Penguin Guide gives each disc its label and catalogue number, the musicians, the month and year of recording, then a review; it marks a "core collection" and the authors' own favourites. A sessionography orders music by recording session instead of by release | Wikipedia, [The Penguin Guide to Jazz](https://en.wikipedia.org/wiki/The_Penguin_Guide_to_Jazz), [Discography](https://en.wikipedia.org/wiki/Discography) *(read)* |
-| R8 | Browsing | People scan faces in a wallet and spines in a tower. One participant kept visiting shops although he could phone: "it's important to go and press the flesh" | L2 |
+Then the promises.
 
-**So, what players lost.** A record answers "what exactly is this, and who made it" on the object itself (R3, R5, R7); players show a title and a year. A shelf offers two scanning speeds, spines for hundreds and faces for a few (R1, R2), where players have one grid. A sleeve keeps the art clean and puts facts next to it (R3, R4), while players print text over a blurred cover. Old hi-fi shows the signal with a physical truth you can read at a glance (R6), and the Mojo proves that the same idea fails once it needs a legend.
+15. **Nothing clears the queue except Clear.** Clear leaves current and source alone.
+16. **Undo.** Add, remove, move, Clear and a Play that replaced the source can each be undone, at least 20 steps back. Undoing a Play returns to the interrupted song at the second it was cut.
+17. **It survives.** Current and its position, queue, source and place, shuffled order and history are there after quitting, a crash and a restart, with or without a network.
+18. **It's all visible.** The whole queue and the whole rest of the source can be scrolled, with counts and total time, and the line between them names the source. Reachable in one step from every screen.
+19. **The end.** When the queue is empty and the source is over, music stops. needle plays nothing the owner didn't choose unless they switch that on.
 
-**So:** the run-out is the closest physical relative of "FLAC, 96 kHz, original": small, exact, about this copy, and only there for those who look. Two warnings. needle can only show credits and notes the tags really contain, and a needle bouncing to the music is decoration unless it measures something (R6).
+A test case: playlist p1 to p9 is at p3. Play Next A, Play Next B, Add to Queue C gives B, A, C, p4. Tapping p7 gives p7, then B, A, C, p8. Previous within 3 seconds gives p3, then B, A, C, p7.
 
-For record shop browsing I found nothing better than the lines in L2. A 2003 shop study by Cunningham, Reeves and Britland exists, but I couldn't get its text.
+### Search and acting on a song
 
-## 4. Apple's platform, 26 releases
+- Search opens in one step from anywhere, with the cursor in the field.
+- Results come from the copy on the device as each letter is typed, without the network, in under 100 ms for this library.
+- Songs come first. Words match across title, artist and album in any order, ignoring case and accents.
+- Two songs with the same title look different in the list without opening either: all artists, album, length.
+- Play, Play Next, Add to Queue and Add to Playlist work from the row. Afterwards the query, the list, the keyboard focus and the music are unchanged.
+- Each add says where the song went and offers Undo, and a queued song is marked as queued in lists.
+- On the Mac all four work from the search field by keys alone. On the phone none of them is only behind a long press.
 
-Apple's pages now document the 27 SDKs as well. Everything below is marked 26.0 or earlier on its page unless noted. All *(read)*.
+A very long title, or one in another script, never pushes the artist or the length off the row.
 
-### Rules from the Human Interface Guidelines
+### Building a playlist
 
-- A1. [Materials](https://developer.apple.com/design/human-interface-guidelines/materials): Liquid Glass is "a distinct functional layer for controls and navigation elements". "Don't use Liquid Glass in the content layer." Use it "sparingly" on custom controls. The clear variant is only for "visually rich backgrounds", and over bright content Apple suggests "a dark dimming layer of 35% opacity". Standard materials (ultra-thin to thick) remain for the content layer.
-- A2. [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars): on iPhone the bar floats at the bottom. "For tab bars with an attached accessory, like the MiniPlayer in Music, you can choose to minimize the tab bar and move the accessory inline with it when a person scrolls down." Tabs navigate; they aren't actions. On iPad the bar sits near the top and may convert to a sidebar. If content is colourful, "prefer a monochromatic appearance for tab bars".
-- A3. [Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars): "Extend visually rich content beneath the sidebar." At most two levels. On the Mac, "Avoid putting critical information or actions at the bottom of a sidebar", since people park windows with the bottom edge off screen.
-- A4. [Playing audio](https://developer.apple.com/design/human-interface-guidelines/playing-audio): people expect playback to pause when headphones disconnect and to reroute without interruption when they connect. Use the system volume view and route picker, don't repurpose audio controls, and resume after a resumable interruption such as a call. [CarPlay](https://developer.apple.com/design/human-interface-guidelines/carplay): "Don't delay playback until descriptive information completes loading."
-- A5. [Live Activities](https://developer.apple.com/design/human-interface-guidelines/live-activities) are for things "that have a defined beginning and end" and "don't exceed eight hours". [Widgets](https://developer.apple.com/design/human-interface-guidelines/widgets) should be glanceable, deep link to the right place, and avoid "app-like layouts".
-- A6. [The menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar): "Always show the same set of menu items", disabled instead of hidden. Don't depend on a menu bar extra; a Dock menu is always there. [Keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards): keep standard shortcuts, add custom ones only for the most frequent commands. Apple's Music uses Space for play and pause, Command-L to show the playing song and Option-Command-U for the queue ([Music shortcuts](https://support.apple.com/guide/music/keyboard-shortcuts-mus1019/mac)).
-- A7. [Designing for macOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos) now speaks of "a Mac with a touch display", and [Layout](https://developer.apple.com/design/human-interface-guidelines/layout) says an iPad or mirrored iPhone window can be resized freely. No layout can assume a fixed size.
+- A new playlist needs a name and nothing else. It exists at once, online or not, and becomes the target.
+- While a target is set, every song row in the app adds to it in one step, and Now Playing does too. Rows of songs already in the target show that.
+- The target is named on screen wherever songs are listed, with its count, and ends only when the owner ends it. It's still set after a restart.
+- On the Mac and a wide iPad the target's list can stay beside the library. A song dropped into it lands at that place.
+- After an add, the query, the scroll position and the keyboard focus are unchanged, and the music hasn't changed either.
+- Several rows can be selected and added at once, and an album or the queue can be added whole. Order is kept.
+- Without a target, Add to Playlist offers the playlists used last first, filters by typing, and can tick several.
 
-### SwiftUI and system API
+Preview: one action on a row plays that song without changing current, queue, source or history, starting within half a second for a song on the device or the home network. It can jump within the song. Ending it brings the music back at the second it paused.
 
-| ID | API as documented | What it gives | Limit |
-|---|---|---|---|
-| A8 | [`tabViewBottomAccessory(content:)`](https://developer.apple.com/documentation/swiftui/view/tabviewbottomaccessory(content:)), `tabViewBottomAccessory(isEnabled:content:)` | The mini player slot above the tab bar | iOS and iPadOS only, not macOS. The `isEnabled` form is 26.1 |
-| A9 | [`tabViewBottomAccessoryPlacement`](https://developer.apple.com/documentation/swiftui/tabviewbottomaccessoryplacement) with `.inline` and `.expanded` | The accessory can show less when it sits inline in the minimised bar. Apple's own example is a music player | |
-| A10 | [`tabBarMinimizeBehavior(_:)`](https://developer.apple.com/documentation/swiftui/tabbarminimizebehavior) with `.onScrollDown`, `.onScrollUp`, `.never`, `.automatic` | Tab bar shrinks while scrolling | "Minimizing is supported for tab bars on only iPhone" |
-| A11 | [`TabViewStyle.sidebarAdaptable`](https://developer.apple.com/documentation/swiftui/tabviewstyle/sidebaradaptable), `TabSection`, `TabViewCustomization`, `Tab(role: .search)` | One declaration: bottom bar on iPhone, top bar that turns into a sidebar on iPad, "macOS and tvOS always show a sidebar" | For a sidebar only, the guidelines point to `NavigationSplitView` |
-| A12 | [`glassEffect(_:in:)`](https://developer.apple.com/documentation/swiftui/view/glasseffect(_:in:)), `Glass` (`.regular`, `.clear`, `.identity`, `.interactive()`, `.tint(_:)`), `GlassEffectContainer`, `glassEffectID(_:in:)`, button styles `.glass` and `.glassProminent` | Glass on custom controls, and shapes that merge and morph | See A1: controls only, sparingly |
-| A13 | [`backgroundExtensionEffect()`](https://developer.apple.com/documentation/swiftui/view/backgroundextensioneffect()), `scrollEdgeEffectStyle(_:for:)`, `safeAreaBar(edge:alignment:spacing:content:)`, `ToolbarSpacer` | Artwork mirrored and blurred under a sidebar; legible bars over scrolling content; custom bars that take part in the edge effect | |
-| A14 | [`matchedTransitionSource(id:in:)`](https://developer.apple.com/documentation/swiftui/view/matchedtransitionsource(id:in:)) with `navigationTransition(.zoom(sourceID:in:))` | A cover that grows into its album page | The zoom transition's page lists iOS, iPadOS, tvOS, visionOS and watchOS, not macOS |
-| A15 | [`MPNowPlayingInfoCenter`](https://developer.apple.com/documentation/mediaplayer/mpnowplayinginfocenter), `MPRemoteCommandCenter` | Lock Screen, Control Center, media keys, headphones, CarPlay | The system draws these. needle supplies metadata and commands |
-| A16 | [`MPMediaItemAnimatedArtwork`](https://developer.apple.com/documentation/mediaplayer/mpmediaitemanimatedartwork), keys `MPNowPlayingInfoProperty1x1AnimatedArtwork` and `MPNowPlayingInfoProperty3x4AnimatedArtwork` | Moving artwork on the Lock Screen, new in 26 | Needs a video per album. The system shows the still under Reduce Motion, Low Power Mode or low data |
-| A17 | [`AudioPlaybackIntent`](https://developer.apple.com/documentation/appintents/audioplaybackintent), WidgetKit | Play and pause from a widget without opening the app | |
-| A18 | `Commands`, `CommandMenu`, [`keyboardShortcut(_:modifiers:)`](https://developer.apple.com/documentation/swiftui/view/keyboardshortcut(_:modifiers:)), `MenuBarExtra`, `Window`, `inspector(isPresented:content:)` | Mac menus, shortcuts, a menu bar item, a single extra window, a trailing panel | `MenuBarExtra` and `Window` are Mac scenes |
+- Added songs go to the end, unless dropped at a place.
+- If the same file is already in, needle says so and asks once for the whole batch. The same title by another artist or from another album isn't a duplicate.
+- The playlist's own order is stored. Sorting by title, artist, album, date added or length is a view, and going back shows the own order exactly as it was.
+- Moving works by dragging, with the list scrolling under the drag, by keys on the Mac, and by "move to top" and "move to bottom" for one song or a selection.
+- Removing takes one step and works on a selection.
+- Every edit can be undone, at least 20 steps back per playlist, also after it reached the server.
+- A field filters within the playlist, one action jumps to the playing song, and a song's menu lists the playlists it's in.
 
-**So:** the phone's mini player is a solved system slot (A2, A8 to A10), and fighting it would cost the native feel. The Mac has no such slot. needle has to decide where its transport lives there, and A3 with P1 says where it shouldn't.
+Save Queue as Playlist takes current and the queue, in order, and can include what already played. A playlist of 500 songs scrolls without a hitch and shows its count and total time. The comment field can be edited as a note.
 
-**So:** a Live Activity fits album listening badly (A5). The Lock Screen and Dynamic Island already carry Now Playing through A15, so needle's room on the Lock Screen is metadata, artwork and possibly A16, and its own design starts inside the app.
+### Playlists and the server
 
-**So:** the cover-to-album zoom (A14) is free on iPhone and iPad and absent on the Mac. The transition between album and Now Playing, which the brief names as a place to go beyond the defaults, needs its own answer per platform.
+- needle calls only the three playlist endpoints that write: create, update, delete. A test proves that no other writing call can leave the app.
+- Every edit shows at once and is stored on the device as a change. It doesn't need the server to be reachable.
+- A playlist made offline is never dropped. It's sent when the server is back.
+- Changes made on two devices are merged: a song added on either is in the result, and a removal on one doesn't bring back on the other. Test with two mock clients that edit while apart.
+- A change that only adds at the end is sent as an add. A whole list is sent only after fetching the server's current one and applying the pending changes to it.
+- After each write needle reads the playlist back and repairs a lost change.
+- A playlist with unsent changes says so in words, in one place. In step, it says nothing.
 
-**Apple Design Award winners** ([2026](https://developer.apple.com/design/awards/), [2025](https://developer.apple.com/design/awards/2025/), *read*, Apple's own citations)
+When a write fails for a reason other than the network, needle names the reason and keeps the local copy until the owner chooses. Read-only playlists (smart ones, other people's, ones the server syncs from a file) play, queue and download; they show no editing controls, say why, and can be duplicated into an own playlist. Deleting a playlist asks first. New playlists are private. Each entry keeps the server's song ID plus title, artist, album and length, so a song can be found again if its ID changes; a song that's gone is shown as missing and never dropped silently. Playlists and their songs kept on the device play without the server.
 
-- A19. grug (2026, Delight and Fun): "it's the scribbled design that really pops", down to a "hand-drawn status bar", with "no login, no cloud syncing, nothing extraneous".
-- A20. (Not Boring) Camera (2026 finalist): "giant buttons and haptic scroll wheels", and the team's secret is to "ensure the products excel in all other areas too".
-- A21. Tide Guide (2026, Visuals and Graphics): adopts Liquid Glass and custom animation "tying nicely into the aquatic theme". Moonlitt (2026, Interaction) is praised for "best-in-class Liquid Glass integration" across five platforms.
-- A22. Denim, a playlist cover maker (2025 finalist): "smooth scroll transitions", "custom haptics", depth effects. Vocabulary (2025 finalist): "A subtle example of excellence", carried by consistent illustration and balanced type.
-- A23. Guitar Wiz (2026, Inclusivity): VoiceOver speaks pitch and finger positions, plus Dynamic Type, Increased Contrast and Differentiate Without Color.
+### What a screen may show
 
-**So:** the winners don't out-decorate the system. Each has one idea from its own subject, carried into small places (A19, A21), haptics tied to a physical metaphor (A20, A22), and system materials used as intended. No music player is among the 2025 or 2026 entries I read, so there's no award-level model to copy.
+- A song row at rest shows the cover, the title, the artists, the length, and at most one control. On an album page the song's number stands in for the cover. The album's name appears where two rows would otherwise look alike, and as a column on the Mac.
+- A row carries a mark only when the mark is true and isn't the normal case: this song is playing; it's already in the target or the queue; it can't be played right now; it's missing on the server. Never more than two marks on one row. There's no mark for "downloaded", "in step with the server" or "lossless".
+- Every control that's always visible on a screen serves one of the 12 tasks. Take a screenshot, list the controls, name the task for each; what has no task moves into a menu.
+- Nothing stands on a screen for a feature needle doesn't have: no stars, ratings, sharing, radio, store or lyrics, and no empty place where one of them would go.
+- The top level has no more places than the owner has kinds of things: the library with its playlists, search, and what's playing.
+- The page doesn't take its colours from the cover. Light and dark follow the system.
+- Before typing, search shows the field and what was searched lately, and nothing to browse.
+- The Mac's song lists start with title, artist, album and length. Other columns are a choice.
 
-## 5. Accessibility
+### Start screen
 
-- X1. Large text. The [guidelines](https://developer.apple.com/design/human-interface-guidelines/accessibility) *(read)* ask for text that can grow "by at least 200 percent". Defaults are 17 pt on iOS (11 minimum) and 13 pt on macOS (10 minimum). From [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) *(read)*: "macOS doesn't support Dynamic Type", truncation should stay minimal at large sizes, and layouts should stack when a row gets tight. API: `dynamicTypeSize(_:)`, `accessibilityShowsLargeContentViewer()` for bar items that can't grow.
-- X2. VoiceOver. Apple's own example at [WWDC19](https://developer.apple.com/videos/play/wwdc2019/254/) *(read)* is a music player: say "Play", not "Play song". The [App Store's criteria](https://developer.apple.com/help/app-store-connect/manage-app-accessibility/voiceover-evaluation-criteria) *(read)* want concise labels without the control type. The [VoiceOver guidelines](https://developer.apple.com/design/human-interface-guidelines/voiceover) *(read)* add: group related elements, hide decorative images, announce layout changes, support the rotor. API: `accessibilityAdjustableAction(_:)` for a scrubber, `accessibilityRepresentation(representation:)` for custom controls. AppleVis lists lyrics in Apple's Music as not accessible, March 2026 (*snippet*). I found no AppleVis review of any third-party player in section 2.
-- X3. Contrast. 4.5:1 up to 17 pt and 3:1 from 18 pt or bold; "Convey information with more than color alone" (guidelines, *read*). Glass and materials change under Reduce Transparency and Increase Contrast (A1). The Apple Music image in P1 shows what happens to grey text on a translucent bar.
-- X4. Motion. [Motion](https://developer.apple.com/design/human-interface-guidelines/motion) *(read)*: "Make motion optional", "Let people cancel motion", and "generally avoid adding motion to UI interactions that occur frequently". API: `accessibilityReduceMotion`.
-- X5. One hand. Steven Hoober's [street study](https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php) *(read)*: 1,333 observations, 780 people touching the screen, 49% of them with one hand, and people change grip constantly. Old, and phones grew since. Apple: controls of 44 by 44 pt (28 minimum) on iOS and 28 by 28 (20 minimum) on macOS, "Offer alternatives to gestures", and avoid things that vanish on a timer. [WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) *(read)* sets 24 by 24 CSS pixels as its floor.
+- Opening the app shows the song, position and queue it was closed with, paused. One press goes on.
+- With no playlists and no history it shows only what exists: search, the library, and one sentence on making a playlist. No empty shelves, no greeting, no invented numbers.
+- Later it leads with where the music stopped and the owner's playlists, most recently played first.
+- A playlist starts in two steps from there.
 
-**So:** the hard cases are specific to a player. Text over artwork whose colours nobody chose (X3). A Now Playing screen at the largest text size with a very long title (X1). A scrubber and a queue that work without dragging (X2, X5). A quality display that must not rely on colour, which rules out Roon's light and the Mojo's glow as the only signal (P9, R6, X3). Skip, the most frequent action in the app (L3), is exactly where Apple says not to add motion (X4).
+### Now Playing
 
-## 6. What the library itself holds
+- Title, every artist and the cover change at once with the song, without animation on a skip.
+- The progress bar is one continuous line with elapsed and remaining time; dragging seeks, and VoiceOver can adjust it.
+- It says what it's playing from (the playlist, the album, or the queue) and that leads there.
+- The next song's title and artist are visible without opening anything, and it's clear whether it comes from the queue.
+- Adding the song to a playlist, and going to its album or artist, take two steps at most.
+- The sound line follows each song. A change of format between two songs isn't shown as a fault.
+- Someone who has never seen the app can say what every control does. Check this with a person, not a checklist.
 
-Counted over the server's API on 2026-12-29. This decides what a design can lean on.
+It holds at the largest text size with a 170-character title, without a cover, and in a script other than Latin.
 
-- **Nothing to read.** No album has a record label or release type. No song has credits, a composer, a work, or ReplayGain values. The songs that were sampled had no lyrics.
-- **Dates and genres are there for most.** Most albums have a year, an original release date and a genre. Some have none.
-- **Many albums are small.** A good share hold one song or a handful. A few are very long, and some have several discs.
-- **Few artists, unevenly spread.** Most have one album, a few have ten or more.
-- **Covers.** Nearly all have one. They differ in size, and some are clearly not square.
-- **Titles.** Most are short, but some song titles are far wider than any row. A good number use a script other than Latin, or symbols.
-- **Sound.** FLAC at 44.1 kHz and 16 bit is the rule. Some songs have 24 bit. Albums rarely mix file types, depths or rates.
+### Devices
 
-**So:** credits, notes and lyrics can only be a bonus where another library has them. What this one does have is covers, titles, lengths, order, dates, formats, and what needle itself remembers about listening.
+- The same words and the same rules on all three.
+- Mac: every command is in the menu bar with its key. What's next can stay open beside search results. Rows drag into the queue at the place you drop them, and onto playlists.
+- iPad: the Mac's keys with a keyboard attached, and dragging between columns.
+- iPhone: search, the adding actions and skip are reachable with the thumb of the hand that holds it.
+- Lock screen, headphones and media keys follow rules 10 and 11.
 
-## 7. Tensions a design has to resolve
+Later, and not before the rest works: Play, Play Next and Add to Queue as App Intents for Spotlight and Siri, with songs and playlists indexed on the device.
 
-1. **The album as an object, against "just play something".** L2, P6 and P10 argue for covers and whole albums. L1 says a fifth of listening starts with shuffle and that people want few decisions; P6's reviewer left an album-only app for that reason.
-2. **Telling the truth about sound, against a calm screen.** Three layers can differ (P12). Showing all of them all the time is a dashboard, hiding them is Apple's badge (P1), a colour code needs a legend (R6), and the words can insult a third of the library (P9).
-3. **The cover as the hero, against legibility and the glass rules.** R1 and L2 say the cover is how people recognise music. A1 keeps glass off content and asks for dimming over bright images, and X3 with P1 show what text on artwork does.
-4. **One app, three devices.** The tab accessory and the zoom transition don't exist on the Mac (A8, A14). The Mac wants menus, shortcuts and several panes at once (A6, P4, P16), and a window is never a fixed size (A7).
-5. **Offline without homework.** People won't plan downloads (L7), a separate Downloads place gets forgotten and crippled (P13), and yet the owner asked for downloads and preloading. Automatic and explicit have to live in one library.
-6. **A queue that's simple and still predictable.** P14: albums or songs, replace or append, and what "next" means when something is already next.
-7. **Depth, against what the tags hold.** Records answer "who made this" (R3, R5, R7). A server knows what the files' tags say. A design built on rich credits would show empty panels for all of this library (section 6).
-8. **Feeling, against motion rules.** The brief wants Now Playing and its transition to carry the feeling. X4 forbids motion on frequent actions, L3 says skip is the most frequent, and the system drops animated artwork under Reduce Motion (A16).
+## 13. For the owner to decide
 
-## 8. Situations and states a player must handle well
+Decided since the first version: playlists are written to Navidrome. What's left, each with a default so that nothing waits:
 
-- Opening the app: back to exactly where the music stopped, queue included (P8, L2).
-- Picking an album from hundreds, by eye (L2, R1, R2), and starting something without choosing at all (L1).
-- Skipping several times in a row with no wait and no stall, on a phone, one-handed (L3, X5).
-- A whole album played gapless, across a change of quality mid-queue too (L8, P15).
-- Signal lost mid-song, signal flapping in a tunnel, server unreachable while the phone has good internet, server up but its storage offline (L7, P9, P11). Local audio keeps playing in all four.
-- Browsing and searching while offline, with everything visible and the unavailable things marked (P13).
-- A cached original playing on a poor connection, a transcode playing on a good one, a mixed-format album, an MP3 among FLACs, lossless file into Bluetooth headphones, hi-res file into an output set to a lower rate (P1, P3, P12).
-- Headphones pulled out, a phone call, another app taking audio, a new output route (A4).
-- Coming back: what I played lately, and what I haven't played in a year (L1, P6, P10).
-- Mac: everything from the keyboard and the menu bar, the window small and its bottom edge off screen (A3, A6).
-- Largest text with a very long title, VoiceOver through Now Playing and the queue, Reduce Motion, Reduce Transparency, Increase Contrast (X1 to X4).
-- No cover, one song, a 40-song box set across several discs (R3), nothing downloaded yet, nothing here yet.
-
-## 9. Worth taking
-
-- The recently played stack as a first-class place, last played on top (L2), and next to it a way to meet neglected albums (P6, P10, L1).
-- Roon's structure for sound: one small permanent sign, the full path one step away (P9). Take the structure and not the colour code.
-- The run-out as the model for the quality line: exact, about this copy, quiet (R5).
-- The sleeve's separation of art and facts: gatefold, inner sleeve, obi (R3, R4).
-- Two scanning speeds for the library, spine and face (R2, R1, R8).
-- Plexamp's and play:Sub's cache behaviour: fetch ahead, keep what was played, upgrade a cached transcode when a better copy is reachable, trim by itself (P3, P11, L7).
-- The session that survives a relaunch (P8), and Longplay's album-level queue with shuffle when it runs out (P10).
-- Context menus as the home for power features, on every platform (P4, P6).
-- The system's mini player slot on iPhone, with less in it when inline (A8, A9).
-- From the award winners: one idea from the subject itself carried into small places, and haptics that belong to it (A19 to A22).
-
-## 10. What to avoid
-
-- A quality badge that describes the file while something else reaches the ears, or that rounds an album up (P1, P3).
-- Judging words for formats, and colour as the only carrier of quality (P9, R6, X3).
-- A Downloads area that's a second, poorer library, and any path that asks the server before the disk (P13, L7).
-- A queue whose rules can't be seen, or that resurrects an old queue (P1, P14).
-- The iPhone layout stretched onto iPad or Mac, and critical controls at the bottom of a Mac sidebar (P2, A3).
-- Glass on content, text straight on artwork, grey type on translucent bars (A1, P1, X3).
-- Meters, reels or needles that measure nothing (R6). Tape Deck already owns the literal cassette.
-- Options instead of decisions: thirty section types and thirteen filters are what a reviewer admired and then didn't use daily (P5, P6, L1).
-- A Live Activity for ordinary playback (A5), and motion on skip or play (X4).
-- Panels that promise credits, notes or lyrics the tags don't have (tension 7).
+1. **Are there playlists somewhere already?** Under another Navidrome user, as M3U files, or in another app. Navidrome keeps imported playlists private to their owner, which would explain the zero.
+2. **What does a plain tap on a search result do?** Default: play it now, undoable, with queue and source untouched. While a playlist is the target the visible action on the row is the add, so a tap still plays. Alternative: Play Next, so that a tap never interrupts.
+3. **Preview on one output.** Default: the music pauses and returns. Alternative, later and on the Mac only: preview on a second output, such as headphones, while the speakers go on.
+4. **Two Play Next in a row.** Default, as you wrote it: the later one plays first.
+5. **A new playlist while songs wait in the queue.** Default: they stay and play after its first song. Alternative: ask, as Apple does.
+6. **When everything has played.** Default: stop.
+7. **Should the queue follow you between devices?** Default: each device has its own. The server has a call for it, and that's a further kind of write.
+8. **When the same playlist was reordered on two devices.** Default: the order sent last wins, and no added song is lost. Alternative: ask which order to keep.
 
 ## What I couldn't verify
 
-- Apple Community threads (the lossless logo on AirPods, the Mac's sample rate, queue behaviour, macOS 26 Music complaints) need JavaScript. I saw search summaries only.
-- Apple Music Classical's current state: whether it has a Mac app or offline downloads today.
-- How Doppler, Marvis, Albums, Longplay, Cassette, Amperfy and Arpeggi show sound quality in the app. Their pages don't say, and I didn't install anything.
-- Real user complaints about the four Subsonic clients and Cassette. I found none, which says more about their size than their quality.
-- Any AppleVis review of the third-party players.
-- Listening at home with good headphones, and record shop browsing: no solid study found.
-- Heye and Lamont (shuffle while travelling, in L5) is cited second-hand.
-- Which Now Playing surfaces macOS 26 itself draws for a third-party app. A15 lists macOS, but I didn't test it.
-- MacStories reviews of Marvis, Albums and Doppler are several versions old; the apps have changed since.
+- How Tidal, YouTube Music, Swinsian, Narjo and Doppler order their queues. Their help pages were unreachable or silent on it.
+- Amperfy's interface. I read its queue code, not the app.
+- Apple's community threads, which need JavaScript. The accidental-tap and saved-queue complaints there are search summaries.
+- Whether Apple and Spotify warn about duplicates today. Reports conflict.
+- Whether the installed Navidrome behaves like the source I read, which is the current main branch. The mock has to copy that behaviour, and one supervised test against the real server should confirm it before anyone relies on it.
+- Whether Navidrome accepts the same song twice in a playlist, and whether it limits how many songs one request may carry. The code suggests yes to the first and a setting for the second.
+- The manuals of rekordbox, MusicBee and Swinsian, and iTunes 11's Add To pane, which I know from reviews' summaries.
+- Preview in a listening app. No model found; the requirement is my reasoning from DJ tools.
+- Whether Navidrome keeps a song's ID when its file moves. The requirement to store more than the ID assumes it may not.
+- The Spotlight actions in macOS 26, known from press coverage only. Nothing was run.
+- Anything about start screens, Now Playing in mixed playlists, and same-titled songs in results beyond what's cited. Those sections are reasoning from thin evidence, and say so.
+- Hagen's 2015 study of personal playlists; I couldn't get its text.
+- What exactly clutters Apple Music. The owner didn't list it, the press evidence is thin, and the inventory in section 9 is from my knowledge of the app, not from running it.
+- Every step count in sections 2 and 11 is a budget, not a measurement. Nothing was built or installed.
