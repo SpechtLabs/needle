@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>needle: prototype</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.6v14.8c0 .8.9 1.3 1.6.9l11.6-7.4c.6-.4.6-1.3 0-1.7L9.1 3.7c-.7-.4-1.6.1-1.6.9z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.6" height="16" rx="1.3"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.3"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M2.5 6.6v10.8c0 .7.8 1.1 1.4.7l7.6-5.2v4.5c0 .7.8 1.1 1.4.7l8-5.4c.5-.3.5-1.1 0-1.4l-8-5.4c-.6-.4-1.4 0-1.4.7v4.5L3.9 5.9c-.6-.4-1.4 0-1.4.7z"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M21.5 6.6v10.8c0 .7-.8 1.1-1.4.7l-7.6-5.2v4.5c0 .7-.8 1.1-1.4.7l-8-5.4c-.5-.3-.5-1.1 0-1.4l8-5.4c.6-.4 1.4 0 1.4.7v4.5l7.6-5.2c.6-.4 1.4 0 1.4.7z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.2 15.2L20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8c.9 1.3 2.3 2.1 3.9 2.1H21M3 17h3.2c1.2 0 2.3-.5 3.1-1.3M21 7h-3.2c-1.2 0-2.3.5-3.1 1.3M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-airplay" viewBox="0 0 24 24"><path d="M7 17H5.5A2.5 2.5 0 013 14.500V7.500A2.500 2.500 0 015.500 5h13A2.500 2.500 0 0121 7.500v7a2.500 2.500 0 01-2.500 2.500H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 14.500l5 5.500H7z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8.500 6.500H20M8.500 12H20M8.500 17.500H20" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><circle cx="4.300" cy="6.500" r="1.400"/><circle cx="4.300" cy="12" r="1.400"/><circle cx="4.300" cy="17.500" r="1.400"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.500" y="3.500" width="7.200" height="7.200" rx="1.600"/><rect x="13.300" y="3.500" width="7.200" height="7.200" rx="1.600"/><rect x="3.500" y="13.300" width="7.200" height="7.200" rx="1.600"/><rect x="13.300" y="13.300" width="7.200" height="7.200" rx="1.600"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.300" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M12 7.500V12l3 2" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
+<symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 5v14" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M3.500 9.500h3l4.500-4v13l-4.500-4h-3z"/><path d="M14.500 9a4.200 4.200 0 010 6M17 6.500a7.800 7.800 0 010 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.8 20c.6-3.9 3.500-6 7.200-6s6.600 2.100 7.200 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="7" r="2.200" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="17" r="2.200" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"/></symbol></defs></svg>
+<div id="bench"><b>needle</b>
+<label>Device <select id="dev"><option value="phone">iPhone</option><option value="pad">iPad</option><option value="mac">Mac</option><option value="narrow">Mac, narrow window</option></select></label>
+<label>Appearance <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label>Text <select id="text"><option value="normal">Normal</option><option value="large">Large</option></select></label>
+<label>Situation <select id="sit"><option value="home">At home</option><option value="mobile">On mobile data, with Bluetooth</option><option value="offline">Server out of reach</option><option value="first">First day, nothing played</option><option value="connect">No server yet</option><option value="unreachable">Wrong address</option><option value="reading">Reading the library</option></select></label>
+<span>Press and drag a strip to move the needle. Space plays and pauses.</span></div>
+<main id="stage"></main>
+<script src="data.js"></script><script src="app.js"></script>
+</body></html>
