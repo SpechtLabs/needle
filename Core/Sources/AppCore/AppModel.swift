@@ -129,6 +129,9 @@ import Storage
         if wantsSystem { system = SystemPlayer(self) }
     }
 
+    /// The queue is back from disk, so a press on play means something. The server may still be on its way.
+    public private(set) var isRestored = false
+
     /// Reads what's on disk, brings back the queue, then talks to the server. The first two don't wait for the third.
     public func start() async {
         catalogue = await catalogues.load()
@@ -143,6 +146,7 @@ import Storage
             queue = PlayQueue(s.queue) { catalogue.song($0) }
             if let c = queue.current { await player.setRepeat(s.mode); await player.restore(queue.items, at: queue.index, position: c.songID == s.queue.current?.song ? s.position : 0) }
         }
+        isRestored = true
         await connect()
     }
 
@@ -243,7 +247,10 @@ import Storage
     public func toggleMute() { setVolume(volume == 0 ? beforeMute : 0) }
 
     public func chooseOutput(_ id: String?) {
-        device?.chosen = id; chosenOutput = id; sound.route(to: id); output = device?.info
+        #if os(macOS)
+        device?.chosen = id
+        #endif
+        chosenOutput = id; sound.route(to: id); output = device?.info
         if isPlaying, settings.matchesOutputRate, let f = now.format { device?.match(f.rate) }
     }
 
