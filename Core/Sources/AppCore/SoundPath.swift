@@ -55,7 +55,8 @@ public struct SoundPath: Sendable, Equatable {
         isCopyChanged = !rendition.isOriginal || isLevelled; isOutputChanged = s.count > 2 && output != nil && s.last!.isChanged
         var words: [String]
         if rendition.isOriginal { words = [isHere ? "the whole file, from this device." : "sent as it is."] } else {
-            let why = switch network { case .metered: "because you're on mobile data"; case .saving: "because Low Data Mode is on"; default: "because the connection is slow or you chose it" }
+            let slow = switch network { case .metered: "because you're on mobile data"; case .saving: "because Low Data Mode is on"; default: "because the connection is slow or you chose it" }
+            let why = song.isReadable ? slow : "because this device can't play \(Self.codec(song.suffix))"
             words = ["\(isHere ? "from the copy on this device" : why). Your file is \(Self.codec(song.suffix))."]
         }
         if isLevelled { words.append("The volume is levelled.") }
@@ -64,7 +65,7 @@ public struct SoundPath: Sendable, Equatable {
     }
 
     public static func codec(_ suffix: String) -> String {
-        switch suffix { case "flac": "FLAC"; case "mp3": "MP3"; case "opus": "Opus"; case "m4a", "alac": "Apple Lossless"; case "aac": "AAC"; case "ogg": "Vorbis"; case "wav": "WAV"; default: suffix.uppercased() }
+        switch suffix { case "flac": "FLAC"; case "mp3": "MP3"; case "opus": "Opus"; case "m4a", "alac": "Apple Lossless"; case "aac": "AAC"; case "ogg", "oga": "Vorbis"; case "wav": "WAV"; default: suffix.uppercased() }
     }
     public static func khz(_ hz: Int) -> String { (hz % 1000 == 0 ? "\(hz / 1000)" : (Double(hz) / 1000).formatted(.number.precision(.fractionLength(1...2)).locale(Locale(identifier: "en")))) + " kHz" }
     public static func describe(codec: String, rate: Int, bits: Int?, kbps: Int?) -> String {

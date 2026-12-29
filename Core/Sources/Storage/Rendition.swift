@@ -43,6 +43,15 @@ public struct SongRef: Hashable, Sendable, Codable, Identifiable {
 
     public var isLossless: Bool { ["flac", "alac", "wav", "aiff", "aif"].contains(suffix) }
 
+    /// Whether the system can decode the file. If not, the server has to make a copy. Checked on 2026-12-29: macOS reads
+    /// Vorbis, iOS doesn't open the file.
+    public var isReadable: Bool {
+        #if os(iOS)
+        if ["ogg", "oga"].contains(suffix) { return false }
+        #endif
+        return !["wma", "ape", "wv", "mpc", "dsf", "dff", "tta", "shn"].contains(suffix)
+    }
+
     public func suffix(of r: Rendition) -> String {
         switch r { case .original: suffix; case .transcoded(let c, _): c.rawValue }
     }

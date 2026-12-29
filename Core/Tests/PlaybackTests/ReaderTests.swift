@@ -59,6 +59,16 @@ func opened(_ data: Data, suffix: String, rate: Int = 44_100, bytesPerSecond: In
         #expect(result.1.samples.indices.allSatisfy { result.1.samples[$0] == tone.float(100_003 + $0 / 2, channel: $0 % 2) })
     }
 
+    #if os(macOS)
+    /// The length is right, but Apple's decoder leaves out the first 128 samples. `docs/playback.md` has the measurement.
+    @Test func vorbisIsDecodedAndCalledByItsName() async throws {
+        let data = try fixture("tone-264600.ogg"), (f, holder) = try await opened(data, suffix: "ogg", rate: 44_100, bytesPerSecond: data.count * 3)
+        let (n, name) = try await onThread { let r = try openReader(f, ticket: .init()); return (try Self.all(r).samples.count, r.format.codec) }
+        withExtendedLifetime(holder) {}
+        #expect(n == 264_600 * 2 && name == "Vorbis")
+    }
+    #endif
+
     @Test(arguments: [("tone-265000.mp3", "mp3", 44_100, 265_000), ("tone-285000.opus", "opus", 48_000, 285_000)])
     func paddingIsCutOff(name: String, suffix: String, rate: Int, frames: Int) async throws {
         let data = try fixture(name), (f, holder) = try await opened(data, suffix: suffix, rate: rate, bytesPerSecond: data.count * 3)

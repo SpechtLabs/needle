@@ -279,5 +279,11 @@ func eventuallyTrue(_ seconds: Double = 8, _ what: () async -> Bool) async -> Bo
         #expect(q.pick(flac, network: .init(.metered), here: .original) == .original)
         #expect(q.pick(flac, network: .init(.saving), here: opus192) == opus192)
     }
+    @Test func aFileTheSystemCantReadComesAsACopy() {
+        let ape = SongRef(id: "x", duration: 100, suffix: "ape", size: 9_000_000, kbps: 800, sampleRate: 44_100, bitDepth: 16)
+        #expect(Quality(open: .original).pick(ape, network: .init(.open), here: nil) == .transcoded(.opus, kbps: 192))
+        #expect(Quality().pick(ape, network: .init(.none), here: .original) == nil)
+        #expect(Quality().pick(ape, network: .init(.open), here: .transcoded(.opus, kbps: 192)) == .transcoded(.opus, kbps: 192))
+    }
     @Test func aSmallMP3StaysAsItIs() { #expect(Quality().pick(mp3, network: .init(.metered), here: nil) == .original) }
 }

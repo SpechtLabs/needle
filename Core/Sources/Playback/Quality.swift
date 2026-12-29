@@ -29,14 +29,16 @@ public struct Quality: Sendable, Equatable, Codable {
 
     /// Nil means the song can't be played now. `here` is the best complete copy on this device.
     public func pick(_ song: SongRef, network: NetworkState, here: Rendition?) -> Rendition? {
+        let here = here == .original && !song.isReadable ? nil : here
         if here == .original { return .original }
-        let wanted: Rendition
+        var wanted: Rendition
         switch network.kind {
         case .none: return here
         case .saving: wanted = smaller(song, 96)
         case .open: wanted = resolve(open, song, network)
         case .metered: wanted = resolve(metered, song, network)
         }
+        if wanted.isOriginal, !song.isReadable { wanted = .transcoded(codec, kbps: limited(192, network)) }
         guard let here else { return wanted }
         // A copy that's here beats fetching one that's no better.
         return wanted.isOriginal || Self.kbps(wanted, song) > Self.kbps(here, song) ? wanted : here

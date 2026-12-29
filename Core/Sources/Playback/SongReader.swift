@@ -50,6 +50,7 @@ func soundFormat(_ d: AudioStreamBasicDescription, bits: Int?) -> SoundFormat {
     case kAudioFormatMPEGLayer3: "MP3"
     case kAudioFormatOpus: "Opus"
     case kAudioFormatLinearPCM: "PCM"
+    case 0x766F_7262: "Vorbis"
     default: "AAC"
     }
     return SoundFormat(codec: name, rate: Int(d.mSampleRate), bits: bits, channels: Int(d.mChannelsPerFrame))
