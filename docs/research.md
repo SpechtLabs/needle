@@ -86,7 +86,7 @@ For record shop browsing I found nothing better than the lines in L2. A 2003 sho
 
 Apple's pages now document the 27 SDKs as well. Everything below is marked 26.0 or earlier on its page unless noted. All *(read)*.
 
-**Rules from the Human Interface Guidelines**
+### Rules from the Human Interface Guidelines
 
 - A1. [Materials](https://developer.apple.com/design/human-interface-guidelines/materials): Liquid Glass is "a distinct functional layer for controls and navigation elements". "Don't use Liquid Glass in the content layer." Use it "sparingly" on custom controls. The clear variant is only for "visually rich backgrounds", and over bright content Apple suggests "a dark dimming layer of 35% opacity". Standard materials (ultra-thin to thick) remain for the content layer.
 - A2. [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars): on iPhone the bar floats at the bottom. "For tab bars with an attached accessory, like the MiniPlayer in Music, you can choose to minimize the tab bar and move the accessory inline with it when a person scrolls down." Tabs navigate; they aren't actions. On iPad the bar sits near the top and may convert to a sidebar. If content is colourful, "prefer a monochromatic appearance for tab bars".
@@ -96,7 +96,7 @@ Apple's pages now document the 27 SDKs as well. Everything below is marked 26.0 
 - A6. [The menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar): "Always show the same set of menu items", disabled instead of hidden. Don't depend on a menu bar extra; a Dock menu is always there. [Keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards): keep standard shortcuts, add custom ones only for the most frequent commands. Apple's Music uses Space for play and pause, Command-L to show the playing song and Option-Command-U for the queue ([Music shortcuts](https://support.apple.com/guide/music/keyboard-shortcuts-mus1019/mac)).
 - A7. [Designing for macOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos) now speaks of "a Mac with a touch display", and [Layout](https://developer.apple.com/design/human-interface-guidelines/layout) says an iPad or mirrored iPhone window can be resized freely. No layout can assume a fixed size.
 
-**SwiftUI and system API**
+### SwiftUI and system API
 
 | ID | API as documented | What it gives | Limit |
 |---|---|---|---|
@@ -138,7 +138,21 @@ Apple's pages now document the 27 SDKs as well. Everything below is marked 26.0 
 
 **So:** the hard cases are specific to a player. Text over artwork whose colours nobody chose (X3). A Now Playing screen at the largest text size with a very long title (X1). A scrubber and a queue that work without dragging (X2, X5). A quality display that must not rely on colour, which rules out Roon's light and the Mojo's glow as the only signal (P9, R6, X3). Skip, the most frequent action in the app (L3), is exactly where Apple says not to add motion (X4).
 
-## 6. Tensions a design has to resolve
+## 6. What the library itself holds
+
+Counted over the server's API on 2026-12-29. This decides what a design can lean on.
+
+- **Nothing to read.** No album has a record label or release type. No song has credits, a composer, a work, or ReplayGain values. The songs that were sampled had no lyrics.
+- **Dates and genres are there for most.** Most albums have a year, an original release date and a genre. Some have none.
+- **Many albums are small.** A good share hold one song or a handful. A few are very long, and some have several discs.
+- **Few artists, unevenly spread.** Most have one album, a few have ten or more.
+- **Covers.** Nearly all have one. They differ in size, and some are clearly not square.
+- **Titles.** Most are short, but some song titles are far wider than any row. A good number use a script other than Latin, or symbols.
+- **Sound.** FLAC at 44.1 kHz and 16 bit is the rule. Some songs have 24 bit. Albums rarely mix file types, depths or rates.
+
+**So:** credits, notes and lyrics can only be a bonus where another library has them. What this one does have is covers, titles, lengths, order, dates, formats, and what needle itself remembers about listening.
+
+## 7. Tensions a design has to resolve
 
 1. **The album as an object, against "just play something".** L2, P6 and P10 argue for covers and whole albums. L1 says a fifth of listening starts with shuffle and that people want few decisions; P6's reviewer left an album-only app for that reason.
 2. **Telling the truth about sound, against a calm screen.** Three layers can differ (P12). Showing all of them all the time is a dashboard, hiding them is Apple's badge (P1), a colour code needs a legend (R6), and the words can insult a third of the library (P9).
@@ -146,10 +160,10 @@ Apple's pages now document the 27 SDKs as well. Everything below is marked 26.0 
 4. **One app, three devices.** The tab accessory and the zoom transition don't exist on the Mac (A8, A14). The Mac wants menus, shortcuts and several panes at once (A6, P4, P16), and a window is never a fixed size (A7).
 5. **Offline without homework.** People won't plan downloads (L7), a separate Downloads place gets forgotten and crippled (P13), and yet the owner asked for downloads and preloading. Automatic and explicit have to live in one library.
 6. **A queue that's simple and still predictable.** P14: albums or songs, replace or append, and what "next" means when something is already next.
-7. **Depth, against what the tags hold.** Records answer "who made this" (R3, R5, R7). A server knows what the files' tags say. A design built on rich credits will show empty panels for much of a real library.
+7. **Depth, against what the tags hold.** Records answer "who made this" (R3, R5, R7). A server knows what the files' tags say. A design built on rich credits would show empty panels for all of this library (section 6).
 8. **Feeling, against motion rules.** The brief wants Now Playing and its transition to carry the feeling. X4 forbids motion on frequent actions, L3 says skip is the most frequent, and the system drops animated artwork under Reduce Motion (A16).
 
-## 7. Situations and states a player must handle well
+## 8. Situations and states a player must handle well
 
 - Opening the app: back to exactly where the music stopped, queue included (P8, L2).
 - Picking an album from hundreds, by eye (L2, R1, R2), and starting something without choosing at all (L1).
@@ -164,7 +178,7 @@ Apple's pages now document the 27 SDKs as well. Everything below is marked 26.0 
 - Largest text with a very long title, VoiceOver through Now Playing and the queue, Reduce Motion, Reduce Transparency, Increase Contrast (X1 to X4).
 - No cover, one song, a 40-song box set across several discs (R3), nothing downloaded yet, nothing here yet.
 
-## 8. Worth taking
+## 9. Worth taking
 
 - The recently played stack as a first-class place, last played on top (L2), and next to it a way to meet neglected albums (P6, P10, L1).
 - Roon's structure for sound: one small permanent sign, the full path one step away (P9). Take the structure and not the colour code.
@@ -177,7 +191,7 @@ Apple's pages now document the 27 SDKs as well. Everything below is marked 26.0 
 - The system's mini player slot on iPhone, with less in it when inline (A8, A9).
 - From the award winners: one idea from the subject itself carried into small places, and haptics that belong to it (A19 to A22).
 
-## 9. What to avoid
+## 10. What to avoid
 
 - A quality badge that describes the file while something else reaches the ears, or that rounds an album up (P1, P3).
 - Judging words for formats, and colour as the only carrier of quality (P9, R6, X3).
