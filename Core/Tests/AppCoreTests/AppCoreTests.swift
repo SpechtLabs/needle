@@ -82,6 +82,8 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(again.now.phase == .paused)
         if case .unreachable = again.connection {} else { Issue.record("should say that the server is gone") }
         #expect(again.isOffline && again.canPlay(a.songs[2]))
+        // Playlists are here without the server too.
+        #expect(again.playlists.count == 4 && again.playlists.allSatisfy { !again.songs($0).isEmpty })
         await again.resume()
         #expect(await soon { again.now.phase == .playing })
     }
@@ -178,6 +180,21 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         // The player went on by itself.
         #expect(q.follow(twice.items[1].id, 3).map(\.id) == [a.id] && q.records[0].at == 1 && q.records[0].position == 3)
         #expect(q.follow(c.items[0].id, 0, loops: true).count == 1 && q.records.count == 2 && q.records[1].albumID == "b" && !q.records[1].isBegun)
+    }
+
+    @Test func bandsAreAsWideAsSongsAreLong() throws {
+        let even = StripLayout(seconds: [100, 200, 100], width: 404)
+        #expect(even.bands.map(\.width) == [100, 200, 100] && even.bands.map(\.x) == [0, 102, 304])
+        #expect(even.x(of: .init(index: 1, seconds: 100)) == 202)
+        #expect(even.place(at: 202) == .init(index: 1, seconds: 100))
+        #expect(even.place(at: -5) == .init(index: 0, seconds: 0) && even.place(at: 101)?.index == 0 && even.place(at: 900) == .init(index: 2, seconds: 99))
+        // A short song stays visible, and everything still fits.
+        let odd = StripLayout(seconds: [2, 900, 1, 700], width: 300)
+        #expect(odd.bands[0].width == 3 && odd.bands[2].width == 3 && abs(odd.bands[3].end - 300) < 0.001)
+        // A shuffle of eight hundred songs, narrower than one point each.
+        let many = StripLayout(seconds: (0..<800).map { Double(100 + $0 % 7) }, width: 350)
+        #expect(many.bands.count == 800 && abs(many.bands[799].end - 350) < 0.001 && many.bands.allSatisfy { $0.width > 0 })
+        #expect(StripLayout(seconds: [], width: 100).place(at: 3) == nil && StripLayout(seconds: [1], width: 0).bands.isEmpty)
     }
 
     @Test func addressesAsPeopleTypeThem() {

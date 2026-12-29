@@ -5,6 +5,8 @@ import OpenSubsonic
 import Playback
 import Storage
 
+public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public var id: String, name: String, songIDs: [String], changed: Date? }
+
 /// The app without its looks: what's in the library, what plays, what's on this device, and whether the server answers.
 @MainActor @Observable public final class AppModel {
     public enum Connection: Equatable, Sendable {
@@ -42,7 +44,8 @@ import Storage
     public private(set) var space: (kept: Int, cached: Int) = (0, 0)
     public private(set) var isOffline = false
     public private(set) var prefersOffline = false
-    public private(set) var playlists: [Playlist] = []
+    /// The server's playlists, kept here as well so that they're there without it.
+    public private(set) var playlists: [SavedPlaylist] = []
 
     public let covers: CoverStore
     public let network: NetworkWatch
@@ -57,6 +60,7 @@ import Storage
     @ObservationIgnored private let settingsFile: Keeper<Settings>
     @ObservationIgnored private let historyFile: Keeper<History>
     @ObservationIgnored private let keptFile: Keeper<[String]>
+    @ObservationIgnored private let playlistsFile: Keeper<[SavedPlaylist]>
     @ObservationIgnored private let sessionFile: Keeper<Session>
     @ObservationIgnored private let marksFile: Keeper<[String: Mark]>
     @ObservationIgnored private let shared: Shared
@@ -88,6 +92,7 @@ import Storage
     public init(folder: URL, output: AudioOutput = RendererOutput(), network: NetworkWatch = NetworkWatch(), secrets: SecretStore = Keychain(), system wantsSystem: Bool = true) throws {
         settingsFile = Keeper(folder.appending(path: "settings.json")); historyFile = Keeper(folder.appending(path: "history.json"))
         keptFile = Keeper(folder.appending(path: "kept.json")); sessionFile = Keeper(folder.appending(path: "session.json"))
+        playlistsFile = Keeper(folder.appending(path: "playlists.json")); playlists = playlistsFile.load() ?? []
         marksFile = Keeper(folder.appending(path: "marks.json")); marks = marksFile.load() ?? [:]
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
@@ -129,7 +134,7 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address
         change { $0.server = server }
-        if isOther { await clearQueue(); marks = [:]; await marksFile.save(marks); catalogue = Catalogue() }
+        if isOther { await clearQueue(); playlists = []; marks = [:]; await marksFile.save(marks); catalogue = Catalogue() }
         await connect(secret: secret)
         return nil
     }
@@ -148,7 +153,7 @@ import Storage
         do {
             let new = try await catalogues.refresh(from: client, current: catalogue, force: force) { done, of in Task { @MainActor [weak self] in self?.progress = done < of ? (done, of) : nil } }
             if let new { catalogue = new }
-            playlists = (try? await client.playlists()) ?? playlists
+            await readPlaylists(client)
             connection = .connected; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
             await loadByItself()
         } catch {
@@ -161,6 +166,19 @@ import Storage
         }
         isOffline = network.state.kind == .none
     }
+
+    private func readPlaylists(_ client: Client) async {
+        guard let all = try? await client.playlists() else { return }
+        var new: [SavedPlaylist] = []
+        for p in all {
+            let old = playlists.first { $0.id == p.id }
+            if let old, old.changed == p.changed, p.changed != nil { new.append(old); continue }
+            guard let full = try? await client.playlist(id: p.id) else { if let old { new.append(old) }; continue }
+            new.append(SavedPlaylist(id: p.id, name: p.name, songIDs: full.songs.map(\.id), changed: p.changed))
+        }
+        playlists = new; await playlistsFile.save(new)
+    }
+    public func songs(_ p: SavedPlaylist) -> [Song] { p.songIDs.compactMap { catalogue.song($0) } }
 
     private static func sentence(_ e: Error) -> String { (e as? ClientError)?.sentence ?? e.localizedDescription }
 
@@ -409,6 +427,6 @@ import Storage
         let s = await player.snapshot
         received(s)
         await sessionFile.save(Session(records: queue.saved, mode: s.repeat))
-        await marksFile.save(marks); await marksFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await playlistsFile.flush(); await marksFile.save(marks); await marksFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }
