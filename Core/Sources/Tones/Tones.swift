@@ -26,14 +26,19 @@ public struct Tone: Sendable {
         default: settings[AVEncoderBitRateKey] = bitRate
         }
         try? FileManager.default.removeItem(at: url)
-        let file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatInt32, interleaved: true)
+        // The FLAC encoder takes its bit depth from the samples it gets and not from the hint.
+        let file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: bits == 16 ? .pcmFormatInt16 : .pcmFormatInt32, interleaved: true)
         var at = frames.lowerBound
         while at < frames.upperBound {
             let n = min(16_384, frames.upperBound - at)
             let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(n))!
             buffer.frameLength = AVAudioFrameCount(n)
-            let p = buffer.int32ChannelData![0]
-            for i in 0..<n { for c in 0..<2 { p[i * 2 + c] = sample(at + i, channel: c) << (32 - Int32(bits)) } }
+            for i in 0..<n {
+                for c in 0..<2 {
+                    let s = sample(at + i, channel: c)
+                    if bits == 16 { buffer.int16ChannelData![0][i * 2 + c] = Int16(s) } else { buffer.int32ChannelData![0][i * 2 + c] = s << (32 - Int32(bits)) }
+                }
+            }
             try file.write(from: buffer)
             at += n
         }

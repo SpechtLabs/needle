@@ -49,6 +49,11 @@ public actor MusicStore {
         entries = Self.load(folder)
     }
 
+    deinit {
+        for f in fetches.values { f.task.cancel() }
+        for f in files.values { f.end(.failed("The store is closed.")) }
+    }
+
     private static func load(_ folder: URL) -> [Key: Entry] {
         let saved = (try? Data(contentsOf: folder.appending(path: "index.json"))).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
         var kept: [Key: Entry] = [:]
