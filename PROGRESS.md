@@ -28,10 +28,15 @@ Everything below is in `Core/`, a Swift package without third-party code. `mise 
 
 Staging for pictures: `needle -demo YES -open "playlist:Sunday" -do "type:salt;enter" -theme dark`.
 
-## Under way
+### The iPhone and iPad app
 
-- The iPad's layout waits for the owner's yes (`docs/prototype/concepts.html`). The iPhone comes with it.
-- Until then the iPhone and iPad target has a plain stand-in: playlists, songs, playing. It builds, and it isn't the design.
+`mise run app:ios` builds it for the simulator. Same pages and rules as on the Mac, laid out for touch.
+
+`mise run test:touch` runs `App/TouchTests` on `needle-iPhone` and `needle-iPad`, with real touches in the demo: adding a song and taking it back, removing by swipe, moving songs in a playlist and in the queue, the player, search, a new playlist, the iPad on its side, and accessibility text size. All pass. Pictures of these states were looked at, the main ones in dark as well.
+
+### Now Playing
+
+The full-window player is on all three. Escape on the Mac was checked with a key event.
 
 ## Good to know
 
@@ -41,7 +46,11 @@ Staging for pictures: `needle -demo YES -open "playlist:Sunday" -do "type:salt;e
 
 ## Untested
 
-On the Mac: dragging songs, VoiceOver, typing Japanese, a window in front (all pictures show one in the background), and a library as large as the real one on the Songs page.
+On the Mac: VoiceOver, typing Japanese, and a library as large as the real one on the Songs page.
+
+On iPhone and iPad: VoiceOver, a hardware keyboard, dragging songs between columns, and any real device.
+
+Tested with the real pointer on the Mac: moving songs in a playlist and in the queue, dropping a song on a playlist in the sidebar, and the full-screen player with Escape. The controls fading while music plays in full screen hasn't been watched yet.
 
 Suggestions from a real model. The answers in tests and pictures are prepared ones. Apple's model has never run either, because Apple Intelligence is off on this Mac. `NEEDLE_MODEL_KEY=<key> swift test --filter aRealModel` asks Claude with the invented library.
 

@@ -44,6 +44,24 @@ Everything a key does is also in a menu or a button. Songs can be dragged within
 
 The line says what happened, right where you typed: "Added as number 9", "Already in, number 3", with Undo or Add Again beside it. Adding a song that's already in takes a second click, because it's usually a mistake.
 
+## Now Playing
+
+The first entry in the sidebar, also in the View menu (Command-0), opens the player over everything else. So does a tap on the cover of the playing song.
+
+The page takes the colour along the edge of the sleeve, so the artwork seems to run on into the room. In dark appearance that colour is deepened. The ink is black or white, whichever can be read on it. Beside the sleeve, or under it on an upright screen, stand the title, the transport, the next song and the sound line.
+
+On the Mac, Shift-Command-F gives it the whole screen, the controls fade while the pointer rests, and Escape closes it.
+
+## iPad
+
+Lying, it has the Mac's page and right column, with the sidebar behind a button. While somebody types, the results take the right column, so the playlist stays exactly where it was. Upright there's one column: the results come under the line, and a small bar shows what plays.
+
+## iPhone
+
+Three tabs: playlists, library, search. The line stands above the bar with the playing song, and with the keyboard up the results come under it. Search has its field and a switch between Play Next and Add to Queue at the bottom, where the thumb is.
+
+On both, a swipe removes a song or puts it into the queue, and handles move songs. In Up next the handles are always there, since moving is what that page is for.
+
 ## Suggestions
 
 An experiment, and off until somebody chooses who's asked. Command-J gives a handful of songs from the library that could fit the playlist, each with a reason in a few words. What's typed in the line goes along as a wish, such as "slower, no drums". The songs stand where search results stand and take the same keys.
@@ -85,7 +103,3 @@ One line under the transport says what's playing: "FLAC, 44.1 kHz, 16 bit, as it
 ## What needle leaves out
 
 No equaliser, visualiser, lyrics, social features or radio, and no home page that wants something from you. On the server it writes playlists and nothing else.
-
-## iPhone and iPad
-
-Not built yet. The iPad was drawn again and waits for the owner's yes; the iPhone follows the same idea with the line above the keyboard.
