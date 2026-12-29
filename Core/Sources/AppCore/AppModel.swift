@@ -72,6 +72,8 @@ import Storage
     @ObservationIgnored let playlistsFile: Keeper<[SavedPlaylist]>
     @ObservationIgnored private let sessionFile: Keeper<Session>
     @ObservationIgnored private let access: Client.Access
+    /// For kept songs: transfers the system carries on without the app. Without them needle fetches them itself.
+    @ObservationIgnored private let transfers: URLSessionConfiguration?
     @ObservationIgnored var isSyncing = false
     @ObservationIgnored var syncsAgain = false
     @ObservationIgnored var sending: Task<Void, Never>?
@@ -106,8 +108,8 @@ import Storage
 
     /// `folder` holds everything needle remembers. Without `system` nothing appears on the lock screen and the output
     /// device is left alone; tests and demos run like that. Without `access` nothing on the server can be changed.
-    public init(folder: URL, output: AudioOutput = RendererOutput(), network: NetworkWatch = NetworkWatch(), secrets: SecretStore = Keychain(), system wantsSystem: Bool = true, access: Client.Access = .readOnly) throws {
-        self.access = access
+    public init(folder: URL, output: AudioOutput = RendererOutput(), network: NetworkWatch = NetworkWatch(), secrets: SecretStore = Keychain(), system wantsSystem: Bool = true, access: Client.Access = .readOnly, transfers: URLSessionConfiguration? = nil) throws {
+        self.access = access; self.transfers = transfers
         settingsFile = Keeper(folder.appending(path: "settings.json")); historyFile = Keeper(folder.appending(path: "history.json"))
         keptFile = Keeper(folder.appending(path: "kept.json")); sessionFile = Keeper(folder.appending(path: "session.json"))
         playlistsFile = Keeper(folder.appending(path: "playlists.json")); allPlaylists = playlistsFile.load() ?? []
@@ -135,6 +137,7 @@ import Storage
     /// Reads what's on disk, brings back the queue, then talks to the server. The first two don't wait for the third.
     public func start() async {
         catalogue = await catalogues.load()
+        if let transfers { try? await store.useCourier(transfers) }
         await countHere()
         outputChanged()
         device?.watch { [weak self] in Task { @MainActor in self?.outputChanged() } }
@@ -160,7 +163,7 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address || settings.server?.user != server.user
         change { $0.server = server }
-        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; await recentFile.save([]); await saveKept(); catalogue = Catalogue() }
+        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
         await connect(secret: secret)
         return nil
     }
@@ -520,14 +523,18 @@ import Storage
         guard network.state.kind == .open, !catalogue.isEmpty else { return }
         let plan = LoadPlan(kept: kept.sorted().compactMap(source).flatMap(songs), keepAs: settings.keepsOriginals ? .original : .transcoded(settings.quality.codec, kbps: 192),
                             recent: settings.loadsRecent ? recent.map(songs) : [], here: here, room: settings.cacheLimit / 2)
-        loading = Task { [store] in
-            for w in plan.songs {
+        loading = Task { [store, transfers] in
+            if transfers != nil { await store!.bring(plan.songs.filter(\.isKept).map { ($0.song, $0.rendition) }) }
+            for w in plan.songs where transfers == nil || !w.isKept {
                 if Task.isCancelled { return }
                 if w.isKept { try? await store!.keep(w.song, as: w.rendition) } else { try? await store!.prefetch(w.song, as: w.rendition) }
                 while !Task.isCancelled, await store!.isFetching(w.song.id) { try? await Task.sleep(for: .milliseconds(100)) }
             }
         }
     }
+
+    /// The system started the app because songs arrived. Takes them in and returns.
+    public func collectArrivals() async { await store.collect(); await countHere() }
 
     /// Writes everything that waits to be written. Called when the app goes to the background.
     public func flush() async {

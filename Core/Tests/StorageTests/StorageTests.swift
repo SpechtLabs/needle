@@ -158,4 +158,31 @@ func eventually(_ seconds: Double = 5, _ what: () async -> Bool) async -> Bool {
     }
 }
 
-final class Counter: @unchecked Sendable { private let lock = NSLock(); private var n = 0; func next() -> Int { lock.withLock { n += 1; return n - 1 } } }
+final class Counter: @unchecked Sendable { private let lock = NSLock(); private var n = 0; func next() -> Int { lock.withLock { n += 1; return n - 1 } } 
+    @Test func theCourierBringsKeptSongsAndOnlyThose() async throws {
+        let b = try await Bench { q, r in if q.path.contains("bad") { r.type = "application/json"; r.body = Data("{}".utf8) }; if q.path.contains("slow") { r.bytesPerSecond = 20_000 } }
+        try await b.store.useCourier(.ephemeral)
+        await b.store.bring(["a", "b", "bad", "slow"].map { (Bench.song($0), .original) })
+        #expect(await eventually { let a = await b.store.available("a"), c = await b.store.available("b"); return a == .original && c == .original })
+        let e = try #require(await b.store.entry("a")); #expect(e.isKept && e.size == 300_000)
+        #expect(try await whole(try b.store.open(Bench.song("a"), as: .original)) == Bench.bytes("/a-original", 300_000))
+        #expect(await b.store.entry("bad") == nil)
+        // No longer wanted: the slow one ends, the others stay, and nothing that's here is fetched twice.
+        await b.store.bring([(Bench.song("a"), .original), (Bench.song("b"), .original)])
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await b.store.entry("slow") == nil && b.server.log.count == 4)
+        let again = try await b.again(); #expect(await again.available("a") == .original); #expect(await again.sizes().kept == 600_000)
+    }
+
+    @Test func aSongPlayedWhileTheCourierBringsItIsThereOnce() async throws {
+        let b = try await Bench { _, r in r.bytesPerSecond = 600_000 }
+        try await b.store.useCourier(.ephemeral)
+        await b.store.bring([(Bench.song("a"), .original)])
+        let f = try await b.store.open(Bench.song("a"), as: .original)
+        #expect(try await whole(f) == Bench.bytes("/a-original", 300_000)); await b.store.close(f)
+        #expect(await eventually { let e = await b.store.entry("a"); return e?.isKept == true && e?.isComplete == true })
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(await b.store.all.count == 1); #expect(await b.store.sizes().kept == 300_000)
+        let left = try FileManager.default.contentsOfDirectory(atPath: b.folder.path).filter { $0.hasSuffix("flac") }; #expect(left.count == 1)
+    }
+}

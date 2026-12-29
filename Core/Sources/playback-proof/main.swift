@@ -301,6 +301,16 @@ case "stream": print("\n## The stream parser, fed 4 KB at a time"); for n in Com
 case "files": try files()
 case "avplayer": try await avplayer(precise: false)
 case "avplayer-precise": try await avplayer(precise: true)
+case "serve":
+    // The invented server on its own, so an app can be killed without it. The number is bytes per second for each song.
+    let mock = MockNavidrome(signIn: .proxy), rate = CommandLine.arguments.dropFirst(2).first.flatMap { Int($0) }
+    mock.setBytesPerSecond(rate); print("SERVER", try await mock.start().absoluteString); fflush(stdout)
+    var seen = 0
+    while true {
+        try await Task.sleep(for: .milliseconds(500))
+        let all = mock.requests; for r in all.dropFirst(seen) where "\(r)".contains("stream") { print(Date.now.formatted(.iso8601.time(includingFractionalSeconds: false)), "stream", r.value("id") ?? "") }
+        seen = all.count; fflush(stdout)
+    }
 case "partial": print("\n## Opening a file that is still arriving"); for n in CommandLine.arguments.dropFirst(2) { try partial(n) }
 case "engine": try engine()
 case "renderer": try await renderer()

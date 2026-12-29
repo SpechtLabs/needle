@@ -32,6 +32,7 @@ public actor MusicStore {
     private var inUse: [Key: Int] = [:]
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
     private var saving: Task<Void, Never>?
+    private var courier: Courier?
     /// For songs nobody asked to keep.
     public private(set) var limit: Int
 
@@ -66,7 +67,7 @@ public actor MusicStore {
             e.size = size
             kept[Key(song: e.song.id, rendition: e.rendition)] = e
         }
-        let known = Set(kept.values.map(\.name) + ["index.json"])
+        let known = Set(kept.values.map(\.name) + ["index.json", "arriving"])
         for f in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !known.contains(f) {
             try? FileManager.default.removeItem(at: folder.appending(path: f))
         }
@@ -199,6 +200,7 @@ public actor MusicStore {
             entries[k]?.isKept = false
             if !e.isComplete, inUse[k] == nil { fetches[k]?.task.cancel() }
         }
+        if let courier { Task { await courier.drop(songID) } }
         tell(.changed(songID: songID)); save(); trim()
     }
 
@@ -209,6 +211,50 @@ public actor MusicStore {
 
     /// Removes everything that nobody asked to keep and that isn't playing.
     public func clearCache() { trim(to: 0) }
+
+    // MARK: Kept songs by the system's transfers
+
+    /// From now on kept songs can be brought by transfers that outlive the app.
+    public func useCourier(_ c: URLSessionConfiguration) throws {
+        guard courier == nil else { return }
+        courier = try Courier(configuration: c, folder: folder.appending(path: "arriving")) { [weak self] n in Task { await self?.heard(n) } }
+    }
+
+    /// Everything that's kept, whether it's here or not. What isn't gets fetched, and nothing else.
+    public func bring(_ all: [(song: SongRef, rendition: Rendition)]) async {
+        var missing: [(parcel: Courier.Parcel, request: URLRequest)] = []
+        for w in all {
+            let key = Key(song: w.song.id, rendition: w.rendition)
+            if entries[key] != nil, entries[key]?.isKept != true { entries[key]?.isKept = true; save() }
+            if entries[key]?.isComplete != true, fetches[key] == nil { missing.append((.init(song: w.song, rendition: w.rendition), source.request(for: w.song, as: w.rendition))) }
+        }
+        await courier?.bring(missing)
+    }
+
+    /// Waits until the system has handed over what arrived while the app was away.
+    public func collect() async { 
+        await courier?.settled()
+        // What arrived lies in its folder until `heard` has taken it in.
+        for _ in 0..<250 where (try? FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "arriving").path).isEmpty) == false { try? await Task.sleep(for: .milliseconds(20)) }
+        flush()
+     }
+
+    private func heard(_ n: Courier.News) {
+        switch n {
+        case .progress(let p, let f): tell(.progress(songID: p.song.id, fraction: f))
+        case .failed(let p): tell(.changed(songID: p.song.id))
+        case .arrived(let p, let file):
+            let key = Key(song: p.song.id, rendition: p.rendition)
+            defer { tell(.changed(songID: p.song.id)); save() }
+            // It was played meanwhile and is here, or arriving, that way.
+            if entries[key]?.isComplete == true || fetches[key] != nil || inUse[key] != nil { entries[key]?.isKept = true; try? FileManager.default.removeItem(at: file); return }
+            let name = "\(UUID().uuidString).\(p.song.suffix(of: p.rendition))", to = folder.appending(path: name)
+            guard (try? FileManager.default.moveItem(at: file, to: to)) != nil, let size = (try? to.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size > 0 else { return }
+            if let old = entries[key] { try? FileManager.default.removeItem(at: folder.appending(path: old.name)) }
+            files[key] = nil
+            entries[key] = Entry(song: p.song, rendition: p.rendition, size: size, isComplete: true, lastUsed: .now, isKept: true, name: name)
+        }
+    }
 
     // MARK: Room
 
