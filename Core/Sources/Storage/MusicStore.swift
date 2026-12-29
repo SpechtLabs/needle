@@ -4,7 +4,7 @@ import Foundation
 /// one path. Songs somebody asked to keep stay; the rest leaves when the limit is reached, longest unused first.
 public actor MusicStore {
     public struct Entry: Codable, Sendable, Hashable {
-        public var song: Song
+        public var song: SongRef
         public var rendition: Rendition
         public var size: Int
         public var isComplete: Bool
@@ -101,7 +101,7 @@ public actor MusicStore {
     // MARK: Getting
 
     /// The song's file, at once: complete, half there, or just begun. Balance with ``close(_:)`` so the limit leaves it alone meanwhile.
-    public func open(_ song: Song, as rendition: Rendition) throws -> SongFile {
+    public func open(_ song: SongRef, as rendition: Rendition) throws -> SongFile {
         let file = try begin(song, rendition)
         let key = Key(song: song.id, rendition: rendition)
         inUse[key, default: 0] += 1
@@ -117,14 +117,14 @@ public actor MusicStore {
     }
 
     /// Brings a song here without playing it.
-    public func prefetch(_ song: Song, as rendition: Rendition) throws { _ = try begin(song, rendition) }
+    public func prefetch(_ song: SongRef, as rendition: Rendition) throws { _ = try begin(song, rendition) }
 
     /// Stops fetching songs nobody waits for, for instance after the queue changed.
     public func stopPrefetching(except wanted: Set<String>) {
         for (key, f) in fetches where !wanted.contains(key.song) && inUse[key] == nil && entries[key]?.isKept != true { f.task.cancel() }
     }
 
-    private func begin(_ song: Song, _ rendition: Rendition) throws -> SongFile {
+    private func begin(_ song: SongRef, _ rendition: Rendition) throws -> SongFile {
         let key = Key(song: song.id, rendition: rendition)
         if let f = files[key] { if case .failed = f.state { files[key] = nil } else { return f } }
         let known = entries[key]
@@ -185,7 +185,7 @@ public actor MusicStore {
     // MARK: Keeping
 
     /// Keeps a song on this device and fetches it if it isn't here.
-    public func keep(_ song: Song, as rendition: Rendition) throws {
+    public func keep(_ song: SongRef, as rendition: Rendition) throws {
         _ = try begin(song, rendition)
         entries[Key(song: song.id, rendition: rendition)]?.isKept = true
         tell(.changed(songID: song.id)); save()

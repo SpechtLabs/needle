@@ -13,7 +13,7 @@ public final class SongFile: @unchecked Sendable {
         public init() {}
     }
 
-    public let song: Song
+    public let song: SongRef
     public let rendition: Rendition
     public let url: URL
     private let condition = NSCondition()
@@ -23,7 +23,7 @@ public final class SongFile: @unchecked Sendable {
     private var _state: State
 
     /// Opens what's on disk, to be read or continued.
-    init(song: Song, rendition: Rendition, url: URL, complete: Bool, expected: Int? = nil) throws {
+    init(song: SongRef, rendition: Rendition, url: URL, complete: Bool, expected: Int? = nil) throws {
         self.song = song; self.rendition = rendition; self.url = url
         if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
         handle = complete ? try FileHandle(forReadingFrom: url) : try FileHandle(forUpdating: url)

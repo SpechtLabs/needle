@@ -28,7 +28,7 @@ public struct Quality: Sendable, Equatable, Codable {
     public init(open: Choice = .automatic, metered: Choice = .opus192, codec: Rendition.Codec = .opus) { self.open = open; self.metered = metered; self.codec = codec }
 
     /// Nil means the song can't be played now. `here` is the best complete copy on this device.
-    public func pick(_ song: Song, network: NetworkState, here: Rendition?) -> Rendition? {
+    public func pick(_ song: SongRef, network: NetworkState, here: Rendition?) -> Rendition? {
         if here == .original { return .original }
         let wanted: Rendition
         switch network.kind {
@@ -43,12 +43,12 @@ public struct Quality: Sendable, Equatable, Codable {
     }
 
     /// The next smaller copy, for a song whose bytes don't arrive as fast as it plays.
-    public func lower(_ song: Song, than r: Rendition) -> Rendition? {
+    public func lower(_ song: SongRef, than r: Rendition) -> Rendition? {
         let now = Self.kbps(r, song)
         return [192, 128, 96, 64].first { Double($0) < Double(now) * 0.8 }.map { .transcoded(codec, kbps: $0) }
     }
 
-    private func resolve(_ c: Choice, _ song: Song, _ n: NetworkState) -> Rendition {
+    private func resolve(_ c: Choice, _ song: SongRef, _ n: NetworkState) -> Rendition {
         if c == .original { return .original }
         if let k = c.kbps { return smaller(song, limited(k, n)) }
         // Until something has been measured, try the original: at home that's right, and elsewhere it shows quickly.
@@ -62,9 +62,9 @@ public struct Quality: Sendable, Equatable, Codable {
     }
 
     /// An MP3 of 192 kbit/s doesn't get better or much smaller by being encoded again.
-    private func smaller(_ song: Song, _ kbps: Int) -> Rendition {
+    private func smaller(_ song: SongRef, _ kbps: Int) -> Rendition {
         !song.isLossless && Double(song.kbps) <= Double(kbps) * 1.3 ? .original : .transcoded(codec, kbps: kbps)
     }
 
-    static func kbps(_ r: Rendition, _ song: Song) -> Int { switch r { case .original: song.isLossless ? .max : song.kbps; case .transcoded(_, let k): k } }
+    static func kbps(_ r: Rendition, _ song: SongRef) -> Int { switch r { case .original: song.isLossless ? .max : song.kbps; case .transcoded(_, let k): k } }
 }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Where a song comes from. The app builds the requests, so storage doesn't know the server's API.
 public protocol SongSource: Sendable {
-    func request(for song: Song, as rendition: Rendition) -> URLRequest
+    func request(for song: SongRef, as rendition: Rendition) -> URLRequest
 }
 
 /// Measured speed of the connection, in bytes per second. Recent songs count more.

@@ -5,14 +5,14 @@ import Testing
 
 private struct Source: SongSource {
     let base: URL
-    func request(for song: Song, as r: Rendition) -> URLRequest { URLRequest(url: base.appending(path: "\(song.id)-\(r)")) }
+    func request(for song: SongRef, as r: Rendition) -> URLRequest { URLRequest(url: base.appending(path: "\(song.id)-\(r)")) }
 }
 
 /// A store in its own folder with a server that answers every song with bytes that follow from its name.
 struct Bench: Sendable {
     let server: HTTPServer, store: MusicStore, folder: URL, base: URL
     static func bytes(_ path: String, _ n: Int) -> Data { var x = UInt64(path.utf8.reduce(7) { $0 &* 31 &+ UInt64($1) }); return Data((0..<n).map { _ in x = x &* 6364136223846793005 &+ 1442695040888963407; return UInt8(x >> 56) }) }
-    static func song(_ id: String, _ size: Int = 300_000) -> Song { Song(id: id, duration: 10, suffix: "flac", size: size, kbps: 900, sampleRate: 44_100, bitDepth: 16) }
+    static func song(_ id: String, _ size: Int = 300_000) -> SongRef { SongRef(id: id, duration: 10, suffix: "flac", size: size, kbps: 900, sampleRate: 44_100, bitDepth: 16) }
 
     init(limit: Int = 1 << 30, size: Int = 300_000, answer: @escaping @Sendable (HTTPRequest, inout HTTPResponse) -> Void = { _, _ in }) async throws {
         server = try HTTPServer { q in

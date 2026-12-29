@@ -64,7 +64,7 @@ struct Stage: Sendable {
         player = Player(store: store, output: output, policy: .init(quality: { b.value }, network: { n.value }), tuning: t)
     }
 
-    static func item(_ i: Int) -> QueueItem { QueueItem(Song(id: "\(i)", duration: Double(length) / 44_100, suffix: "flac", size: pieces[i].count, kbps: 900, sampleRate: 44_100, bitDepth: 16)) }
+    static func item(_ i: Int) -> QueueItem { QueueItem(SongRef(id: "\(i)", duration: Double(length) / 44_100, suffix: "flac", size: pieces[i].count, kbps: 900, sampleRate: 44_100, bitDepth: 16)) }
 
     func until(_ seconds: Double = 8, _ what: @Sendable (Player.Snapshot) -> Bool) async -> Bool {
         let end = ContinuousClock.now + .seconds(seconds)
@@ -254,8 +254,8 @@ func eventuallyTrue(_ seconds: Double = 8, _ what: () async -> Bool) async -> Bo
 }
 
 @Suite struct QualityTests {
-    let flac = Song(id: "f", duration: 240, suffix: "flac", size: 30_000_000, kbps: 1_000, sampleRate: 44_100, bitDepth: 16)
-    let mp3 = Song(id: "m", duration: 240, suffix: "mp3", size: 5_760_000, kbps: 192, sampleRate: 44_100, bitDepth: nil)
+    let flac = SongRef(id: "f", duration: 240, suffix: "flac", size: 30_000_000, kbps: 1_000, sampleRate: 44_100, bitDepth: 16)
+    let mp3 = SongRef(id: "m", duration: 240, suffix: "mp3", size: 5_760_000, kbps: 192, sampleRate: 44_100, bitDepth: nil)
     let opus192 = Rendition.transcoded(.opus, kbps: 192)
 
     @Test func atHomeItsAlwaysTheFile() {

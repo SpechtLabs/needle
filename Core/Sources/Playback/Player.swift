@@ -4,10 +4,10 @@ import Storage
 
 public struct QueueItem: Sendable, Identifiable, Hashable {
     public let id: UUID
-    public var song: Song
+    public var song: SongRef
     /// Levelling in dB, 0 for the sound as it is in the file.
     public var gain: Double
-    public init(_ song: Song, gain: Double = 0) { id = UUID(); self.song = song; self.gain = gain }
+    public init(_ song: SongRef, gain: Double = 0) { id = UUID(); self.song = song; self.gain = gain }
 }
 
 /// Plays a queue without gaps. Each song is opened through the store, decoded ahead of time and put on one timeline.

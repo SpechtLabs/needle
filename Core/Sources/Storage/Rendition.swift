@@ -26,7 +26,7 @@ public enum Rendition: Hashable, Sendable, Codable, CustomStringConvertible {
 }
 
 /// What storing and playing need to know about a song.
-public struct Song: Hashable, Sendable, Codable, Identifiable {
+public struct SongRef: Hashable, Sendable, Codable, Identifiable {
     public var id: String
     public var duration: Double
     /// Of the original: file ending, bytes, kbit/s, Hz and bits. Bits are nil where the format has none, as with MP3.

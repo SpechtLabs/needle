@@ -8,7 +8,7 @@ import Tones
 
 struct FileSource: SongSource {
     let base: URL
-    func request(for song: Song, as r: Rendition) -> URLRequest { URLRequest(url: base.appending(path: "\(song.id).\(r)")) }
+    func request(for song: SongRef, as r: Rendition) -> URLRequest { URLRequest(url: base.appending(path: "\(song.id).\(r)")) }
 }
 
 func fixture(_ name: String) throws -> Data {
@@ -29,7 +29,7 @@ func opened(_ data: Data, suffix: String, rate: Int = 44_100, bytesPerSecond: In
     let server = try HTTPServer { _ in var r = HTTPResponse(type: "audio/x", body: data); r.bytesPerSecond = bytesPerSecond; return r }
     let folder = FileManager.default.temporaryDirectory.appending(path: "needle-test-\(UUID().uuidString)")
     let store = try MusicStore(folder: folder, source: FileSource(base: try await server.start()))
-    let song = Song(id: "x", duration: 6, suffix: suffix, size: data.count, kbps: 0, sampleRate: rate, bitDepth: nil)
+    let song = SongRef(id: "x", duration: 6, suffix: suffix, size: data.count, kbps: 0, sampleRate: rate, bitDepth: nil)
     // Without somebody holding them, the server and the store are gone before the first byte.
     return (try await store.open(song, as: .original), (server, store))
 }
