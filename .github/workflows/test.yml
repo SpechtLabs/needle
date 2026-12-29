@@ -1,0 +1,40 @@
+# Tests only. No secrets: Xcode Cloud builds and signs what goes to TestFlight.
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+jobs:
+  core:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --skip PlayerTests
+        working-directory: Core
+      # Against a fast clock, so they run on their own.
+      - run: swift test --skip-build --filter PlayerTests
+        working-directory: Core
+  apps:
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        destination: ["generic/platform=iOS Simulator", "platform=macOS,arch=arm64"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcodebuild -project needle.xcodeproj -scheme needle -destination '${{ matrix.destination }}' -quiet build ARCHS=arm64
+        working-directory: App
