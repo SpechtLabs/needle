@@ -19,7 +19,7 @@ import Storage
     public enum Presence: Equatable, Sendable { case away, arriving(Double), here, kept }
 
     /// What survives a restart of the app.
-    struct Session: Codable, Sendable { var songIDs: [String]; var index: Int; var position: Double; var mode: Player.Repeat }
+    struct Session: Codable, Sendable { var records: [RecordQueue.Saved]; var mode: Player.Repeat }
 
     public private(set) var settings: Settings
     public private(set) var connection: Connection = .noServer
@@ -27,6 +27,13 @@ import Storage
     public private(set) var progress: (done: Int, of: Int)?
     public private(set) var history: History
     public private(set) var now = Player.Snapshot()
+    /// The queue, the playing record first.
+    public var records: [Record] { queue.records }
+    private var queue = RecordQueue()
+    /// Where the needle was lifted, by album.
+    public private(set) var marks: [String: Mark]
+    /// The place the needle was moved away from last, until something else happens.
+    public private(set) var undo: (item: UUID, position: Double)?
     public private(set) var output: OutputInfo?
     public private(set) var kept: Set<String>
     /// Copies on this device, by song.
@@ -51,6 +58,7 @@ import Storage
     @ObservationIgnored private let historyFile: Keeper<History>
     @ObservationIgnored private let keptFile: Keeper<[String]>
     @ObservationIgnored private let sessionFile: Keeper<Session>
+    @ObservationIgnored private let marksFile: Keeper<[String: Mark]>
     @ObservationIgnored private let shared: Shared
     @ObservationIgnored private var work: [Task<Void, Never>] = []
     @ObservationIgnored private var loading: Task<Void, Never>?
@@ -80,6 +88,7 @@ import Storage
     public init(folder: URL, output: AudioOutput = RendererOutput(), network: NetworkWatch = NetworkWatch(), secrets: SecretStore = Keychain(), system wantsSystem: Bool = true) throws {
         settingsFile = Keeper(folder.appending(path: "settings.json")); historyFile = Keeper(folder.appending(path: "history.json"))
         keptFile = Keeper(folder.appending(path: "kept.json")); sessionFile = Keeper(folder.appending(path: "session.json"))
+        marksFile = Keeper(folder.appending(path: "marks.json")); marks = marksFile.load() ?? [:]
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
         self.network = network; self.secrets = secrets
@@ -104,8 +113,8 @@ import Storage
         work.append(Task { [weak self, store] in for await c in await store!.changes() { guard let self else { return }; await self.received(c) } })
         await player.setOnHeard { [weak self] item, seconds in Task { @MainActor in self?.remember(item, seconds) } }
         if let s = sessionFile.load() {
-            let items = s.songIDs.compactMap { id in catalogue.song(id).map { item($0) } }
-            if !items.isEmpty { await player.restore(items, at: min(s.index, items.count - 1), position: s.position); await player.setRepeat(s.mode) }
+            queue = RecordQueue(s.records) { catalogue.song($0) }
+            if let first = queue.records.first { await player.setRepeat(s.mode); await player.restore(queue.songs, at: first.at, position: first.position) }
         }
         await connect()
     }
@@ -120,7 +129,7 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address
         change { $0.server = server }
-        if isOther { await player.stop(); catalogue = Catalogue() }
+        if isOther { await clearQueue(); marks = [:]; await marksFile.save(marks); catalogue = Catalogue() }
         await connect(secret: secret)
         return nil
     }
@@ -206,35 +215,108 @@ import Storage
 
     public var soundPath: SoundPath? {
         guard let c = now.current, let r = now.rendition, let f = now.format else { return nil }
-        return SoundPath(song: c.song, rendition: r, format: f, isLevelled: now.isLevelled, isHere: here[c.song.id] == r, output: output)
+        return SoundPath(song: c.song, rendition: r, format: f, isLevelled: now.isLevelled, isHere: here[c.song.id] == r, output: output, network: network.state.kind)
     }
 
-    private func item(_ s: Song) -> QueueItem { QueueItem(s.ref) }
-
-    public func play(_ album: Album, from song: Song? = nil) async { await play(album.songs, at: song.flatMap { s in album.songs.firstIndex { $0.id == s.id } } ?? 0) }
-    public func play(_ songs: [Song], at i: Int = 0) async { system?.activate(); await player.play(songs.map(item), at: i) }
+    /// Puts a record on and plays it, from its start or from a place in it. What it interrupts waits underneath.
+    public func play(_ r: Record) async { catchUp(); queue.play(r); await begin() }
+    public func play(_ album: Album, from song: Song? = nil, position: Double = 0) async {
+        await play(Record(.album(album.id), album.songs, at: song.flatMap { s in album.songs.firstIndex { $0.id == s.id } } ?? 0, position: position))
+    }
+    /// Goes on where the album was left.
+    public func resume(_ album: Album) async {
+        if let r = queue.records.first(where: { $0.albumID == album.id }) { return await lift(r.id) }
+        let m = marks[album.id]
+        await play(album, from: m.flatMap { m in album.songs.first { $0.id == m.songID } }, position: m?.position ?? 0)
+    }
     /// Every song once, in no order.
-    public func shuffle(_ songs: [Song]) async { await play(songs.shuffled()) }
-    public func playNext(_ songs: [Song]) async { system?.activate(); await player.insertNext(songs.map(item)) }
-    public func playLast(_ songs: [Song]) async { system?.activate(); await player.append(songs.map(item)) }
+    public func shuffle(_ songs: [Song], as title: String) async { await play(Record(.shuffle(title), songs.shuffled())) }
+    public func playNext(_ r: Record) async { queue.playNext(r); await arrange() }
+    public func playLater(_ r: Record) async { queue.playLater(r); await arrange() }
+    /// Brings a waiting record to the top, or goes to a song of the playing one.
+    public func lift(_ id: UUID, to item: UUID? = nil) async {
+        if queue.records.first?.id == id { if let item { undo = nil; await player.jump(to: item) } else { await resume() }; return }
+        catchUp(); queue.lift(id, to: item); await begin()
+    }
+    public func remove(_ id: UUID) async {
+        let isFirst = queue.records.first?.id == id, was = isPlaying
+        queue.remove(id)
+        if isFirst { await begin(); if !was { await pause() } } else { await arrange() }
+    }
+    public func move(_ id: UUID, before other: UUID?) async { queue.move(id, before: other); await arrange() }
+    public func clearQueue() async { queue.clear(); undo = nil; await player.stop() }
+
+    /// The place in the playing record as of now, before another one is put on top of it.
+    private func catchUp() { if let c = now.current, queue.records.first?.items.contains(where: { $0.id == c.id }) == true { _ = queue.follow(c.id, position()) } }
+
+    private func begin() async {
+        undo = nil
+        guard let first = queue.records.first else { return await player.stop() }
+        system?.activate()
+        await player.play(queue.songs, at: first.at, from: first.position)
+    }
+    private func arrange() async { if now.current == nil { await begin() } else { await player.arrange(queue.songs) } }
+
     public func toggle() async { system?.activate(); await player.toggle() }
     public func resume() async { system?.activate(); await player.resume() }
     public func pause() async { await player.pause() }
-    public func next() async { await player.next() }
-    public func previous() async { await player.previous() }
-    public func seek(to s: Double) async { await player.seek(to: s) }
-    public func jump(to id: UUID) async { await player.jump(to: id) }
-    public func removeFromQueue(_ ids: Set<UUID>) async { await player.remove(ids) }
-    public func reorderQueue(_ ids: [UUID]) async { await player.reorder(ids) }
+    public func next() async { undo = nil; await player.next() }
+    public func previous() async { undo = nil; await player.previous() }
+    public func seek(to s: Double) async { undo = now.current.map { ($0.id, position()) }; await player.seek(to: s) }
+
+    /// Puts the needle down anywhere in the playing record.
+    public func drop(at n: Int, position s: Double) async {
+        guard let r = queue.records.first, r.items.indices.contains(n) else { return }
+        let from = now.current.map { ($0.id, position()) }
+        if r.items[n].id == now.current?.id { await player.seek(to: s) } else { await player.play(queue.songs, at: n, from: s) }
+        undo = from
+    }
+    /// Back to where the needle was before it was moved.
+    public func takeBack() async {
+        guard let u = undo, let n = queue.records.first?.items.firstIndex(where: { $0.id == u.item }) else { return }
+        await drop(at: n, position: u.position); undo = nil
+    }
     public func setRepeat(_ m: Player.Repeat) async { await player.setRepeat(m) }
-    public func clearQueue() async { await player.stop() }
+
+    /// Where the needle stands, waits or was lifted in an album. Nothing if it hasn't begun or was heard to its end.
+    public func mark(_ a: Album) -> Mark? {
+        if let r = queue.records.first(where: { $0.albumID == a.id }) { return r.isBegun || r.id == queue.records.first?.id ? Mark(songID: r.items[r.at].song.id, position: r.position) : nil }
+        return marks[a.id].flatMap { m in a.songs.contains { $0.id == m.songID } ? m : nil }
+    }
+
+    /// Keeps the queue of records and the marks in step with what the player does by itself.
+    private func follow(_ s: Player.Snapshot) {
+        // A snapshot from before the last change says nothing about the queue as it is now.
+        guard let c = s.current, s.items.map(\.id) == queue.songs.map(\.id) else { return }
+        let first = queue.records.first?.id
+        for r in queue.follow(c.id, s.position, loops: s.repeat == .all) where r.at == r.items.count - 1 { if let a = r.albumID { marks[a] = nil } }
+        if let u = undo, !(queue.records.first?.items.contains { $0.id == u.item } ?? false) { undo = nil }
+        if queue.records.first?.id != first { Task { await arrange() } }
+        if let r = queue.records.first, let a = r.albumID {
+            let isOver = s.phase == .stopped && r.at == r.items.count - 1
+            marks[a] = isOver || r.elapsed < 10 ? nil : Mark(songID: c.song.id, position: s.position)
+        }
+        let copy = marks
+        Task { await marksFile.save(copy) }
+        if queue.records.count == 1, s.repeat == .off, s.phase == .playing, settings.goesOn, c.id == queue.records[0].items.last?.id, let a = something() {
+            queue.playLater(Record(.album(a.id), a.songs)); Task { await arrange() }
+        }
+    }
+
+    /// An album that hasn't been heard for long and can be played now.
+    public func something() -> Album? {
+        let waiting = Set(queue.records.compactMap(\.albumID))
+        return neglectedAlbums().filter { a in !waiting.contains(a.id) && a.songs.allSatisfy(canPlay) }.prefix(12).randomElement()
+    }
 
     private func received(_ s: Player.Snapshot) {
         let old = now
         now = s
+        follow(s)
         if s.format != old.format, let f = s.format, settings.matchesOutputRate { device?.match(f.rate); output = device?.info }
         if s.phase == .stopped { device?.restore() }
-        Task { await sessionFile.save(Session(songIDs: s.items.map(\.song.id), index: s.index ?? 0, position: s.position, mode: s.repeat)) }
+        let session = Session(records: queue.saved, mode: s.repeat)
+        Task { await sessionFile.save(session) }
         guard let system else { return }
         guard let song = currentSong, let album = currentAlbum, s.phase != .stopped else { return system.show(nil, cover: nil) }
         let info = SystemPlayer.Info(title: song.title, artist: song.artist ?? album.artist ?? "", album: album.name, duration: song.duration ?? 0, position: s.position,
@@ -325,7 +407,8 @@ import Storage
     /// Writes everything that waits to be written. Called when the app goes to the background.
     public func flush() async {
         let s = await player.snapshot
-        await sessionFile.save(Session(songIDs: s.items.map(\.song.id), index: s.index ?? 0, position: s.position, mode: s.repeat))
-        await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        received(s)
+        await sessionFile.save(Session(records: queue.saved, mode: s.repeat))
+        await marksFile.save(marks); await marksFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }

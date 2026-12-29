@@ -7,6 +7,8 @@ public struct QueueItem: Sendable, Identifiable, Hashable {
     public var song: SongRef
     /// Levelling in dB, 0 for the sound as it is in the file.
     public var gain: Double
+    /// Where the song begins when it comes up by itself, in seconds. For going on in the middle of something.
+    public var start: Double = 0
     public init(_ song: SongRef, gain: Double = 0) { id = UUID(); self.song = song; self.gain = gain }
 }
 
@@ -131,10 +133,10 @@ public actor Player {
 
     // MARK: Transport
 
-    public func play(_ new: [QueueItem], at index: Int = 0) async {
+    public func play(_ new: [QueueItem], at index: Int = 0, from seconds: Double = 0) async {
         items = new; skipped = []; lowered = [:]; failures = [:]
         guard new.indices.contains(index) else { return await stop() }
-        await start(new[index].id, at: 0, playing: true)
+        await start(new[index].id, at: seconds, playing: true)
     }
 
     /// Brings back a queue without playing it.
@@ -174,7 +176,7 @@ public actor Player {
     public func next() async {
         guard let current, let i = index(of: current) else { return }
         guard let n = i + 1 < items.count ? i + 1 : mode == .all ? 0 : nil else { return await stop() }
-        await start(items[n].id, at: 0, playing: phase != .paused)
+        await start(items[n].id, at: items[n].start, playing: phase != .paused)
     }
 
     /// Back to the start of the song, or to the one before if it has only just begun.
@@ -201,7 +203,7 @@ public actor Player {
         if let current, ids.contains(current) {
             let after = items[(index(of: current)! + 1)...].first { !ids.contains($0.id) }, was = phase
             items.removeAll { ids.contains($0.id) }
-            if let after { await start(after.id, at: 0, playing: was != .paused) } else { await stop() }
+            if let after { await start(after.id, at: after.start, playing: was != .paused) } else { await stop() }
             return
         }
         items.removeAll { ids.contains($0.id) }; await queueChanged()
@@ -211,6 +213,12 @@ public actor Player {
         let by = Dictionary(items.map { ($0.id, $0) }) { a, _ in a }
         var new = ids.compactMap { by[$0] }
         if let current, !ids.contains(current), let c = by[current] { new.insert(c, at: 0) }
+        items = new; await queueChanged()
+    }
+
+    /// Replaces the queue around the song that's playing. If it isn't among the new ones, nothing changes.
+    public func arrange(_ new: [QueueItem]) async {
+        guard new != items, current == nil || new.contains(where: { $0.id == current }) else { return }
         items = new; await queueChanged()
     }
 
@@ -225,7 +233,7 @@ public actor Player {
         for id in planned where id != expected { expected = follower(expected!)?.id; if id != expected { wrong = true; break } }
         if !wrong {
             // The queue may have grown after its end was reached.
-            if feeding == nil, let l = segments.last, let n = follower(l.item.id) { feeding = n.id; feed() }
+            if feeding == nil, let l = segments.last, let n = follower(l.item.id) { feeding = n.id; feed(from: n.start) }
             return
         }
         guard let end = segments[now].to else {
@@ -239,9 +247,12 @@ public actor Player {
         if !ok { let p = position; return await start(current, at: p, playing: wantsToPlay) }
         for s in segments[(now + 1)...] { await store.close(s.file) }
         segments.removeSubrange((now + 1)...); head = end
-        feeding = follower(current)?.id
-        feed()
+        let next = follower(current)
+        feeding = next?.id
+        feed(from: next?.start ?? 0)
     }
+
+    private func beginning(_ id: UUID?) -> Double { items.first { $0.id == id }?.start ?? 0 }
 
     private func follower(_ id: UUID) -> QueueItem? {
         guard let i = index(of: id) else { return nil }
@@ -302,7 +313,7 @@ public actor Player {
             guard let rendition = await pick(item) else {
                 guard mine == epoch else { return }
                 // Offline and not here. Go to the next song that is; if there's none, wait for the network.
-                if await passOver(item, mine) { offset = 0; continue }
+                if await passOver(item, mine) { offset = beginning(feeding); continue }
                 try? await Task.sleep(for: .seconds(0.5)); continue
             }
             guard mine == epoch, let file = try? await store.open(item.song, as: rendition) else { try? await Task.sleep(for: .seconds(0.5)); continue }
@@ -315,14 +326,14 @@ public actor Player {
             session = nil
             switch result {
             case .ended:
-                failures[id] = nil; offset = 0
-                feeding = follower(id)?.id
+                failures[id] = nil
+                feeding = follower(id)?.id; offset = beginning(feeding)
                 if feeding == nil { return }
             case .broken(let reached):
                 offset = reached ?? offset
                 failures[id, default: 0] += 1
                 // A song that fails again and again has something wrong with it; the music goes on with the next.
-                if failures[id]! >= 4 { if await passOver(item, mine) { offset = 0 } else { return } } else { try? await Task.sleep(for: .seconds(Double(failures[id]!) * 0.3)) }
+                if failures[id]! >= 4 { if await passOver(item, mine) { offset = beginning(feeding) } else { return } } else { try? await Task.sleep(for: .seconds(Double(failures[id]!) * 0.3)) }
             case .stale: return
             }
         }
@@ -337,7 +348,7 @@ public actor Player {
             if r != nil {
                 skipped.formUnion(passed); feeding = n.id
                 // If the passed song was the one to be heard, the next one takes its place.
-                if !segments.contains(where: { $0.item.id == item.id }), current == item.id { current = n.id; pausedAt = 0 }
+                if !segments.contains(where: { $0.item.id == item.id }), current == item.id { current = n.id; pausedAt = n.start }
                 publish(); return true
             }
             passed.append(n.id); next = follower(n.id)
@@ -437,7 +448,7 @@ public actor Player {
         guard let n = await firstHere(after: item) else { return }
         // Everything between is passed over as well.
         var i = follower(item.id); while let x = i, x.id != n.id { skipped.insert(x.id); i = follower(x.id) }
-        await start(n.id, at: 0, playing: wantsToPlay)
+        await start(n.id, at: n.start, playing: wantsToPlay)
     }
 
     private func restartFeeding(at seconds: Double) {

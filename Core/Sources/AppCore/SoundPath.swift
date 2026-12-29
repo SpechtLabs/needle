@@ -19,10 +19,14 @@ public struct SoundPath: Sendable, Equatable {
     public var steps: [Step]
     /// The one line that's always visible.
     public var line: String
+    /// What happened to the file on its way, going on after the line and a comma.
+    public var story: String
+    /// Whether the copy that plays is another one than the file, and whether the output changes it again.
+    public var isCopyChanged: Bool, isOutputChanged: Bool
     /// Everything up to the output is exactly the file.
     public var isExact: Bool
 
-    public init(song: SongRef, rendition: Rendition, format: SoundFormat, isLevelled: Bool, isHere: Bool, output: OutputInfo?) {
+    public init(song: SongRef, rendition: Rendition, format: SoundFormat, isLevelled: Bool, isHere: Bool, output: OutputInfo?, network: NetworkState.Kind = .open) {
         let file = Self.describe(codec: Self.codec(song.suffix), rate: song.sampleRate, bits: song.bitDepth, kbps: song.isLossless ? nil : song.kbps)
         var changed = false
         var s = [Step(title: "In your library", text: file, note: nil, isChanged: false)]
@@ -47,6 +51,15 @@ public struct SoundPath: Sendable, Equatable {
             changed = changed || touched
         }
         steps = s; isExact = !changed
+        isCopyChanged = !rendition.isOriginal || isLevelled; isOutputChanged = s.count > 2 && output != nil && s.last!.isChanged
+        var words: [String]
+        if rendition.isOriginal { words = [isHere ? "the whole file, from this device." : "sent as it is."] } else {
+            let why = switch network { case .metered: "because you're on mobile data"; case .saving: "because Low Data Mode is on"; default: "because the connection is slow or you chose it" }
+            words = ["\(isHere ? "from the copy on this device" : why). Your file is \(Self.codec(song.suffix))."]
+        }
+        if isLevelled { words.append("The volume is levelled.") }
+        if output?.kind == .bluetooth { words.append("Bluetooth compresses it again.") }
+        story = words.joined(separator: " ")
     }
 
     public static func codec(_ suffix: String) -> String {

@@ -105,7 +105,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
     @Test func whatWasHeardIsRemembered() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Salt Year" })
-        await m.play([a.songs[0], a.songs[1]])
+        await m.play(Record(.songs("Two songs"), [a.songs[0], a.songs[1]]))
         #expect(await soon(12) { m.history.plays.count == 1 })
         #expect(m.recentAlbums().map(\.id) == [a.id])
         #expect(m.neglectedAlbums().last?.id == a.id)
@@ -122,9 +122,62 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         let converted = SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: built)
         #expect(!converted.isExact && converted.steps.last?.note == "The system converts 44.1 kHz to 48 kHz")
         let small = SoundPath(song: flac, rendition: .transcoded(.opus, kbps: 128), format: .init(codec: "Opus", rate: 48_000, bits: nil, channels: 2), isLevelled: false, isHere: false, output: built)
-        #expect(small.line == "Opus, 128 kbit/s" && small.steps[0].text == "FLAC, 44.1 kHz, 16 bit" && !small.isExact)
+        #expect(small.line == "Opus, 128 kbit/s" && small.story == "because the connection is slow or you chose it. Your file is FLAC." && small.steps[0].text == "FLAC, 44.1 kHz, 16 bit" && !small.isExact)
         let ears = SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: .init(name: "Headphones", kind: .bluetooth, rate: nil))
         #expect(!ears.isExact)
+    }
+
+    @Test func aRecordThatIsInterruptedWaitsWithItsPlace() async throws {
+        let b = try await Bench(), m = try await b.signedIn()
+        m.change { $0.goesOn = false }
+        let long = try #require(m.catalogue.albums.first { $0.name == "Low Sun Motel" }), other = try #require(m.catalogue.albums.first { $0.name == "Slack Water" })
+        await m.play(long, from: long.songs.last, position: 0)
+        #expect(await soon { m.now.phase == .playing })
+        await m.pause()
+        await m.drop(at: long.songs.count - 1, position: 1)
+        #expect(m.undo != nil)
+        await m.play(other, from: other.songs.last)
+        // It waits underneath, at its last song.
+        #expect(m.records.map(\.albumID) == [other.id, long.id] && m.records[1].at == long.songs.count - 1 && m.records[1].position >= 1)
+        #expect(m.mark(long)?.songID == long.songs.last?.id)
+        await m.playNext(Record(.album(long.id), long.songs))
+        #expect(m.records.map(\.albumID) == [other.id, long.id])
+        #expect(await soon(12) { m.records.map(\.albumID) == [long.id] && m.now.current?.song.id == long.songs[0].id })
+        // Heard to its end: nothing to go back to.
+        #expect(m.mark(other) == nil)
+        await m.pause(); await m.flush(); m.stop()
+        let again = try await b.open()
+        #expect(await soon { again.records.map(\.albumID) == [long.id] && again.currentSong?.id == long.songs[0].id })
+    }
+
+    @Test func somethingFollowsWhenTheQueueEnds() async throws {
+        let b = try await Bench(), m = try await b.signedIn()
+        let a = try #require(m.catalogue.albums.first { $0.name == "Slack Water" })
+        await m.play(a, from: a.songs.last)
+        #expect(await soon(12) { m.records.count == 1 && m.records[0].albumID != a.id && m.now.phase == .playing })
+    }
+
+    @Test func theQueueHoldsRecords() {
+        func record(_ kind: Record.Kind, _ n: Int, _ seconds: Double, at: Int = 0, position: Double = 0) -> Record {
+            Record(kind, items: (0..<n).map { QueueItem(SongRef(id: "\(kind)\($0)", duration: seconds, suffix: "flac", size: 1, kbps: 1, sampleRate: 44_100, bitDepth: 16)) }, at: at, position: position)
+        }
+        let a = record(.album("a"), 3, 100, at: 1, position: 40), b = record(.album("b"), 2, 100, at: 1, position: 7), c = record(.shuffle("c"), 2, 100)
+        var q = RecordQueue()
+        q.play(a); q.playLater(b); q.playNext(c)
+        #expect(q.records.map(\.id) == [a.id, c.id, b.id])
+        // The first in full, the others from where they wait.
+        #expect(q.songs.map(\.id) == a.items.map(\.id) + c.items.map(\.id) + [b.items[1].id] && q.songs.last?.start == 7)
+        #expect(a.elapsed == 140 && a.duration == 300)
+        q.move(b.id, before: c.id); #expect(q.records.map(\.id) == [a.id, b.id, c.id])
+        q.move(c.id, before: a.id); #expect(q.records.map(\.id) == [a.id, c.id, b.id])
+        // Heard for more than a minute, so it waits underneath; put on again, it's there once.
+        let d = record(.album("d"), 1, 100)
+        q.play(d); #expect(q.records.map(\.id) == [d.id, a.id, c.id, b.id])
+        q.lift(a.id); #expect(q.records.map(\.id) == [a.id, c.id, b.id] && q.records[0].position == 40)
+        let twice = record(.album("b"), 2, 100); q.playNext(twice); #expect(q.records.map(\.id) == [a.id, twice.id, c.id])
+        // The player went on by itself.
+        #expect(q.follow(twice.items[1].id, 3).map(\.id) == [a.id] && q.records[0].at == 1 && q.records[0].position == 3)
+        #expect(q.follow(c.items[0].id, 0, loops: true).count == 1 && q.records.count == 2 && q.records[1].albumID == "b" && !q.records[1].isBegun)
     }
 
     @Test func addressesAsPeopleTypeThem() {

@@ -69,6 +69,8 @@ public struct Settings: Codable, Sendable, Equatable {
     public var loadsRecent = true
     /// Mac: sets the output to the song's sample rate while it plays.
     public var matchesOutputRate = true
+    /// Plays an album that hasn't been heard for long when the queue runs out.
+    public var goesOn = true
     public init() {}
 
     // A setting that a newer or older version doesn't know mustn't cost the others.
@@ -77,5 +79,6 @@ public struct Settings: Codable, Sendable, Equatable {
         func get<T: Decodable>(_ k: CodingKeys, _ or: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? or }
         server = get(.server, nil as Server?); quality = get(.quality, z.quality); keepsOriginals = get(.keepsOriginals, z.keepsOriginals)
         cacheLimit = get(.cacheLimit, z.cacheLimit); loadsRecent = get(.loadsRecent, z.loadsRecent); matchesOutputRate = get(.matchesOutputRate, z.matchesOutputRate)
+        goesOn = get(.goesOn, z.goesOn)
     }
 }
