@@ -85,6 +85,8 @@ public actor MusicStore {
     /// The best complete copy, if there is one.
     public func available(_ songID: String) -> Rendition? { entry(songID).flatMap { $0.isComplete ? $0.rendition : nil } }
 
+    public func isFetching(_ songID: String) -> Bool { fetches.keys.contains { $0.song == songID } }
+
     public func sizes() -> (kept: Int, cached: Int) {
         entries.values.reduce(into: (0, 0)) { if $1.isKept { $0.0 += $1.size } else { $0.1 += $1.size } }
     }

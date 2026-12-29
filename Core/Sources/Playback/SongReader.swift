@@ -19,6 +19,7 @@ public struct SoundFormat: Sendable, Equatable {
     public var rate: Int
     public var bits: Int?
     public var channels: Int
+    public init(codec: String, rate: Int, bits: Int?, channels: Int) { self.codec = codec; self.rate = rate; self.bits = bits; self.channels = channels }
 }
 
 public enum DecodeError: Error { case unknownFormat, core(OSStatus) }

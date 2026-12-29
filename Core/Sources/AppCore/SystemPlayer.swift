@@ -1,0 +1,96 @@
+import Foundation
+import MediaPlayer
+#if os(iOS)
+import AVFoundation
+import UIKit
+#else
+import AppKit
+#endif
+
+/// Lock screen, Control Center, media keys, headphones: what the system shows and what it asks for.
+@MainActor final class SystemPlayer {
+    struct Info: Equatable { var title, artist, album: String; var duration, position: Double; var isPlaying: Bool; var index, count: Int; var artworkID: String? }
+
+    private var shown: Info?, artwork: (id: String, art: MPMediaItemArtwork)?
+    private var tokens: [NSObjectProtocol] = []
+    unowned let model: AppModel
+
+    init(_ model: AppModel) {
+        self.model = model
+        let c = MPRemoteCommandCenter.shared()
+        func on(_ command: MPRemoteCommand, _ body: @escaping @MainActor (AppModel) async -> Void) {
+            command.addTarget { [weak self] _ in
+                guard let self else { return .commandFailed }
+                Task { @MainActor in await body(self.model) }
+                return .success
+            }
+        }
+        on(c.playCommand) { await $0.resume() }
+        on(c.pauseCommand) { await $0.pause() }
+        on(c.togglePlayPauseCommand) { await $0.toggle() }
+        on(c.nextTrackCommand) { await $0.next() }
+        on(c.previousTrackCommand) { await $0.previous() }
+        c.changePlaybackPositionCommand.addTarget { [weak self] e in
+            guard let self, let t = (e as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return .commandFailed }
+            Task { @MainActor in await self.model.seek(to: t) }
+            return .success
+        }
+        // needle doesn't rate or star anything on the server yet.
+        for unused in [c.likeCommand, c.dislikeCommand, c.bookmarkCommand, c.ratingCommand] as [MPRemoteCommand] { unused.isEnabled = false }
+        #if os(iOS)
+        let n = NotificationCenter.default
+        tokens.append(n.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            let options = AVAudioSession.InterruptionOptions(rawValue: note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+            MainActor.assumeIsolated { self?.interrupted(type, resume: options.contains(.shouldResume)) }
+        })
+        tokens.append(n.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            // Headphones pulled out: the music stops instead of coming out of the speaker.
+            let gone = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+            MainActor.assumeIsolated { if gone, let m = self?.model { Task { await m.pause() } } }
+        })
+        #endif
+    }
+
+    #if os(iOS)
+    private var wasPlaying = false
+    private func interrupted(_ type: AVAudioSession.InterruptionType?, resume: Bool) {
+        if type == .began { wasPlaying = model.isPlaying; Task { await model.pause() } } else if resume, wasPlaying { Task { await model.resume() } }
+    }
+    #endif
+
+    /// Before sound starts. On the Mac there's nothing to ask for.
+    func activate() {
+        #if os(iOS)
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .default, policy: .longFormAudio)
+        try? s.setActive(true)
+        #endif
+    }
+
+    func show(_ new: Info?, cover: Data?) {
+        let center = MPNowPlayingInfoCenter.default()
+        guard let new else { center.nowPlayingInfo = nil; center.playbackState = .stopped; shown = nil; return }
+        if let id = new.artworkID, artwork?.id != id, let cover { artwork = Self.art(cover).map { (id, $0) } }
+        var d: [String: Any] = [
+            MPMediaItemPropertyTitle: new.title, MPMediaItemPropertyArtist: new.artist, MPMediaItemPropertyAlbumTitle: new.album,
+            MPMediaItemPropertyPlaybackDuration: new.duration, MPNowPlayingInfoPropertyElapsedPlaybackTime: new.position,
+            MPNowPlayingInfoPropertyPlaybackRate: new.isPlaying ? 1.0 : 0.0, MPNowPlayingInfoPropertyPlaybackQueueIndex: new.index, MPNowPlayingInfoPropertyPlaybackQueueCount: new.count,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+        ]
+        if let a = artwork, a.id == new.artworkID { d[MPMediaItemPropertyArtwork] = a.art }
+        center.nowPlayingInfo = d
+        center.playbackState = new.isPlaying ? .playing : .paused
+        shown = new
+    }
+
+    /// The system asks for the picture on a thread of its own, so the closure mustn't belong to the main actor.
+    private nonisolated static func art(_ d: Data) -> MPMediaItemArtwork? {
+        #if os(iOS)
+        guard let i = UIImage(data: d) else { return nil }
+        #else
+        guard let i = NSImage(data: d) else { return nil }
+        #endif
+        return MPMediaItemArtwork(boundsSize: i.size) { @Sendable _ in i }
+    }
+}

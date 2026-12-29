@@ -34,6 +34,7 @@ public actor Player {
         public var `repeat`: Repeat = .off
         /// Songs that were passed over because they aren't here and can't be fetched.
         public var skipped: Set<UUID> = []
+        public init() {}
         public var current: QueueItem? { index.map { items[$0] } }
         public static func == (a: Self, b: Self) -> Bool {
             a.items == b.items && a.index == b.index && a.phase == b.phase && a.position == b.position && a.at == b.at && a.rendition == b.rendition
@@ -70,6 +71,9 @@ public actor Player {
     private var lowered: [UUID: Rendition] = [:], failures: [UUID: Int] = [:], skipped: Set<UUID> = []
     private var feeder: Task<Void, Never>?, ticker: Task<Void, Never>?
     private var listeners: [UUID: AsyncStream<Snapshot>.Continuation] = [:]
+    /// How long the current song was really heard, seeking and pauses left out.
+    private var listening: (item: QueueItem, seconds: Double)?, lastClock: CMTime?
+    private var onHeard: (@Sendable (QueueItem, Double) -> Void)?
     private var last = Snapshot()
 
     public init(store: MusicStore, output: AudioOutput, policy: Policy) { self.init(store: store, output: output, policy: policy, tuning: Tuning()) }
@@ -113,6 +117,18 @@ public actor Player {
         return max(0, Double(g.frame) / Double(g.format.rate) + (min(output.now, head) - g.from).seconds)
     }
 
+    /// Called once a song is over or left, with the seconds that were heard of it.
+    public func setOnHeard(_ handler: @escaping @Sendable (QueueItem, Double) -> Void) { onHeard = handler }
+
+    private func listen(_ now: CMTime) {
+        if phase == .playing, let g = heard, let last = lastClock, now > last {
+            if listening?.item != g.item { stopListening(); listening = (g.item, 0) }
+            listening?.seconds += (now - last).seconds
+        }
+        lastClock = now
+    }
+    private func stopListening() { if let l = listening, l.seconds > 0 { onHeard?(l.item, l.seconds) }; listening = nil }
+
     // MARK: Transport
 
     public func play(_ new: [QueueItem], at index: Int = 0) async {
@@ -146,6 +162,7 @@ public actor Player {
 
     public func stop() async {
         await clear()
+        stopListening()
         current = nil; phase = .stopped; pausedAt = 0; wantsToPlay = false; publish()
     }
 
@@ -248,6 +265,8 @@ public actor Player {
         await clear()
         // Somebody else started something meanwhile.
         guard epoch == before + 1 else { return }
+        if listening?.item.id != id { stopListening() }
+        lastClock = nil
         current = id; feeding = id; pausedAt = seconds; wantsToPlay = playing
         phase = playing ? .waiting : .paused; waitingSince = playing ? .now : nil
         skipped.remove(id)
@@ -364,8 +383,11 @@ public actor Player {
 
     private func tick() {
         let now = output.now, buffered = (head - now).seconds
+        listen(min(now, head))
         // The song that's heard.
         if phase == .playing || phase == .waiting, let g = segments.last(where: { $0.from <= now }), g.item.id != current || g.from != heardFrom {
+            // The same song from its start is a new round.
+            if g.item.id == current, g.frame == 0, heardFrom != nil { stopListening() }
             heardFrom = g.from
             // The same song again counts too: repeat one starts over, and a smaller copy changes the display.
             current = g.item.id; publish()
@@ -375,7 +397,7 @@ public actor Player {
         case .playing where buffered < tuning.tick * 1.5:
             if feeding == nil {
                 guard buffered <= 0 else { return }
-                output.setRunning(false, at: head); phase = .stopped; wantsToPlay = false; pausedAt = 0; publish()
+                output.setRunning(false, at: head); stopListening(); phase = .stopped; wantsToPlay = false; pausedAt = 0; publish()
             } else {
                 // Stop where the sound ends, so nothing is lost when it goes on.
                 output.setRunning(false, at: head); phase = .waiting; waitingSince = .now; publish()
