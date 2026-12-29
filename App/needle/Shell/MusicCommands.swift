@@ -57,6 +57,10 @@ private struct ViewItems: View, Items {
     var stage: Stage
     var body: some View {
         Button("Back") { place.goBack() }.keyboardShortcut("[")
+        Button("Now Playing") { if place.showsPlayer { place.showsPlayer = false } else { place.open(.nowPlaying) } }.keyboardShortcut("0")
+        #if os(macOS)
+        Button("Full-Screen Player") { PlayerPage.fillScreen(place) }.keyboardShortcut("f", modifiers: [.command, .shift])
+        #endif
         ForEach(Array([("Search", Page.search), ("Up Next", .upNext), ("Songs", .songs), ("Albums", .albums), ("Artists", .artists)].enumerated()), id: \.offset) { i, p in Button(p.0) { place.open(p.1) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
         Divider()
         Button("Look for New Music") { act { await $0.refresh(force: true) } }.keyboardShortcut("r")

@@ -3,7 +3,7 @@ import OpenSubsonic
 import Suggestions
 import SwiftUI
 
-enum Page: Hashable { case search, upNext, songs, albums, artists, playlist(String), album(String), artist(String) }
+enum Page: Hashable { case home, nowPlaying, search, upNext, songs, albums, artists, playlist(String), album(String), artist(String) }
 
 /// What can be done with a found song. In a playlist Return adds it, elsewhere it plays next.
 enum Verb { case add, next, queue, play }
@@ -13,8 +13,30 @@ enum Verb { case add, next, queue, play }
     struct Message: Equatable { var text: String; var canUndo = false; var again: [Song] = [] }
     struct Row: Identifiable, Equatable { var song: Song; var reason: String?; var id: String { song.id } }
 
+    /// The three stacks of pages on a phone. Wider devices have one page and a way back.
+    enum Tab: Hashable { case playlists, library, search }
+
     @ObservationIgnored weak var model: AppModel?
-    private(set) var page = Page.search
+    private(set) var page = Page.home
+    /// The player fills the window or the screen, above every page.
+    var showsPlayer = false { didSet { if showsPlayer { endTyping() } } }
+    /// Up next as a sheet, where there's no column for it.
+    var showsQueue = false { didSet { if showsQueue != oldValue { clear() } } }
+    var showsSettings = false
+    var showsSidebar = false
+    /// The player took the whole screen by itself, so it gives it back.
+    var filledScreen = false
+    /// The line has the keyboard. Only touch devices make room for that.
+    var isTyping = false
+    /// On a touch device, whether a found song plays next or goes to the end of the queue.
+    var picksQueue = false
+    /// Goes up when the selected songs of the open playlist should go.
+    private(set) var removals = 0
+    var selectedCount = 0
+
+    var isPhone = false { didSet { if isPhone != oldValue { rearrange() } } }
+    var tab = Tab.playlists { didSet { if tab != oldValue { follow() } } }
+    var paths: [Tab: [Page]] = [:] { didSet { follow() } }
     private(set) var back: [Page] = []
     /// The page asks for the name of a new playlist.
     private(set) var isNaming = false
@@ -35,13 +57,38 @@ enum Verb { case add, next, queue, play }
     // MARK: Going around
 
     func open(_ p: Page) {
+        if p == .nowPlaying { showsPlayer = true; return }
+        showsPlayer = false
+        if isPhone {
+            if p == .upNext { showsQueue = true; return }
+            showsQueue = false; isNaming = false
+            if p == .search { tab = .search; focus() } else if p != paths[tab]?.last { paths[tab, default: []].append(p) }
+            return
+        }
         guard p != page || isNaming else { if p == .search { focus() }; return }
         if !isNaming { back.append(page); if back.count > 50 { back.removeFirst() } }
         show(p)
     }
-    func goBack() { if let p = back.popLast() { show(p) } }
-    private func show(_ p: Page) { isNaming = false; page = p; text = ""; endSuggesting(); message = nil; if p == .search { focus() } }
-    func begin(_ p: Page) { back = []; show(p) }
+    func goBack() { if isPhone { _ = paths[tab]?.popLast() } else if let p = back.popLast() { show(p) } }
+    private func show(_ p: Page) { isNaming = false; page = p; clear(); if p == .search { focus() } }
+    private func clear() { text = ""; endSuggesting(); message = nil; isTyping = false }
+    func begin(_ p: Page) {
+        back = []
+        if isPhone { isNaming = false; paths[.playlists] = []; paths[.library] = []; if p != .home { open(p) } } else { show(p) }
+    }
+    /// On a phone the page is whatever lies on top.
+    private func follow() {
+        guard isPhone else { return }
+        let p = paths[tab]?.last ?? (tab == .search ? .search : .home)
+        if p != page { page = p; clear() }
+    }
+    /// An iPad's window can become as narrow as a phone and wide again.
+    private func rearrange() {
+        if isPhone { tab = page == .search ? .search : .playlists; paths = [.playlists: [.home, .search, .upNext].contains(page) ? [] : [page]]; follow() }
+        else if page == .home { page = model?.playlists.first.map { .playlist($0.id) } ?? .search }
+    }
+    func endTyping() { isTyping = false; text = ""; endSuggesting() }
+    func removeSelected() { removals += 1 }
     func focus() { focusCalls += 1 }
 
     func newPlaylist() { text = ""; endSuggesting(); message = nil; isNaming = true }
@@ -49,14 +96,16 @@ enum Verb { case add, next, queue, play }
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let model, !n.isEmpty else { isNaming = false; return }
         let p = model.makePlaylist(n)
-        show(.playlist(p.id)); message = Message(text: "Now type a song"); focus()
+        isNaming = false
+        if isPhone { tab = .playlists; paths[.playlists] = [.playlist(p.id)] } else { show(.playlist(p.id)) }
+        message = Message(text: "Now type a song"); focus()
     }
 
-    var playlist: SavedPlaylist? { if case .playlist(let id) = page, !isNaming { model?.playlists.first { $0.id == id } } else { nil } }
+    var playlist: SavedPlaylist? { if case .playlist(let id) = page, !isNaming, !showsQueue { model?.playlists.first { $0.id == id } } else { nil } }
 
     // MARK: The line
 
-    var primary: Verb { playlist.map { $0.isReadOnly ? .next : .add } ?? (page == .upNext ? .queue : .next) }
+    var primary: Verb { playlist.map { $0.isReadOnly ? .next : .add } ?? (page == .upNext || showsQueue || picksQueue ? .queue : .next) }
     var isSuggesting: Bool { model?.suggesting != nil || isAskingWithoutModel }
     /// Something stands below the line: results or suggestions.
     var isSplit: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty || isSuggesting }

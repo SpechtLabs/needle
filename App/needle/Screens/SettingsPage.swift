@@ -15,7 +15,7 @@ struct SettingsPage: View {
                 LabeledContent("Address", value: model.settings.server?.address.host() ?? "None")
                 LabeledContent("State", value: state)
                 Button("Use Another Server…") { isConnecting = true }
-                Toggle("Stay offline", isOn: Binding { model.prefersOffline } set: { on in run { await model.setOffline(on) } })
+                Toggle("Stay offline", isOn: Binding { model.prefersOffline } set: { on in run { await model.setOffline(on) } }).tint(.green)
             }
             Section {
                 Picker("At home", selection: bind(\.quality.open)) { choices }
@@ -24,14 +24,14 @@ struct SettingsPage: View {
             Section {
                 Picker("Room for music", selection: bind(\.cacheLimit)) { ForEach([5, 10, 20, 50, 100, 200], id: \.self) { Text("\($0) GB").tag($0 << 30) } }
                 LabeledContent("In use", value: "\(size(model.space.cached)), and \(size(model.space.kept)) you keep")
-                Toggle("Keep the file as it is", isOn: bind(\.keepsOriginals))
-                Toggle("Fetch playlists and albums you played lately", isOn: bind(\.loadsRecent))
+                Toggle("Keep the file as it is", isOn: bind(\.keepsOriginals)).tint(.green)
+                Toggle("Fetch playlists and albums you played lately", isOn: bind(\.loadsRecent)).tint(.green)
                 Button("Remove What You Didn't Keep…") { isClearing = true }
             } header: { Text("On this \(Say.device)") } footer: { Text("What you keep doesn't count towards the room and never leaves by itself.") }
             SuggestionSettings()
             #if os(macOS)
             Section("Playing") {
-                Toggle("Set the output to the song's sample rate", isOn: bind(\.matchesOutputRate))
+                Toggle("Set the output to the song's sample rate", isOn: bind(\.matchesOutputRate)).tint(.green)
             }
             #endif
         }
@@ -48,7 +48,7 @@ struct SettingsPage: View {
         Text("Opus, 192 kbit/s").tag(Quality.Choice.opus192); Text("Opus, 128 kbit/s").tag(Quality.Choice.opus128); Text("Opus, 96 kbit/s").tag(Quality.Choice.opus96)
     }
     private func bind<T>(_ p: WritableKeyPath<AppCore.Settings, T> & Sendable) -> Binding<T> { Binding { model.settings[keyPath: p] } set: { v in model.change { $0[keyPath: p] = v } } }
-    private func size(_ n: Int) -> String { n.formatted(.byteCount(style: .file).locale(Locale(identifier: "en"))) }
+    private func size(_ n: Int) -> String { n.formatted(.byteCount(style: .file, spellsOutZero: false).locale(Locale(identifier: "en"))) }
     private var state: String {
         switch model.connection { case .noServer: "None"; case .connecting: "Connecting"; case .connected: model.prefersOffline ? "Offline by choice" : "Connected"; case .unreachable: "Can't be reached"; case .refused: "Doesn't let needle in" }
     }

@@ -31,11 +31,12 @@ struct Names: View {
     var song: Song
     var second: String?
     var isNow = false
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 5) {
                 if isNow { Bars().foregroundStyle(Color.needle) }
-                Text(song.title).fontWeight(.medium).foregroundStyle(isNow ? AnyShapeStyle(Color.needle) : AnyShapeStyle(.primary))
+                Text(song.title).fontWeight(.medium).foregroundStyle(isNow ? AnyShapeStyle(Color.needle) : AnyShapeStyle(.primary)).lineLimit(type.isAccessibilitySize ? 2 : 1).minimumScaleFactor(type.isAccessibilitySize ? 0.8 : 1)
             }
             if second != "" { Text(second ?? song.artist ?? "").small() }
         }

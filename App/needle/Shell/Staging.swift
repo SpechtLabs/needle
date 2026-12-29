@@ -32,10 +32,14 @@ enum Staging {
             case "album": if let a = m.catalogue.albums.first(where: { $0.name.hasPrefix(name) }) { place.open(.album(a.id)) }
             case "artist": if let a = m.catalogue.artists.first(where: { $0.name == name }) { place.open(.artist(a.id)) }
             case "queue": place.begin(.upNext)
+            case "library": place.begin(.home); place.tab = .library
+            case "settings": place.showsSettings = true
             case "songs": place.begin(.songs)
             case "albums": place.begin(.albums)
             case "artists": place.begin(.artists)
             case "new": place.newPlaylist()
+            case "player": place.showsPlayer = true
+            case "home": place.begin(.home)
             default: place.begin(.search)
             }
         }
@@ -49,6 +53,9 @@ enum Staging {
             case "queue": place.enter(.queue)
             case "play": place.enter(.play)
             case "down": place.move(1)
+            case "player": place.showsPlayer = true
+            case "typing": place.isTyping = true
+            case "song": if let s = song(with) { await m.play(m.catalogue.album(ofSong: s.id)!, from: s); await m.pause() }
             case "undo": place.undo()
             #if os(macOS)
             case "keys": for c in with { press(String(c), 0) ; try? await Task.sleep(for: .milliseconds(30)) }
@@ -58,6 +65,7 @@ enum Staging {
             #endif
             case "focus": place.focus()
             #if os(macOS)
+            case "wide": NSApp.windows.first(where: \.isVisible)?.setContentSize(NSSize(width: 1360, height: 860))
             case "narrow": NSApp.windows.first(where: \.isVisible)?.setContentSize(NSSize(width: 780, height: 700))
             #endif
             case "suggest": await answer(m, with); place.suggest()

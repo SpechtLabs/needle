@@ -48,7 +48,7 @@ struct Line: View {
     private func watch() {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
-            let isOurs = MainActor.assumeIsolated { isFocused && !((e.window?.firstResponder as? NSTextView)?.hasMarkedText() ?? false) && take(e.keyCode, e.modifierFlags) }
+            let isOurs = MainActor.assumeIsolated { isFocused && !place.showsPlayer && !((e.window?.firstResponder as? NSTextView)?.hasMarkedText() ?? false) && take(e.keyCode, e.modifierFlags) }
             return isOurs ? nil : e
         }
     }

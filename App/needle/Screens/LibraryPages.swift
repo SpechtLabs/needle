@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppCore
 import Library
 import OpenSubsonic
@@ -37,14 +36,14 @@ struct SongsPage: View {
             Head(title: "Songs", meta: AppModel.sum(songs)) { Button("Shuffle") { run { await model.shuffle(QueueSource(.songs, id: "all", title: "All songs"), songs) } }.disabled(songs.isEmpty) }
             SongTable(songs: songs)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, Fit.margin)
         .task(id: model.catalogue.fetched) { songs = model.catalogue.albums.flatMap(\.songs).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
     }
 }
 
 struct AlbumsPage: View {
     @Environment(AppModel.self) private var model
-    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 0) { Head(title: "Albums", meta: Say.count(model.catalogue.albums.count, "album")); AlbumGrid(albums: model.catalogue.albums) }.padding(.horizontal, 28).padding(.bottom, 28) } }
+    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 0) { Head(title: "Albums", meta: Say.count(model.catalogue.albums.count, "album")); AlbumGrid(albums: model.catalogue.albums) }.padding(.horizontal, Fit.margin).padding(.bottom, Fit.margin) } }
 }
 
 private struct AlbumGrid: View {
@@ -85,7 +84,7 @@ struct ArtistsPage: View {
                 .padding(.horizontal, -8).padding(.bottom, 20)
             }
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, Fit.margin)
     }
 }
 
@@ -99,7 +98,7 @@ struct ArtistPage: View {
                 Head(title: artist.name, meta: "\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))") { Button("Play") { run { await model.play(source, songs) } }; Button("Shuffle") { run { await model.shuffle(source, songs) } } }
                 AlbumGrid(albums: albums).padding(.top, 8)
             }
-            .padding(.horizontal, 28).padding(.bottom, 28)
+            .padding(.horizontal, Fit.margin).padding(.bottom, Fit.margin)
         }
     }
 }
@@ -123,7 +122,6 @@ struct AlbumPage: View {
             }
             SongTable(songs: album.songs, isAlbum: true, source: source)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, Fit.margin)
     }
 }
-#endif
