@@ -15,7 +15,7 @@ private let live = ProcessInfo.processInfo.environment["NEEDLE_LIVE_SERVER"].fla
         defer { try? FileManager.default.removeItem(at: folder) }
         let m = try AppModel(folder: folder, output: SilentOutput(), network: NetworkWatch(monitored: false), secrets: NoSecrets(), system: false)
         await m.start()
-        m.change { $0.loadsRecent = false; $0.goesOn = false }
+        m.change { $0.loadsRecent = false }
         let clock = ContinuousClock()
         let took = await clock.measure { #expect(await m.use(Server(address: live!), secret: nil) == nil) }
         print("LIVE \(m.catalogue.albums.count) albums, \(m.catalogue.songCount) songs in \(took)")
@@ -24,7 +24,7 @@ private let live = ProcessInfo.processInfo.environment["NEEDLE_LIVE_SERVER"].fla
 
         let songs = m.catalogue.albums.flatMap(\.songs), flac = try #require(songs.filter { $0.suffix == "flac" && ($0.duration ?? 0) > 60 }.min { $0.size ?? 0 < $1.size ?? 0 })
         let begun = clock.now
-        await m.play(Record(.songs("One song"), [flac]))
+        await m.play(QueueSource(.songs, title: "One song"), [flac])
         #expect(await soon(15) { m.now.phase == .playing })
         print("LIVE FLAC plays after \(clock.now - begun): \(m.soundPath?.line ?? "-")")
         #expect(m.now.format?.rate == flac.samplingRate && m.now.format?.bits == flac.bitDepth)
@@ -32,7 +32,7 @@ private let live = ProcessInfo.processInfo.environment["NEEDLE_LIVE_SERVER"].fla
         await m.clearQueue(); await m.clearCache()
 
         m.change { $0.quality.open = .opus128 }
-        await m.play(Record(.songs("One song"), [flac]))
+        await m.play(QueueSource(.songs, title: "One song"), [flac])
         #expect(await soon(15) { m.now.phase == .playing })
         print("LIVE transcode: \(m.soundPath?.line ?? "-")")
         #expect(m.now.format?.codec == "Opus")

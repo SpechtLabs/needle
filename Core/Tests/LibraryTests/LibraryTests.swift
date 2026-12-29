@@ -57,18 +57,15 @@ private func fetched() async throws -> (MockNavidrome, Client, CatalogueStore, C
 
     @Test func whatIsLoadedByItself() async throws {
         let (_, _, _, c) = try await fetched()
-        let kept = c.albums[0], recent = c.albums[1], older = c.albums[2]
-        var h = History()
-        h.add(.init(songID: "", albumID: older.id, at: .now - 100, isWhole: true)); h.add(.init(songID: "", albumID: recent.id, at: .now, isWhole: true))
-        func size(_ a: Album) -> Int { a.songs.reduce(0) { $0 + $1.ref.size } }
+        let kept = c.albums[0].songs, recent = c.albums[1].songs, older = c.albums[2].songs
+        func size(_ s: [Song]) -> Int { s.reduce(0) { $0 + $1.ref.estimatedSize(of: .original) } }
         let opus = Rendition.transcoded(.opus, kbps: 192)
-        let p = LoadPlan(catalogue: c, kept: [kept.id], keepAs: opus, history: h, here: [:], room: size(recent) + size(older) / 2)
-        #expect(p.songs.filter(\.isKept).count == kept.songs.count)
-        // The older album would only fit halfway, so it stays away.
-        #expect(p.songs.filter { !$0.isKept }.map(\.song.id) == recent.songs.map(\.id))
-        let here = Dictionary(uniqueKeysWithValues: recent.songs.map { ($0.id, Rendition.original) })
-        #expect(LoadPlan(catalogue: c, kept: [], keepAs: opus, history: h, here: here, room: size(recent)).songs.isEmpty)
-        #expect(LoadPlan(catalogue: c, kept: [], keepAs: opus, history: h, here: [:], room: .max, loadsRecent: false).songs.isEmpty)
+        let p = LoadPlan(kept: kept + kept.prefix(2), keepAs: opus, recent: [recent, older], here: [:], room: size(recent) + size([older[0]]))
+        // Each song once, kept ones first, then what was put on last as far as there's room.
+        #expect(p.songs.filter(\.isKept).map(\.song.id) == kept.map(\.id))
+        #expect(p.songs.filter { !$0.isKept }.map(\.song.id) == recent.map(\.id) + [older[0].id])
+        let here = Dictionary(uniqueKeysWithValues: recent.map { ($0.id, Rendition.original) })
+        #expect(LoadPlan(kept: [], keepAs: opus, recent: [recent], here: here, room: .max).songs.isEmpty)
     }
 
     @Test func coversComeFromDiskWhenTheServerIsGone() async throws {

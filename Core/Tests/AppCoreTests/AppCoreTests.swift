@@ -91,26 +91,26 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
     @Test func keptAlbumsAreFetchedAndPlayOffline() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Slack Water" })
-        #expect(m.presence(a) == .away)
-        await m.keep(a)
-        #expect(await soon { m.presence(a) == .kept })
+        #expect(m.presence(a.songs[0]) == .away)
+        let album = QueueSource(.album, id: a.id, title: a.name)
+        await m.keep(album)
+        #expect(await soon { m.presence(album) == .kept })
         b.mock.setReachable(false); b.network.set(reachable: false)
         #expect(await soon { m.isOffline })
         let other = try #require(m.catalogue.albums.first { $0.name == "Low Sun Motel" })
         #expect(!m.canPlay(other.songs[0]) && a.songs.allSatisfy(m.canPlay))
         await m.play(a)
         #expect(await soon { m.now.phase == .playing })
-        await m.release(a)
-        #expect(m.presence(a) == .here)
+        await m.release(album)
+        #expect(m.presence(album) == .here)
     }
 
     @Test func whatWasHeardIsRemembered() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Salt Year" })
-        await m.play(Record(.songs("Two songs"), [a.songs[0], a.songs[1]]))
+        await m.play(QueueSource(.songs, title: "Two songs"), [a.songs[0], a.songs[1]])
         #expect(await soon(12) { m.history.plays.count == 1 })
-        #expect(m.recentAlbums().map(\.id) == [a.id])
-        #expect(m.neglectedAlbums().last?.id == a.id)
+        #expect(m.recentSongs().map(\.id) == [a.songs[0].id])
         // Nothing of this reaches the server.
         #expect(b.mock.scrobbles.isEmpty && b.mock.playbackReports.isEmpty)
     }
@@ -129,72 +129,90 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(!ears.isExact)
     }
 
-    @Test func aRecordThatIsInterruptedWaitsWithItsPlace() async throws {
+    /// Songs named by letters, to read the order at a glance.
+    private func refs(_ names: String) -> [SongRef] { names.map { SongRef(id: String($0), duration: 100, suffix: "flac", size: 1, kbps: 1, sampleRate: 44_100, bitDepth: 16) } }
+    private func order(_ q: AppCore.PlayQueue) -> String { "\(q.current?.songID ?? "-") | \(q.added.map(\.songID).joined()) | \(q.rest.map(\.songID).joined())" }
+
+    @Test func theOrderOfTheQueue() {
+        let list = QueueSource(.playlist, id: "p", title: "P")
+        var q = AppCore.PlayQueue()
+        q.play(list, refs("abcde"), at: 1)
+        #expect(order(q) == "b |  | cde" && q.index == 1)
+        // Play Next goes to the top of the added songs, Add to Queue to their bottom, the playlist follows.
+        q.addToQueue(refs("1")); q.addToQueue(refs("2")); q.playNext(refs("3")); q.playNext(refs("45"))
+        #expect(order(q) == "b | 45312 | cde")
+        #expect(q.items.map(\.song.id).joined() == "ab45312cde")
+        // One of the added songs: the others stay.
+        q.go(to: q.added[2].id); #expect(order(q) == "3 | 4512 | cde")
+        // One further down the playlist: what lies between is skipped, the added songs aren't.
+        q.go(to: q.rest[1].id); #expect(order(q) == "d | 4512 | e")
+        // Going back.
+        q.go(to: q.played.last!.id); #expect(order(q) == "c | 4512 | de")
+        q.go(to: q.played.last!.id); #expect(order(q) == "3 | 4512 | cde")
+        // Another playlist takes the place of the rest only.
+        q.play(QueueSource(.album, id: "x", title: "X"), refs("xyz")); #expect(order(q) == "x | 4512 | yz" && q.source?.id == "x")
+        q.remove([q.added[0].id, q.rest[0].id]); #expect(order(q) == "x | 512 | z")
+        q.move([q.rest[0].id], toAdded: true, before: q.added[1].id); #expect(order(q) == "x | 5z12 | " && q.added[1].isAdded)
+        q.clearAdded(); #expect(order(q) == "x |  | ")
+        // Into an empty queue the first one plays.
+        var e = AppCore.PlayQueue(); e.addToQueue(refs("ab")); #expect(order(e) == "a | b | ")
+    }
+
+    @Test func shufflingAndRepeating() {
+        var q = AppCore.PlayQueue(); let many = (0..<50).map { SongRef(id: "\($0)", duration: 1, suffix: "flac", size: 1, kbps: 1, sampleRate: 1, bitDepth: 16) }
+        q.play(QueueSource(.playlist, id: "p", title: ""), many, at: 9); q.playNext(refs("a"))
+        let before = q.rest.map(\.songID)
+        q.setShuffled(true); #expect(q.rest.map(\.songID) != before && Set(q.rest.map(\.songID)) == Set(before) && q.added.map(\.songID) == ["a"])
+        q.setShuffled(false); #expect(q.rest.map(\.songID) == before)
+        q.shuffle(QueueSource(.playlist, id: "p", title: ""), many); #expect(q.rest.count == 49 && q.isShuffled && q.added.map(\.songID) == ["a"])
+        // At the end with repeat on it begins again, without the song that was added once.
+        var r = AppCore.PlayQueue(); r.play(QueueSource(.album, id: "", title: ""), refs("ab")); r.addToQueue(refs("1"))
+        r.go(to: r.added[0].id); r.go(to: r.rest[0].id); r.startOver(at: r.played[0].id)
+        #expect(order(r) == "a |  | b")
+    }
+
+    @Test func thePlayerFollowsTheQueue() async throws {
         let b = try await Bench(), m = try await b.signedIn()
-        m.change { $0.goesOn = false }
-        let long = try #require(m.catalogue.albums.first { $0.name == "Low Sun Motel" }), other = try #require(m.catalogue.albums.first { $0.name == "Slack Water" })
-        await m.play(long, from: long.songs.last, position: 0)
-        #expect(await soon { m.now.phase == .playing })
+        m.change { $0.loadsRecent = false }
+        let p = try #require(m.playlists.first), songs = m.songs(p), extra = try #require(m.catalogue.albums.first { $0.name == "Slack Water" }).songs
+        await m.play(QueueSource(.playlist, id: p.id, title: p.name), songs)
         await m.pause()
-        await m.drop(at: long.songs.count - 1, position: 1)
-        #expect(m.undo != nil)
-        await m.play(other, from: other.songs.last)
-        // It waits underneath, at its last song.
-        #expect(m.records.map(\.albumID) == [other.id, long.id] && m.records[1].at == long.songs.count - 1 && m.records[1].position >= 1)
-        #expect(m.mark(long)?.songID == long.songs.last?.id)
-        await m.playNext(Record(.album(long.id), long.songs))
-        #expect(m.records.map(\.albumID) == [other.id, long.id])
-        #expect(await soon(12) { m.records.map(\.albumID) == [long.id] && m.now.current?.song.id == long.songs[0].id })
-        // Heard to its end: nothing to go back to.
-        #expect(m.mark(other) == nil)
-        await m.pause(); await m.flush(); m.stop()
+        await m.addToQueue([extra[0]]); await m.playNext([extra[1]])
+        let expected = [songs[0], extra[1], extra[0], songs[1]].map(\.id)
+        #expect(([m.queue.current!] + m.queue.upcoming).prefix(4).map(\.songID) == expected)
+        // What's heard, in this order, without anybody pressing anything.
+        var heard: [String] = []
+        await m.resume()
+        #expect(await soon(20) { if let id = m.currentSong?.id, heard.last != id { heard.append(id) }; return heard.count >= 4 })
+        #expect(heard.prefix(4) == expected[...])
+        #expect(m.queue.current?.songID == heard.last && m.queue.added.isEmpty)
+        await m.pause()
+        await m.play(extra[2].album.flatMap { n in m.catalogue.albums.first { $0.name == n } }!, from: extra[2])
+        #expect(m.currentSong != nil && m.queue.current?.songID == extra[2].id)
+        await m.jump(to: m.queue.rest[1].id); #expect(m.queue.current?.songID == extra[4].id)
+        #expect(await soon { m.currentSong?.id == extra[4].id })
+        await m.pause(); await m.addToQueue([songs[0]]); await m.flush(); m.stop()
         let again = try await b.open()
-        #expect(await soon { again.records.map(\.albumID) == [long.id] && again.currentSong?.id == long.songs[0].id })
+        #expect(await soon { again.currentSong?.id == m.queue.current?.songID })
+        #expect(again.queue.added.map(\.songID) == [songs[0].id] && again.queue.source?.kind == .album && again.recent.map(\.kind) == [.album, .playlist])
     }
 
-    @Test func somethingFollowsWhenTheQueueEnds() async throws {
+    @Test func ownPlaylistsStayHere() async throws {
         let b = try await Bench(), m = try await b.signedIn()
-        let a = try #require(m.catalogue.albums.first { $0.name == "Slack Water" })
-        await m.play(a, from: a.songs.last)
-        #expect(await soon(12) { m.records.count == 1 && m.records[0].albumID != a.id && m.now.phase == .playing })
-    }
-
-    @Test func theQueueHoldsRecords() {
-        func record(_ kind: Record.Kind, _ n: Int, _ seconds: Double, at: Int = 0, position: Double = 0) -> Record {
-            Record(kind, items: (0..<n).map { QueueItem(SongRef(id: "\(kind)\($0)", duration: seconds, suffix: "flac", size: 1, kbps: 1, sampleRate: 44_100, bitDepth: 16)) }, at: at, position: position)
-        }
-        let a = record(.album("a"), 3, 100, at: 1, position: 40), b = record(.album("b"), 2, 100, at: 1, position: 7), c = record(.shuffle("c"), 2, 100)
-        var q = RecordQueue()
-        q.play(a); q.playLater(b); q.playNext(c)
-        #expect(q.records.map(\.id) == [a.id, c.id, b.id])
-        // The first in full, the others from where they wait.
-        #expect(q.songs.map(\.id) == a.items.map(\.id) + c.items.map(\.id) + [b.items[1].id] && q.songs.last?.start == 7)
-        #expect(a.elapsed == 140 && a.duration == 300)
-        q.move(b.id, before: c.id); #expect(q.records.map(\.id) == [a.id, b.id, c.id])
-        q.move(c.id, before: a.id); #expect(q.records.map(\.id) == [a.id, c.id, b.id])
-        // Heard for more than a minute, so it waits underneath; put on again, it's there once.
-        let d = record(.album("d"), 1, 100)
-        q.play(d); #expect(q.records.map(\.id) == [d.id, a.id, c.id, b.id])
-        q.lift(a.id); #expect(q.records.map(\.id) == [a.id, c.id, b.id] && q.records[0].position == 40)
-        let twice = record(.album("b"), 2, 100); q.playNext(twice); #expect(q.records.map(\.id) == [a.id, twice.id, c.id])
-        // The player went on by itself.
-        #expect(q.follow(twice.items[1].id, 3).map(\.id) == [a.id] && q.records[0].at == 1 && q.records[0].position == 3)
-        #expect(q.follow(c.items[0].id, 0, loops: true).count == 1 && q.records.count == 2 && q.records[1].albumID == "b" && !q.records[1].isBegun)
-    }
-
-    @Test func bandsAreAsWideAsSongsAreLong() throws {
-        let even = StripLayout(seconds: [100, 200, 100], width: 404)
-        #expect(even.bands.map(\.width) == [100, 200, 100] && even.bands.map(\.x) == [0, 102, 304])
-        #expect(even.x(of: .init(index: 1, seconds: 100)) == 202)
-        #expect(even.place(at: 202) == .init(index: 1, seconds: 100))
-        #expect(even.place(at: -5) == .init(index: 0, seconds: 0) && even.place(at: 101)?.index == 0 && even.place(at: 900) == .init(index: 2, seconds: 99))
-        // A short song stays visible, and everything still fits.
-        let odd = StripLayout(seconds: [2, 900, 1, 700], width: 300)
-        #expect(odd.bands[0].width == 3 && odd.bands[2].width == 3 && abs(odd.bands[3].end - 300) < 0.001)
-        // A shuffle of eight hundred songs, narrower than one point each.
-        let many = StripLayout(seconds: (0..<800).map { Double(100 + $0 % 7) }, width: 350)
-        #expect(many.bands.count == 800 && abs(many.bands[799].end - 350) < 0.001 && many.bands.allSatisfy { $0.width > 0 })
-        #expect(StripLayout(seconds: [], width: 100).place(at: 3) == nil && StripLayout(seconds: [1], width: 0).bands.isEmpty)
+        let songs = m.catalogue.albums[0].songs, theirs = m.playlists.count
+        let p = m.makePlaylist("Kitchen", [songs[0]])
+        m.add([songs[1], songs[2]], to: p.id)
+        m.changePlaylist(p.id) { $0.songIDs.swapAt(0, 2) }
+        #expect(m.playlists.count == theirs + 1 && m.songs(m.playlists[0]).map(\.id) == [songs[2], songs[1], songs[0]].map(\.id))
+        // The server's playlists can't be changed, and the server hears nothing of ours.
+        let other = try #require(m.playlists.last); m.add([songs[0]], to: other.id)
+        #expect(m.playlists.last == other && b.mock.playlists.count == theirs)
+        await m.keep(QueueSource(.playlist, id: p.id, title: p.name))
+        #expect(await soon { m.presence(QueueSource(.playlist, id: p.id, title: "")) == .kept })
+        await m.flush(); m.stop()
+        let again = try await b.open()
+        #expect(again.playlists.first?.name == "Kitchen" && again.playlists.first?.songIDs.count == 3)
+        await again.deletePlaylist(p.id); #expect(again.playlists.count == theirs && again.kept.isEmpty)
     }
 
     @Test func addressesAsPeopleTypeThem() {

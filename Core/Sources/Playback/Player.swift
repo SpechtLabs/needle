@@ -163,9 +163,10 @@ public actor Player {
     public func toggle() async { if phase == .playing || phase == .waiting { pause() } else { await resume() } }
 
     public func stop() async {
-        await clear()
         stopListening()
-        current = nil; phase = .stopped; pausedAt = 0; wantsToPlay = false; publish()
+        current = nil; phase = .stopped; pausedAt = 0; wantsToPlay = false
+        await clear()
+        publish()
     }
 
     public func seek(to seconds: Double) async {
@@ -273,10 +274,12 @@ public actor Player {
 
     private func start(_ id: UUID, at seconds: Double, playing: Bool) async {
         let before = epoch
+        // Said before anything waits: a snapshot must never show the new queue with the song from before.
+        if listening?.item.id != id { stopListening() }
+        current = id; pausedAt = seconds; phase = playing ? .waiting : .paused
         await clear()
         // Somebody else started something meanwhile.
         guard epoch == before + 1 else { return }
-        if listening?.item.id != id { stopListening() }
         lastClock = nil
         current = id; feeding = id; pausedAt = seconds; wantsToPlay = playing
         phase = playing ? .waiting : .paused; waitingSince = playing ? .now : nil

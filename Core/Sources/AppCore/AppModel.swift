@@ -5,7 +5,11 @@ import OpenSubsonic
 import Playback
 import Storage
 
-public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public var id: String, name: String, songIDs: [String], changed: Date? }
+public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
+    public var id: String, name: String, songIDs: [String], changed: Date?
+    /// Made in needle and only on this device. The server's playlists can't be changed from here.
+    public var isOwn = false
+}
 
 /// The app without its looks: what's in the library, what plays, what's on this device, and whether the server answers.
 @MainActor @Observable public final class AppModel {
@@ -21,7 +25,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
     public enum Presence: Equatable, Sendable { case away, arriving(Double), here, kept }
 
     /// What survives a restart of the app.
-    struct Session: Codable, Sendable { var records: [RecordQueue.Saved]; var mode: Player.Repeat }
+    struct Session: Codable, Sendable { var queue: PlayQueue.Saved; var position: Double; var mode: Player.Repeat }
 
     public private(set) var settings: Settings
     public private(set) var connection: Connection = .noServer
@@ -29,14 +33,12 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
     public private(set) var progress: (done: Int, of: Int)?
     public private(set) var history: History
     public private(set) var now = Player.Snapshot()
-    /// The queue, the playing record first.
-    public var records: [Record] { queue.records }
-    private var queue = RecordQueue()
-    /// Where the needle was lifted, by album.
-    public private(set) var marks: [String: Mark]
-    /// The place the needle was moved away from last, until something else happens.
-    public private(set) var undo: (item: UUID, position: Double)?
+    /// The current song, the ones added by hand, and the rest of the playlist or album.
+    public private(set) var queue = PlayQueue()
+    /// Playlists and albums that were put on, last one first.
+    public private(set) var recent: [QueueSource] = []
     public private(set) var output: OutputInfo?
+    /// What stays on this device: "album:…", "playlist:…" and "songs:…".
     public private(set) var kept: Set<String>
     /// Copies on this device, by song.
     public private(set) var here: [String: Rendition] = [:]
@@ -45,7 +47,9 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
     public private(set) var isOffline = false
     public private(set) var prefersOffline = false
     /// The server's playlists, kept here as well so that they're there without it.
-    public private(set) var playlists: [SavedPlaylist] = []
+    private var serverPlaylists: [SavedPlaylist] = []
+    private var ownPlaylists: [SavedPlaylist] = []
+    public var playlists: [SavedPlaylist] { ownPlaylists + serverPlaylists }
 
     public let covers: CoverStore
     public let network: NetworkWatch
@@ -62,7 +66,8 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
     @ObservationIgnored private let keptFile: Keeper<[String]>
     @ObservationIgnored private let playlistsFile: Keeper<[SavedPlaylist]>
     @ObservationIgnored private let sessionFile: Keeper<Session>
-    @ObservationIgnored private let marksFile: Keeper<[String: Mark]>
+    @ObservationIgnored private let ownFile: Keeper<[SavedPlaylist]>
+    @ObservationIgnored private let recentFile: Keeper<[QueueSource]>
     @ObservationIgnored private let shared: Shared
     @ObservationIgnored private var work: [Task<Void, Never>] = []
     @ObservationIgnored private var loading: Task<Void, Never>?
@@ -92,8 +97,9 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
     public init(folder: URL, output: AudioOutput = RendererOutput(), network: NetworkWatch = NetworkWatch(), secrets: SecretStore = Keychain(), system wantsSystem: Bool = true) throws {
         settingsFile = Keeper(folder.appending(path: "settings.json")); historyFile = Keeper(folder.appending(path: "history.json"))
         keptFile = Keeper(folder.appending(path: "kept.json")); sessionFile = Keeper(folder.appending(path: "session.json"))
-        playlistsFile = Keeper(folder.appending(path: "playlists.json")); playlists = playlistsFile.load() ?? []
-        marksFile = Keeper(folder.appending(path: "marks.json")); marks = marksFile.load() ?? [:]
+        playlistsFile = Keeper(folder.appending(path: "playlists.json")); serverPlaylists = playlistsFile.load() ?? []
+        ownFile = Keeper(folder.appending(path: "own-playlists.json")); ownPlaylists = ownFile.load() ?? []
+        recentFile = Keeper(folder.appending(path: "recent.json")); recent = recentFile.load() ?? []
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
         self.network = network; self.secrets = secrets
@@ -118,8 +124,8 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
         work.append(Task { [weak self, store] in for await c in await store!.changes() { guard let self else { return }; await self.received(c) } })
         await player.setOnHeard { [weak self] item, seconds in Task { @MainActor in self?.remember(item, seconds) } }
         if let s = sessionFile.load() {
-            queue = RecordQueue(s.records) { catalogue.song($0) }
-            if let first = queue.records.first { await player.setRepeat(s.mode); await player.restore(queue.songs, at: first.at, position: first.position) }
+            queue = PlayQueue(s.queue) { catalogue.song($0) }
+            if let c = queue.current { await player.setRepeat(s.mode); await player.restore(queue.items, at: queue.index, position: c.songID == s.queue.current?.song ? s.position : 0) }
         }
         await connect()
     }
@@ -134,7 +140,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address
         change { $0.server = server }
-        if isOther { await clearQueue(); playlists = []; marks = [:]; await marksFile.save(marks); catalogue = Catalogue() }
+        if isOther { await clearQueue(); serverPlaylists = []; ownPlaylists = []; recent = []; kept = []; await ownFile.save([]); await recentFile.save([]); await saveKept(); catalogue = Catalogue() }
         await connect(secret: secret)
         return nil
     }
@@ -171,14 +177,34 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
         guard let all = try? await client.playlists() else { return }
         var new: [SavedPlaylist] = []
         for p in all {
-            let old = playlists.first { $0.id == p.id }
+            let old = serverPlaylists.first { $0.id == p.id }
             if let old, old.changed == p.changed, p.changed != nil { new.append(old); continue }
             guard let full = try? await client.playlist(id: p.id) else { if let old { new.append(old) }; continue }
             new.append(SavedPlaylist(id: p.id, name: p.name, songIDs: full.songs.map(\.id), changed: p.changed))
         }
-        playlists = new; await playlistsFile.save(new)
+        serverPlaylists = new; await playlistsFile.save(new)
     }
     public func songs(_ p: SavedPlaylist) -> [Song] { p.songIDs.compactMap { catalogue.song($0) } }
+
+    // MARK: Own playlists
+
+    /// Makes a playlist on this device. Nothing is written to the server.
+    @discardableResult public func makePlaylist(_ name: String, _ songs: [Song] = []) -> SavedPlaylist {
+        let p = SavedPlaylist(id: "own-" + UUID().uuidString, name: name, songIDs: songs.map(\.id), changed: .now, isOwn: true)
+        ownPlaylists.insert(p, at: 0); saveOwn(); return p
+    }
+    public func changePlaylist(_ id: String, _ body: (inout SavedPlaylist) -> Void) {
+        guard let i = ownPlaylists.firstIndex(where: { $0.id == id }) else { return }
+        body(&ownPlaylists[i]); ownPlaylists[i].changed = .now; saveOwn()
+        if kept.contains("playlist:" + id) { Task { await loadByItself() } }
+    }
+    public func add(_ songs: [Song], to id: String) { changePlaylist(id) { $0.songIDs += songs.map(\.id) } }
+    public func deletePlaylist(_ id: String) async {
+        if let p = ownPlaylists.first(where: { $0.id == id }) { await release(QueueSource(.playlist, id: id, title: p.name)) }
+        ownPlaylists.removeAll { $0.id == id }; saveOwn()
+        recent.removeAll { $0.kind == .playlist && $0.id == id }; await recentFile.save(recent)
+    }
+    private func saveOwn() { let copy = ownPlaylists; Task { await ownFile.save(copy) } }
 
     private static func sentence(_ e: Error) -> String { (e as? ClientError)?.sentence ?? e.localizedDescription }
 
@@ -236,95 +262,65 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
         return SoundPath(song: c.song, rendition: r, format: f, isLevelled: now.isLevelled, isHere: here[c.song.id] == r, output: output, network: network.state.kind)
     }
 
-    /// Puts a record on and plays it, from its start or from a place in it. What it interrupts waits underneath.
-    public func play(_ r: Record) async { await catchUp(); queue.play(r); await begin() }
-    public func play(_ album: Album, from song: Song? = nil, position: Double = 0) async {
-        await play(Record(.album(album.id), album.songs, at: song.flatMap { s in album.songs.firstIndex { $0.id == s.id } } ?? 0, position: position))
-    }
-    /// Goes on where the album was left.
-    public func resume(_ album: Album) async {
-        if let r = queue.records.first(where: { $0.albumID == album.id }) { return await lift(r.id) }
-        let m = marks[album.id]
-        await play(album, from: m.flatMap { m in album.songs.first { $0.id == m.songID } }, position: m?.position ?? 0)
-    }
-    /// Every song once, in no order.
-    public func shuffle(_ songs: [Song], as title: String) async { await play(Record(.shuffle(title), songs.shuffled())) }
-    public func playNext(_ r: Record) async { queue.playNext(r); await arrange() }
-    public func playLater(_ r: Record) async { queue.playLater(r); await arrange() }
-    /// Brings a waiting record to the top, or goes to a song of the playing one.
-    public func lift(_ id: UUID, to item: UUID? = nil) async {
-        if queue.records.first?.id == id { if let item { undo = nil; await player.jump(to: item) } else { await resume() }; return }
-        await catchUp(); queue.lift(id, to: item); await begin()
-    }
-    public func remove(_ id: UUID) async {
-        let isFirst = queue.records.first?.id == id, was = isPlaying
-        queue.remove(id)
-        if isFirst { await begin(); if !was { await pause() } } else { await arrange() }
-    }
-    public func move(_ id: UUID, before other: UUID?) async { queue.move(id, before: other); await arrange() }
-    public func clearQueue() async { queue.clear(); undo = nil; await player.stop() }
+    /// Puts something on, starting at one of its songs. Songs that were added by hand stay in front of the rest.
+    public func play(_ source: QueueSource, _ songs: [Song], at i: Int = 0) async { queue.play(source, songs.map(\.ref), at: i); note(source); await begin() }
+    public func shuffle(_ source: QueueSource, _ songs: [Song]) async { queue.shuffle(source, songs.map(\.ref)); note(source); await begin() }
+    public func play(_ a: Album, from song: Song? = nil) async { await play(QueueSource(.album, id: a.id, title: a.name), a.songs, at: song.flatMap { s in a.songs.firstIndex { $0.id == s.id } } ?? 0) }
 
-    /// The place in the playing record as of now, before another one is put on top of it.
-    private func catchUp() async { now = await player.snapshot; follow(now) }
+    /// Right after the current song, in front of everything added before.
+    public func playNext(_ songs: [Song]) async { await add { $0.playNext(songs.map(\.ref)) } }
+    /// After everything added before, in front of the rest of the playlist or album.
+    public func addToQueue(_ songs: [Song]) async { await add { $0.addToQueue(songs.map(\.ref)) } }
+    private func add(_ body: (inout PlayQueue) -> Void) async {
+        let wasEmpty = queue.isEmpty
+        body(&queue)
+        if wasEmpty { await begin() } else { await arrange() }
+    }
+
+    public func jump(to id: UUID) async { if queue.go(to: id) { await begin() } }
+    public func removeFromQueue(_ ids: Set<UUID>) async { queue.remove(ids); await arrange() }
+    public func moveInQueue(_ ids: [UUID], toAdded: Bool, before other: UUID?) async { queue.move(ids, toAdded: toAdded, before: other); await arrange() }
+    public func clearAdded() async { queue.clearAdded(); await arrange() }
+    public func setShuffled(_ on: Bool) async { queue.setShuffled(on); await arrange() }
+    public func clearQueue() async { queue.clear(); await player.stop() }
 
     private func begin() async {
-        undo = nil
-        guard let first = queue.records.first else { return await player.stop() }
+        guard !queue.isEmpty else { return await player.stop() }
         system?.activate()
-        await player.play(queue.songs, at: first.at, from: first.position)
+        await player.play(queue.items, at: queue.index)
     }
-    private func arrange() async { if now.current == nil { await begin() } else { await player.arrange(queue.songs) } }
+    private func arrange() async { await player.arrange(queue.items) }
+    private func note(_ s: QueueSource) {
+        guard s.kind == .playlist || s.kind == .album else { return }
+        recent.removeAll { $0.kind == s.kind && $0.id == s.id }; recent.insert(s, at: 0); recent = Array(recent.prefix(30))
+        let copy = recent
+        Task { await recentFile.save(copy) }
+    }
 
     public func toggle() async { system?.activate(); await player.toggle() }
     public func resume() async { system?.activate(); await player.resume() }
     public func pause() async { await player.pause() }
-    public func next() async { undo = nil; await player.next() }
-    public func previous() async { undo = nil; await player.previous() }
-    public func seek(to s: Double) async { undo = now.current.map { ($0.id, position()) }; await player.seek(to: s) }
-
-    /// Puts the needle down anywhere in the playing record.
-    public func drop(at n: Int, position s: Double) async {
-        guard let r = queue.records.first, r.items.indices.contains(n) else { return }
-        let from = now.current.map { ($0.id, position()) }
-        if r.items[n].id == now.current?.id { await player.seek(to: s) } else { await player.play(queue.songs, at: n, from: s) }
-        undo = from
-    }
-    /// Back to where the needle was before it was moved.
-    public func takeBack() async {
-        guard let u = undo, let n = queue.records.first?.items.firstIndex(where: { $0.id == u.item }) else { return }
-        await drop(at: n, position: u.position); undo = nil
-    }
+    public func next() async { await player.next() }
+    public func previous() async { await player.previous() }
+    public func seek(to s: Double) async { await player.seek(to: s) }
     public func setRepeat(_ m: Player.Repeat) async { await player.setRepeat(m) }
 
-    /// Where the needle stands, waits or was lifted in an album. Nothing if it hasn't begun or was heard to its end.
-    public func mark(_ a: Album) -> Mark? {
-        if let r = queue.records.first(where: { $0.albumID == a.id }) { return r.isBegun || r.id == queue.records.first?.id ? Mark(songID: r.items[r.at].song.id, position: r.position) : nil }
-        return marks[a.id].flatMap { m in a.songs.contains { $0.id == m.songID } ? m : nil }
-    }
-
-    /// Keeps the queue of records and the marks in step with what the player does by itself.
+    /// Keeps the queue in step with the player when it goes on by itself.
     private func follow(_ s: Player.Snapshot) {
         // A snapshot from before the last change says nothing about the queue as it is now.
-        guard let c = s.current, s.items.map(\.id) == queue.songs.map(\.id) else { return }
-        let first = queue.records.first?.id
-        for r in queue.follow(c.id, s.position, loops: s.repeat == .all) where r.at == r.items.count - 1 { if let a = r.albumID { marks[a] = nil } }
-        if let u = undo, !(queue.records.first?.items.contains { $0.id == u.item } ?? false) { undo = nil }
-        if queue.records.first?.id != first { Task { await arrange() } }
-        if let r = queue.records.first, let a = r.albumID {
-            let isOver = s.phase == .stopped && r.at == r.items.count - 1
-            marks[a] = isOver || r.elapsed < 10 ? nil : Mark(songID: c.song.id, position: s.position)
-        }
-        let copy = marks
-        Task { await marksFile.save(copy) }
-        if queue.records.count == 1, s.repeat == .off, s.phase == .playing, settings.goesOn, c.id == queue.records[0].items.last?.id, let a = something() {
-            queue.playLater(Record(.album(a.id), a.songs)); Task { await arrange() }
-        }
+        guard let c = s.current, c.id != queue.current?.id, s.items.map(\.id) == queue.items.map(\.id) else { return }
+        if s.repeat == .all, queue.upcoming.isEmpty, c.id == queue.played.first?.id { queue.startOver(at: c.id) } else { queue.go(to: c.id) }
+        Task { await arrange() }
     }
 
-    /// An album that hasn't been heard for long and can be played now.
-    public func something() -> Album? {
-        let waiting = Set(queue.records.compactMap(\.albumID))
-        return neglectedAlbums().filter { a in !waiting.contains(a.id) && a.songs.allSatisfy(canPlay) }.prefix(12).randomElement()
+    /// The songs behind a playlist or an album, as they are now.
+    public func songs(_ s: QueueSource) -> [Song] {
+        switch s.kind {
+        case .playlist: playlists.first { $0.id == s.id }.map(songs) ?? []
+        case .album: catalogue.album(s.id)?.songs ?? []
+        case .artist: catalogue.artists.first { $0.id == s.id }.map { catalogue.albums(by: $0).flatMap(\.songs) } ?? []
+        case .songs: catalogue.song(s.id).map { [$0] } ?? []
+        }
     }
 
     private func received(_ s: Player.Snapshot) {
@@ -333,7 +329,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
         follow(s)
         if s.format != old.format, let f = s.format, settings.matchesOutputRate { device?.match(f.rate); output = device?.info }
         if s.phase == .stopped { device?.restore() }
-        let session = Session(records: queue.saved, mode: s.repeat)
+        let session = Session(queue: queue.saved, position: s.position, mode: s.repeat)
         Task { await sessionFile.save(session) }
         guard let system else { return }
         guard let song = currentSong, let album = currentAlbum, s.phase != .stopped else { return system.show(nil, cover: nil) }
@@ -355,36 +351,42 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
         Task { await historyFile.save(copy) }
     }
 
-    /// Albums that haven't been heard for longest, first those never played.
-    public func neglectedAlbums() -> [Album] {
-        let known = Dictionary(catalogue.albums.compactMap { a in a.played.map { (a.id, $0) } }) { a, _ in a }
-        return history.neglected(catalogue.albums.map(\.id), known: known).compactMap { catalogue.album($0) }
+    /// Songs heard last, each once.
+    public func recentSongs(_ n: Int = 30) -> [Song] {
+        var seen = Set<String>()
+        var out: [Song] = []
+        for p in history.plays.reversed() where out.count < n && seen.insert(p.songID).inserted { if let s = catalogue.song(p.songID) { out.append(s) } }
+        return out
     }
-
-    public func recentAlbums(_ n: Int = 30) -> [Album] { history.recentAlbums(n).compactMap { catalogue.album($0) } }
 
     // MARK: On this device
 
-    public func presence(_ s: Song) -> Presence {
-        if let p = arriving[s.id] { return .arriving(p) }
-        guard here[s.id] != nil else { return .away }
-        return catalogue.album(ofSong: s.id).map { kept.contains($0.id) } == true ? .kept : .here
+    private static func key(_ s: QueueSource) -> String { "\(s.kind.rawValue):\(s.id)" }
+    private func source(_ key: String) -> QueueSource? {
+        guard let i = key.firstIndex(of: ":"), let kind = QueueSource.Kind(rawValue: String(key[..<i])) else { return nil }
+        return QueueSource(kind, id: String(key[key.index(after: i)...]), title: "")
     }
+    public func isKept(_ s: QueueSource) -> Bool { kept.contains(Self.key(s)) }
 
-    public func presence(_ a: Album) -> Presence {
-        let n = a.songs.reduce(0) { $0 + (here[$1.id] != nil ? 1 : 0) }
-        if n == a.songs.count, n > 0 { return kept.contains(a.id) ? .kept : .here }
-        if kept.contains(a.id) { return .arriving((Double(n) + a.songs.reduce(0) { $0 + (arriving[$1.id] ?? 0) }) / Double(max(1, a.songs.count))) }
+    public func presence(_ s: Song) -> Presence { arriving[s.id].map { .arriving($0) } ?? (here[s.id] != nil ? .here : .away) }
+
+    public func presence(_ s: QueueSource) -> Presence {
+        let songs = songs(s), n = songs.count { here[$0.id] != nil }
+        if n == songs.count, n > 0 { return isKept(s) ? .kept : .here }
+        if isKept(s) { return .arriving((Double(n) + songs.reduce(0) { $0 + (arriving[$1.id] ?? 0) }) / Double(max(1, songs.count))) }
         return .away
     }
 
     /// Whether it would make a sound now.
     public func canPlay(_ s: Song) -> Bool { !isOffline || here[s.id] != nil }
 
-    public func keep(_ a: Album) async { kept.insert(a.id); await saveKept(); await loadByItself() }
-    public func release(_ a: Album) async {
-        kept.remove(a.id); await saveKept()
-        for s in a.songs { await store.release(s.id) }
+    public func keep(_ s: QueueSource) async { kept.insert(Self.key(s)); await saveKept(); await loadByItself() }
+    public func release(_ s: QueueSource) async {
+        guard kept.remove(Self.key(s)) != nil else { return }
+        await saveKept()
+        // A song can be kept by something else as well.
+        let still = Set(kept.compactMap(source).flatMap(songs).map(\.id))
+        for x in songs(s) where !still.contains(x.id) { await store.release(x.id) }
         await countHere()
     }
     private func saveKept() async { await keptFile.save(kept.sorted()) }
@@ -405,14 +407,13 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
         }
     }
 
-    /// Fetches kept albums and, on a network that costs nothing, the ones heard last. One song after the other, so the
-    /// song that plays has the line to itself.
+    /// Fetches what's kept and, on a network that costs nothing, the playlists and albums put on last. One song after
+    /// the other, so the song that plays has the line to itself.
     private func loadByItself() async {
         loading?.cancel()
-        let kind = network.state.kind
-        guard kind == .open, !catalogue.isEmpty else { return }
-        let plan = LoadPlan(catalogue: catalogue, kept: kept.sorted(), keepAs: settings.keepsOriginals ? .original : .transcoded(settings.quality.codec, kbps: 192), history: history,
-                            here: here, room: settings.cacheLimit / 2, loadsRecent: settings.loadsRecent)
+        guard network.state.kind == .open, !catalogue.isEmpty else { return }
+        let plan = LoadPlan(kept: kept.sorted().compactMap(source).flatMap(songs), keepAs: settings.keepsOriginals ? .original : .transcoded(settings.quality.codec, kbps: 192),
+                            recent: settings.loadsRecent ? recent.map(songs) : [], here: here, room: settings.cacheLimit / 2)
         loading = Task { [store] in
             for w in plan.songs {
                 if Task.isCancelled { return }
@@ -426,7 +427,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable { public 
     public func flush() async {
         let s = await player.snapshot
         received(s)
-        await sessionFile.save(Session(records: queue.saved, mode: s.repeat))
-        await playlistsFile.flush(); await marksFile.save(marks); await marksFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await sessionFile.save(Session(queue: queue.saved, position: s.position, mode: s.repeat))
+        await playlistsFile.flush(); await ownFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }
