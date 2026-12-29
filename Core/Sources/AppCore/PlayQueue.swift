@@ -64,7 +64,22 @@ public struct PlayQueue: Sendable, Equatable {
         if on { rest.shuffle() } else { rest.sort { $0.order < $1.order } }
     }
 
+    /// Plays one song now, from a search or an artist's songs. Queue and source wait behind it, as they were.
+    mutating func playNow(_ song: SongRef) {
+        if let now = current { played.append(now) }
+        current = Entry(item: QueueItem(song), isAdded: true, order: 0)
+    }
+
+    /// Takes back a change to what comes next. The song that plays by now goes on, and what played since doesn't return.
+    mutating func bringBack(_ old: PlayQueue) {
+        let gone = Set((played + (current.map { [$0] } ?? [])).map(\.id))
+        added = old.added.filter { !gone.contains($0.id) }; rest = old.rest.filter { !gone.contains($0.id) }
+        source = old.source; isShuffled = old.isShuffled
+        if current == nil { self = old }
+    }
+
     // MARK: Adding by hand
+
 
     mutating func playNext(_ songs: [SongRef]) { add(songs, at: 0) }
     mutating func addToQueue(_ songs: [SongRef]) { add(songs, at: added.count) }

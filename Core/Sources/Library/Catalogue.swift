@@ -19,6 +19,7 @@ public struct Catalogue: Sendable {
     private var albumAt: [String: Int] = [:]
     private var songAt: [String: (album: Int, song: Int)] = [:]
     private var words: [(text: String, hit: Hit)] = []
+    private var songWords: [(title: String, artist: String, album: String, id: String)] = []
 
     public init() {}
 
@@ -37,7 +38,7 @@ public struct Catalogue: Sendable {
         for a in artists { words.append((a.sortName, .artist(a.id))) }
         for a in self.albums {
             words.append((Self.fold(a.name + " " + (a.artist ?? "")), .album(a.id)))
-            for s in a.songs { words.append((Self.fold([s.title, s.artist ?? "", a.name].joined(separator: " ")), .song(s.id))) }
+            for s in a.songs { songWords.append((Self.fold(s.title), Self.fold(s.artist ?? a.artist ?? ""), Self.fold(a.name), s.id)); words.append((Self.fold([s.title, s.artist ?? "", a.name].joined(separator: " ")), .song(s.id))) }
         }
     }
 
@@ -65,6 +66,22 @@ public struct Catalogue: Sendable {
             found.append((w.hit, rank + n))
         }
         return found.sorted { $0.1 < $1.1 }.prefix(limit).map(\.0)
+    }
+
+    /// Songs only, by the beginnings of words in title, artist and album. A match in the title comes before one in the artist.
+    public func songs(matching query: String) -> [Song] {
+        let parts = Self.fold(query).split(separator: " ").map(String.init)
+        guard !parts.isEmpty else { return [] }
+        var found: [(rank: Int, id: String)] = []
+        for w in songWords {
+            var rank = 0, fits = true
+            for p in parts {
+                if w.title.hasPrefix(p) { continue }
+                if Self.begins(w.title, p) { rank += 1 } else if Self.begins(w.artist, p) { rank += 2 } else if Self.begins(w.album, p) { rank += 3 } else { fits = false; break }
+            }
+            if fits { found.append((rank, w.id)) }
+        }
+        return found.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.compactMap { song($0.element.id) }
     }
 
     private static func begins(_ text: String, _ part: String) -> Bool {

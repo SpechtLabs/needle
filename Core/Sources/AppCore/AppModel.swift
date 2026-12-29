@@ -40,6 +40,13 @@ import Storage
     public private(set) var space: (kept: Int, cached: Int) = (0, 0)
     public private(set) var isOffline = false
     public private(set) var prefersOffline = false
+    /// A song somebody listens into. The music waits, and the queue doesn't know about it.
+    public private(set) var preview: Preview?
+    /// Songs a model suggests for the open playlist, or what became of asking.
+    public internal(set) var suggesting: Suggesting?
+    @ObservationIgnored var suggestionRun: UUID?
+    /// What can be taken back, the last change at the end.
+    public internal(set) var steps: [Step] = []
     /// All of them, also deleted ones the server hasn't heard of yet.
     var allPlaylists: [SavedPlaylist] = []
 
@@ -51,7 +58,7 @@ import Storage
     @ObservationIgnored private var system: SystemPlayer?
     @ObservationIgnored private let source: Source
     @ObservationIgnored private let device: OutputDevice?
-    @ObservationIgnored private let secrets: SecretStore
+    @ObservationIgnored let secrets: SecretStore
     @ObservationIgnored private let catalogues: CatalogueStore
     @ObservationIgnored private let settingsFile: Keeper<Settings>
     @ObservationIgnored private let historyFile: Keeper<History>
@@ -67,6 +74,9 @@ import Storage
     @ObservationIgnored private var work: [Task<Void, Never>] = []
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
+
+    @ObservationIgnored private var interrupted: (position: Double, wasPlaying: Bool, mode: Player.Repeat)?
+    @ObservationIgnored private var previewed: UUID?
 
     /// Read by the player from other threads.
     private final class Shared: @unchecked Sendable {
@@ -117,7 +127,7 @@ import Storage
         network.onChange { [weak self] in Task { @MainActor in self?.networkChanged() } }
         work.append(Task { [weak self, player] in for await s in await player!.snapshots() { guard let self else { return }; self.received(s) } })
         work.append(Task { [weak self, store] in for await c in await store!.changes() { guard let self else { return }; await self.received(c) } })
-        await player.setOnHeard { [weak self] item, seconds in Task { @MainActor in self?.remember(item, seconds) } }
+        await player.setOnHeard { [weak self] item, seconds in Task { @MainActor in if let self, item.id != self.previewed { self.remember(item, seconds) } } }
         if let s = sessionFile.load() {
             queue = PlayQueue(s.queue) { catalogue.song($0) }
             if let c = queue.current { await player.setRepeat(s.mode); await player.restore(queue.items, at: queue.index, position: c.songID == s.queue.current?.song ? s.position : 0) }
@@ -135,7 +145,7 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address || settings.server?.user != server.user
         change { $0.server = server }
-        if isOther { await clearQueue(); allPlaylists = []; await playlistsFile.save([]); recent = []; kept = []; await recentFile.save([]); await saveKept(); catalogue = Catalogue() }
+        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; await recentFile.save([]); await saveKept(); catalogue = Catalogue() }
         await connect(secret: secret)
         return nil
     }
@@ -225,33 +235,43 @@ import Storage
     }
 
     /// Puts something on, starting at one of its songs. Songs that were added by hand stay in front of the rest.
-    public func play(_ source: QueueSource, _ songs: [Song], at i: Int = 0) async { queue.play(source, songs.map(\.ref), at: i); note(source); await begin() }
-    public func shuffle(_ source: QueueSource, _ songs: [Song]) async { queue.shuffle(source, songs.map(\.ref)); note(source); await begin() }
+    public func play(_ source: QueueSource, _ songs: [Song], at i: Int = 0) async {
+        guard songs.indices.contains(i) else { return }
+        step("Play", isPlay: true); queue.play(source, songs.map(\.ref), at: i); note(source); await begin()
+    }
+    public func shuffle(_ source: QueueSource, _ songs: [Song]) async {
+        guard !songs.isEmpty else { return }
+        step("Shuffle", isPlay: true); queue.shuffle(source, songs.map(\.ref)); note(source); await begin()
+    }
+    /// One song from a search or a list that isn't a playlist or an album. Afterwards the queue goes on as it was.
+    public func playNow(_ song: Song) async { step("Play", isPlay: true); queue.playNow(song.ref); await begin() }
     public func play(_ a: Album, from song: Song? = nil) async { await play(QueueSource(.album, id: a.id, title: a.name), a.songs, at: song.flatMap { s in a.songs.firstIndex { $0.id == s.id } } ?? 0) }
 
     /// Right after the current song, in front of everything added before.
-    public func playNext(_ songs: [Song]) async { await add { $0.playNext(songs.map(\.ref)) } }
+    public func playNext(_ songs: [Song]) async { await add("Play Next") { $0.playNext(songs.map(\.ref)) } }
     /// After everything added before, in front of the rest of the playlist or album.
-    public func addToQueue(_ songs: [Song]) async { await add { $0.addToQueue(songs.map(\.ref)) } }
-    private func add(_ body: (inout PlayQueue) -> Void) async {
+    public func addToQueue(_ songs: [Song]) async { await add("Add to Queue") { $0.addToQueue(songs.map(\.ref)) } }
+    private func add(_ name: String, _ body: (inout PlayQueue) -> Void) async {
         let wasEmpty = queue.isEmpty
-        body(&queue)
-        if wasEmpty { await begin() } else { await arrange() }
+        step(name); body(&queue)
+        // Adding never makes a sound by itself: the first song waits at its start.
+        if !wasEmpty { await arrange() } else if preview == nil { await player.restore(queue.items, at: queue.index, position: 0) }
     }
 
-    public func jump(to id: UUID) async { if queue.go(to: id) { await begin() } }
-    public func removeFromQueue(_ ids: Set<UUID>) async { queue.remove(ids); await arrange() }
-    public func moveInQueue(_ ids: [UUID], toAdded: Bool, before other: UUID?) async { queue.move(ids, toAdded: toAdded, before: other); await arrange() }
-    public func clearAdded() async { queue.clearAdded(); await arrange() }
+    public func jump(to id: UUID) async { let old = queue; if queue.go(to: id) { step("Play", isPlay: true, old); await begin() } }
+    public func removeFromQueue(_ ids: Set<UUID>) async { step("Remove"); queue.remove(ids); await arrange() }
+    public func moveInQueue(_ ids: [UUID], toAdded: Bool, before other: UUID?) async { step("Move"); queue.move(ids, toAdded: toAdded, before: other); await arrange() }
+    public func clearAdded() async { guard !queue.added.isEmpty else { return }; step("Clear Queue"); queue.clearAdded(); await arrange() }
     public func setShuffled(_ on: Bool) async { queue.setShuffled(on); await arrange() }
-    public func clearQueue() async { queue.clear(); await player.stop() }
+    public func clearQueue() async { queue.clear(); steps.removeAll { $0.isQueue }; preview = nil; interrupted = nil; await player.stop() }
 
     private func begin() async {
         guard !queue.isEmpty else { return await player.stop() }
+        if let i = interrupted { interrupted = nil; preview = nil; await player.setRepeat(i.mode) }
         system?.activate()
         await player.play(queue.items, at: queue.index)
     }
-    private func arrange() async { await player.arrange(queue.items) }
+    private func arrange() async { if preview == nil { await player.arrange(queue.items) } }
     func forget(_ playlist: String) {
         recent.removeAll { $0.kind == .playlist && $0.id == playlist }
         let copy = recent
@@ -264,13 +284,75 @@ import Storage
         Task { await recentFile.save(copy) }
     }
 
-    public func toggle() async { system?.activate(); await player.toggle() }
-    public func resume() async { system?.activate(); await player.resume() }
-    public func pause() async { await player.pause() }
-    public func next() async { await player.next() }
-    public func previous() async { await player.previous() }
+    // While somebody listens into a song, every control first goes back to the music.
+    public func toggle() async { system?.activate(); if preview != nil { await stopListening(playing: true) } else { await player.toggle() } }
+    public func resume() async { system?.activate(); await stopListening(playing: true); await player.resume() }
+    public func pause() async { await stopListening(playing: false); await player.pause() }
+    public func next() async { await stopListening(); await player.next() }
+    public func previous() async { await stopListening(); await player.previous() }
     public func seek(to s: Double) async { await player.seek(to: s) }
-    public func setRepeat(_ m: Player.Repeat) async { await player.setRepeat(m) }
+    public func setRepeat(_ m: Player.Repeat) async { await stopListening(); await player.setRepeat(m) }
+
+    // MARK: Listening into a song
+
+    public struct Preview: Equatable, Sendable { public var song: Song; var id: UUID; public var now = Player.Snapshot() }
+
+    /// Plays a song from its middle while the music waits. Queue, history and lock screen don't change.
+    public func listen(to song: Song) async {
+        if preview == nil {
+            interrupted = (position(), isPlaying, now.repeat)
+            now.position = position(); now.at = .now
+            if now.phase != .stopped { now.phase = .paused }
+        }
+        let item = QueueItem(song.ref)
+        preview = Preview(song: song, id: item.id); previewed = item.id
+        system?.activate()
+        await player.setRepeat(.off)
+        await player.play([item], from: (song.duration ?? 0) / 2)
+    }
+    /// Goes back to the second at which the music was interrupted.
+    public func stopListening(playing: Bool? = nil) async {
+        guard preview != nil, let i = interrupted else { return }
+        preview = nil; interrupted = nil
+        await player.setRepeat(i.mode)
+        guard !queue.isEmpty else { return await player.stop() }
+        await player.restore(queue.items, at: queue.index, position: i.position)
+        if playing ?? i.wasPlaying { await player.resume() }
+    }
+
+    // MARK: Taking back
+
+    /// A change that can be taken back.
+    public struct Step: Sendable {
+        enum What: Sendable {
+            case queue(PlayQueue, position: Double, wasPlaying: Bool, isPlay: Bool)
+            case playlist(String, before: Songs, after: Songs)
+        }
+        struct Songs: Sendable, Equatable { var name: String, ids: [String] }
+        public let name: String
+        let what: What
+        var isQueue: Bool { if case .queue = what { true } else { false } }
+    }
+    private func step(_ name: String, isPlay: Bool = false, _ old: PlayQueue? = nil) {
+        let q = old ?? queue
+        steps.append(Step(name: name, what: .queue(q, position: interrupted?.position ?? position(), wasPlaying: interrupted?.wasPlaying ?? isPlaying, isPlay: isPlay)))
+        if steps.count > 50 { steps.removeFirst() }
+    }
+
+    /// Takes back the last change. After a Play, the interrupted song goes on at the second it was cut off.
+    public func undo() async {
+        guard let s = steps.popLast() else { return }
+        switch s.what {
+        case .playlist(let id, let before, let after): restore(id, before, after)
+        case .queue(let old, let position, let wasPlaying, let isPlay):
+            guard isPlay || old.isEmpty else { queue.bringBack(old); return await arrange() }
+            queue = old
+            if let i = interrupted { interrupted = nil; preview = nil; await player.setRepeat(i.mode) }
+            guard !old.isEmpty else { return await player.stop() }
+            await player.restore(old.items, at: old.index, position: position)
+            if wasPlaying { await player.resume() }
+        }
+    }
 
     /// Keeps the queue in step with the player when it goes on by itself.
     private func follow(_ s: Player.Snapshot) {
@@ -291,6 +373,12 @@ import Storage
     }
 
     private func received(_ s: Player.Snapshot) {
+        if let p = preview {
+            if s.phase == .stopped, p.now.phase != .stopped { Task { await stopListening() } } else if s.current?.id == p.id { preview?.now = s }
+            return
+        }
+        // Late news about a song that was only listened into.
+        if let id = previewed, s.items.contains(where: { $0.id == id }) { return }
         let old = now
         now = s
         follow(s)
@@ -394,7 +482,7 @@ import Storage
     public func flush() async {
         let s = await player.snapshot
         received(s)
-        await sessionFile.save(Session(queue: queue.saved, position: s.position, mode: s.repeat))
+        await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
         await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }

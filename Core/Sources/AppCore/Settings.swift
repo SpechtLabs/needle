@@ -2,6 +2,7 @@ import Foundation
 import OpenSubsonic
 import Playback
 import Security
+import Suggestions
 
 /// Where the music is and how to sign in. Secrets aren't in here; they're in the keychain.
 public struct Server: Codable, Sendable, Hashable {
@@ -58,6 +59,15 @@ public struct Keychain: SecretStore {
     }
 }
 
+/// Who suggests songs for a playlist. Nobody, until somebody chooses: with an address, titles leave the device.
+public struct SuggestionSource: Codable, Sendable, Equatable {
+    public enum Kind: String, Codable, Sendable { case off, apple, address }
+    public var kind = Kind.off, address = MessagesModel.claude, model = "claude-opus-5-6"
+    public init() {}
+    /// Where the key lies in the keychain.
+    var place: Server { Server(address: address, signIn: .apiKey, user: "suggestions") }
+}
+
 public struct Settings: Codable, Sendable, Equatable {
     public var server: Server?
     public var quality = Quality()
@@ -69,6 +79,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var loadsRecent = true
     /// Mac: sets the output to the song's sample rate while it plays.
     public var matchesOutputRate = true
+    public var suggestions = SuggestionSource()
     public init() {}
 
     // A setting that a newer or older version doesn't know mustn't cost the others.
@@ -77,5 +88,6 @@ public struct Settings: Codable, Sendable, Equatable {
         func get<T: Decodable>(_ k: CodingKeys, _ or: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? or }
         server = get(.server, nil as Server?); quality = get(.quality, z.quality); keepsOriginals = get(.keepsOriginals, z.keepsOriginals)
         cacheLimit = get(.cacheLimit, z.cacheLimit); loadsRecent = get(.loadsRecent, z.loadsRecent); matchesOutputRate = get(.matchesOutputRate, z.matchesOutputRate)
+        suggestions = get(.suggestions, z.suggestions)
     }
 }

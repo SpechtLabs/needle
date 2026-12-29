@@ -61,16 +61,43 @@ extension AppModel {
         allPlaylists.insert(p, at: 0); playlistsChanged(); return p
     }
     /// Changes the name, the songs or their order. Does nothing to playlists that are read only.
-    public func changePlaylist(_ id: String, _ body: (inout SavedPlaylist) -> Void) {
+    public func changePlaylist(_ id: String, _ name: String? = "Change", _ body: (inout SavedPlaylist) -> Void) {
         guard let i = allPlaylists.firstIndex(where: { $0.id == id && !$0.isReadOnly && !$0.isDeleted }) else { return }
+        let before = Step.Songs(name: allPlaylists[i].name, ids: allPlaylists[i].songIDs)
         body(&allPlaylists[i]); playlistsChanged()
+        let after = Step.Songs(name: allPlaylists[i].name, ids: allPlaylists[i].songIDs)
+        if let name, before != after { steps.append(Step(name: name, what: .playlist(id, before: before, after: after))); if steps.count > 50 { steps.removeFirst() } }
         if isKept(QueueSource(.playlist, id: id, title: "")) { Task { await loadByItself() } }
     }
-    public func add(_ songs: [Song], to id: String) { changePlaylist(id) { $0.songIDs += songs.map(\.id) } }
+    /// At the end, or in front of the song at `index`.
+    public func add(_ songs: [Song], to id: String, at index: Int? = nil) {
+        changePlaylist(id, "Add") { $0.songIDs.insert(contentsOf: songs.map(\.id), at: min(index ?? $0.songIDs.count, $0.songIDs.count)) }
+    }
+    /// By place, because a song can be in a playlist twice.
+    public func removeSongs(at places: IndexSet, from id: String) { changePlaylist(id, "Remove") { p in p.songIDs = p.songIDs.enumerated().filter { !places.contains($0.offset) }.map(\.element) } }
+    /// Moves songs in front of the one at `index`, counted before the move.
+    public func moveSongs(at places: IndexSet, to index: Int, in id: String) {
+        changePlaylist(id, "Move") { p in
+            let all = Array(p.songIDs.enumerated())
+            p.songIDs = (all.filter { $0.offset < index && !places.contains($0.offset) } + all.filter { places.contains($0.offset) } + all.filter { $0.offset >= index && !places.contains($0.offset) }).map(\.element)
+        }
+    }
+    /// The song that plays and the ones added by hand, in that order.
+    @discardableResult public func saveQueue(as name: String) -> SavedPlaylist {
+        makePlaylist(name, ((queue.current.map { [$0] } ?? []) + queue.added).compactMap { catalogue.song($0.songID) })
+    }
+    /// What another device changed in the meantime stays.
+    func restore(_ id: String, _ before: Step.Songs, _ after: Step.Songs) {
+        changePlaylist(id, nil) {
+            if $0.name == after.name { $0.name = before.name }
+            $0.songIDs = SavedPlaylist.merge(base: after.ids, mine: before.ids, theirs: $0.songIDs)
+        }
+    }
     public func deletePlaylist(_ id: String) async {
         guard let p = allPlaylists.first(where: { $0.id == id && !$0.isReadOnly }) else { return }
         await release(QueueSource(.playlist, id: id, title: p.name))
-        changePlaylist(id) { $0.isDeleted = true }
+        changePlaylist(id, nil) { $0.isDeleted = true }
+        steps.removeAll { if case .playlist(id, _, _) = $0.what { true } else { false } }
         forget(id)
     }
 

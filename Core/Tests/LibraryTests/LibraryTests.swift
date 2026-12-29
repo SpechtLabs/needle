@@ -39,6 +39,14 @@ private func fetched() async throws -> (MockNavidrome, Client, CatalogueStore, C
         guard case .artist = try #require(c.search("vesper").first) else { Issue.record("The artist should come first"); return }
     }
 
+    @Test func songsWithTheTitleComeFirst() async throws {
+        let (_, _, _, c) = try await fetched()
+        let salt = c.songs(matching: "salt")
+        #expect(salt.first?.title.hasPrefix("Salt") == true && salt.contains { $0.artist == "Saltmarsh Cartographers" })
+        #expect(salt.lastIndex { $0.title.hasPrefix("Salt") }! < salt.firstIndex { !$0.title.contains("Salt") }!)
+        #expect(c.songs(matching: "weather odile").allSatisfy { $0.artist == "Odile Marrow" } && c.songs(matching: " ").isEmpty)
+    }
+
     @Test func artistsAreSortedAndHoldTheirAlbums() async throws {
         let (_, _, _, c) = try await fetched()
         #expect(c.artists.map(\.sortName) == c.artists.map(\.sortName).sorted())

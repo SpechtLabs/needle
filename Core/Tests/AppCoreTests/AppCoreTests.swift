@@ -198,6 +198,83 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(again.queue.added.map(\.songID) == [songs[0].id] && again.queue.source?.kind == .album && again.recent.map(\.kind) == [.album, .playlist])
     }
 
+    @Test func aSongFromASearchPlaysInBetween() {
+        var q = AppCore.PlayQueue()
+        q.play(QueueSource(.playlist, id: "p", title: "P"), refs("abcd")); q.addToQueue(refs("1"))
+        q.playNow(refs("x")[0]); #expect(order(q) == "x | 1 | bcd" && q.source?.id == "p" && q.items.map(\.song.id).joined() == "ax1bcd")
+        // Taking back what comes next leaves the song that plays by now.
+        let old = q; q.playNext(refs("2")); q.remove([q.rest[0].id]); q.go(to: q.added[0].id); q.go(to: q.added[0].id)
+        #expect(order(q) == "1 |  | cd")
+        q.bringBack(old); #expect(order(q) == "1 |  | bcd")
+    }
+
+    @Test func changesCanBeTakenBack() async throws {
+        let b = try await Bench(), m = try await b.signedIn()
+        m.change { $0.loadsRecent = false }
+        let one = m.catalogue.albums[0], two = m.catalogue.albums[1]
+        // Adding to nothing makes no sound.
+        await m.addToQueue([two.songs[0]]); #expect(await soon { m.currentSong?.id == two.songs[0].id } && !m.isPlaying)
+        await m.undo(); #expect(m.queue.isEmpty)
+        await m.play(one); await m.pause(); await m.seek(to: 1)
+        #expect(await soon { m.currentSong?.id == one.songs[0].id && m.now.position == 1 })
+        await m.addToQueue([two.songs[0]]); await m.playNext(Array(two.songs[1...2])); await m.clearAdded()
+        await m.undo(); #expect(m.queue.added.map(\.songID) == [1, 2, 0].map { two.songs[$0].id })
+        await m.undo(); #expect(m.queue.added.map(\.songID) == [two.songs[0].id])
+        // Another record by mistake: back to the song, at the second it was cut off.
+        await m.play(two); #expect(await soon { m.currentSong?.id == two.songs[0].id })
+        await m.undo(); #expect(await soon { m.currentSong?.id == one.songs[0].id && m.now.position == 1 && m.now.phase == .paused })
+        #expect(m.queue.added.count == 1 && m.queue.source?.id == one.id)
+
+        let p = m.makePlaylist("Kitchen", Array(one.songs.prefix(3))), ids = one.songs.prefix(3).map(\.id)
+        func now() -> [String] { m.playlists.first { $0.id == p.id }!.songIDs }
+        m.moveSongs(at: [2], to: 0, in: p.id); #expect(now() == [ids[2], ids[0], ids[1]])
+        m.add([two.songs[0]], to: p.id, at: 1); #expect(now()[1] == two.songs[0].id)
+        m.removeSongs(at: [0, 2], from: p.id); #expect(now() == [two.songs[0].id, ids[1]])
+        await m.undo(); await m.undo(); await m.undo(); #expect(now() == ids)
+        #expect(m.saveQueue(as: "Tonight").songIDs == [one.songs[0].id, two.songs[0].id])
+        m.stop()
+    }
+
+    @Test func listeningIntoASongLeavesTheMusicWhereItWas() async throws {
+        let b = try await Bench(), m = try await b.signedIn()
+        m.change { $0.loadsRecent = false }
+        let one = m.catalogue.albums[0], two = m.catalogue.albums[1]
+        await m.play(one); await m.pause(); await m.seek(to: 1); await m.setRepeat(.all)
+        #expect(await soon { m.now.position == 1 && m.now.repeat == .all })
+        let queue = m.queue
+        await m.listen(to: two.songs[0]); #expect(await soon { m.preview?.now.phase == .playing })
+        #expect(m.currentSong?.id == one.songs[0].id && m.queue == queue && !m.isPlaying)
+        await m.addToQueue([two.songs[1]])
+        // Another one, and then to its end: the music is back where it was.
+        await m.listen(to: two.songs[2])
+        #expect(await soon(15) { m.preview == nil && m.now.position == 1 && m.now.phase == .paused })
+        #expect(m.now.items.map(\.id) == m.queue.items.map(\.id) && m.queue.added.map(\.songID) == [two.songs[1].id] && m.now.repeat == .all)
+        #expect(!m.history.plays.contains { $0.albumID == two.id })
+        // Play goes back to the music as well.
+        await m.listen(to: two.songs[0]); await m.toggle()
+        #expect(await soon { m.preview == nil && m.isPlaying && m.currentSong?.id == one.songs[0].id })
+        m.stop()
+    }
+
+    @Test func suggestionsAreOffUntilSomebodyChooses() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), p = m.makePlaylist("Late", [m.catalogue.albums[0].songs[0]])
+        await m.suggest(for: p.id); #expect(m.suggesting == nil && !m.canSuggest)
+        let server = try HTTPServer { r in
+            r.headers["x-api-key"] == "secret-1" ? HTTPResponse(type: "application/json", body: Data(#"{"content":[{"type":"text","text":"{\"songs\":[{\"song\":20,\"reason\":\"calm\"}]}"}],"stop_reason":"end_turn"}"#.utf8)) : HTTPResponse(status: 401)
+        }
+        let address = try await server.start()
+        m.change { $0.suggestions.kind = .address; $0.suggestions.address = address }
+        await m.suggest(for: p.id); #expect(m.suggesting == .failed("The key wasn't accepted."))
+        m.setSuggestionKey("secret-1")
+        await m.suggest(for: p.id)
+        guard case .found(let f) = m.suggesting else { Issue.record("Nothing found"); return }
+        #expect(f.map(\.reason) == ["calm"] && m.playlists.first { $0.id == p.id }?.songIDs.count == 1)
+        m.endSuggesting(); #expect(m.suggesting == nil)
+        await m.flush()
+        #expect(!(try String(contentsOf: b.folder.appending(path: "settings.json"), encoding: .utf8)).contains("secret-1"))
+        m.stop()
+    }
+
     @Test func playlistsLiveOnTheServer() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         let songs = m.catalogue.albums[0].songs, before = b.mock.playlists.count
