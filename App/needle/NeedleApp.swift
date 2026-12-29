@@ -16,6 +16,8 @@ import SwiftUI
         #else
         WindowGroup { Root(stage: stage) }.commands { MusicCommands(stage: stage) }
             .onChange(of: phase) { _, new in if new != .active { flush() } }
+            // Songs arrived while needle wasn't running.
+            .backgroundTask(.urlSession(Stage.transfersID)) { await stage.collect() }
         #endif
     }
     private func flush() { if let m = stage.model { run { await m.flush() } } }
@@ -40,6 +42,23 @@ import SwiftUI
         }
     }
 
+    nonisolated static let transfersID = "de.specht-labs.needle.songs"
+    /// On the Mac needle keeps running, so it fetches for itself.
+    private static var transfers: URLSessionConfiguration? {
+        #if os(iOS)
+        let c = URLSessionConfiguration.background(withIdentifier: transfersID)
+        c.sessionSendsLaunchEvents = true; c.isDiscretionary = false
+        return c
+        #else
+        nil
+        #endif
+    }
+    func collect() async {
+        Task { await start() }
+        for _ in 0..<200 where model?.isRestored != true { try? await Task.sleep(for: .milliseconds(50)) }
+        await model?.collectArrivals()
+    }
+
     /// From a widget: the player, or a playlist by its id.
     func open(_ u: URL) {
         guard u.scheme == "needle", let model else { return }
@@ -62,7 +81,7 @@ import SwiftUI
         do {
             let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appending(path: "needle")
             // Playlists somebody makes here go to the server. Everything else there stays as it is.
-            let m = try AppModel(folder: folder, access: .playlists)
+            let m = try AppModel(folder: folder, access: .playlists, transfers: Self.transfers)
             place.model = m; model = m; feedWidgets(m); await m.start()
             place.begin(first(m))
         } catch { problem = "needle can't write to its folder: \(error.localizedDescription)" }
@@ -77,6 +96,9 @@ import SwiftUI
     /// The demo keeps to a folder of its own that's thrown away, so it can't touch anything real.
     func demo() async {
         model?.stop()
+        #if targetEnvironment(simulator)
+        if let a = UserDefaults.standard.string(forKey: "server"), let u = URL(string: a), u.host() == "127.0.0.1" { return await away(u) }
+        #endif
         do {
             let server = MockNavidrome(signIn: .proxy), folder = FileManager.default.temporaryDirectory.appending(path: "needle-demo-\(UUID().uuidString)")
             let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), system: !Staging.isOn, access: .playlists)
@@ -87,6 +109,21 @@ import SwiftUI
             await Staging.prepare(m, place, server)
         } catch { problem = error.localizedDescription }
     }
+    #if targetEnvironment(simulator)
+    /// A demo whose server is another process and whose folder stays, to see what happens when the app is killed: `-server http://127.0.0.1:…`.
+    private func away(_ u: URL) async {
+        do {
+            let folder = FileManager.default.temporaryDirectory.appending(path: "needle-away-\(u.port ?? 0)")
+            let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), access: .playlists, transfers: Self.transfers)
+            place.model = m; isDemo = true; model = m; await m.start()
+            m.change { $0.loadsRecent = false }
+            if m.settings.server == nil { problem = await m.use(Server(address: u), secret: nil) }
+            if let p = m.playlists.first(where: { $0.name == "For the Train" }) { return place.begin(.playlist(p.id)) }
+            let p = m.makePlaylist("For the Train", Array(m.catalogue.albums.flatMap(\.songs).prefix(8)))
+            place.begin(.playlist(p.id)); await m.keep(QueueSource(.playlist, id: p.id, title: p.name))
+        } catch { problem = error.localizedDescription }
+    }
+    #endif
     private struct Forgetful: SecretStore { func secret(for: Server) -> String? { nil }; func set(_: String?, for: Server) {} }
 }
 
