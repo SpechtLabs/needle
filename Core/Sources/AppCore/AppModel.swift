@@ -219,7 +219,7 @@ import Storage
     }
 
     /// Puts a record on and plays it, from its start or from a place in it. What it interrupts waits underneath.
-    public func play(_ r: Record) async { catchUp(); queue.play(r); await begin() }
+    public func play(_ r: Record) async { await catchUp(); queue.play(r); await begin() }
     public func play(_ album: Album, from song: Song? = nil, position: Double = 0) async {
         await play(Record(.album(album.id), album.songs, at: song.flatMap { s in album.songs.firstIndex { $0.id == s.id } } ?? 0, position: position))
     }
@@ -236,7 +236,7 @@ import Storage
     /// Brings a waiting record to the top, or goes to a song of the playing one.
     public func lift(_ id: UUID, to item: UUID? = nil) async {
         if queue.records.first?.id == id { if let item { undo = nil; await player.jump(to: item) } else { await resume() }; return }
-        catchUp(); queue.lift(id, to: item); await begin()
+        await catchUp(); queue.lift(id, to: item); await begin()
     }
     public func remove(_ id: UUID) async {
         let isFirst = queue.records.first?.id == id, was = isPlaying
@@ -247,7 +247,7 @@ import Storage
     public func clearQueue() async { queue.clear(); undo = nil; await player.stop() }
 
     /// The place in the playing record as of now, before another one is put on top of it.
-    private func catchUp() { if let c = now.current, queue.records.first?.items.contains(where: { $0.id == c.id }) == true { _ = queue.follow(c.id, position()) } }
+    private func catchUp() async { now = await player.snapshot; follow(now) }
 
     private func begin() async {
         undo = nil
