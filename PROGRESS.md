@@ -54,11 +54,17 @@ Checked on `needle-iPhone` against `playback-proof serve`, the invented server a
 
 The Mac decodes Vorbis, though 3 ms go missing at the start of each song. iOS doesn't open the file (tried in the simulator), so there the server makes an Opus copy and the sound line says why. The same goes for formats neither reads, such as APE and WMA.
 
+## TestFlight and pipelines
+
+Ready: the app icon (drawn in `App/Support/icon`), privacy manifests, the export answer, and automatic signing for devices. A device build was archived without a signature on 2026-12-30. Nothing has been signed or uploaded, and there's no app record at Apple yet.
+
+`.github/workflows/test.yml` runs the core tests and builds both apps. It needs no secrets, and GitHub's Mac runners are free for public repositories. Xcode Cloud is meant to build and sign for TestFlight; 25 hours a month come with the developer membership. The touch tests run on this Mac only.
+
 ## Good to know
 
 - Simulators `needle-iPhone` and `needle-iPad` belong to this project. SM-iPhone and SM-iPad don't: leave them alone.
 - The real server is read only: no scrobbles, stars, ratings or play reports. The app may write the playlists somebody makes in it; tests never write there.
-- Nothing is published or pushed. The app has no icon yet.
+- The code is public on GitHub since 2026-12-30.
 
 ## Untested
 
