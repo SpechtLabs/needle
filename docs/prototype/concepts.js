@@ -153,7 +153,7 @@ function listRow(st, list, id, i, o = {}) {
   const s = SONGS[id], now = id === st.cur && (list === st.srcId || o.playing) && !st.loose || o.playing;
   return `<div class="l${st.lsel.includes(id) && !o.fixed ? ' lsel' : ''}${now ? ' now' : ''}${isFresh(st, list, id) ? ' fresh' : ''}${o.small ? ' sm' : ''}" ${o.fixed ? '' : `data-li="${i}" data-list="${list}" draggable="true"`} data-id="${id}"><span class="n">${o.n != null ? o.n : i + 1}</span>${cv(s, o.small ? 36 : 40)}<span class="tt two"><b>${now ? ic.bars : ''}${esc(s.t)}</b><i>${esc(s.ar)}</i></span>${o.small ? '' : `<span class="al cut">${esc(s.al)}</span>`}<span class="len">${o.playing ? '-' + dur(s.s - 72) : dur(s.s)}</span>${o.fixed ? '<span></span>' : `<button class="ib rm" data-act="rm" data-list="${list}" data-id="${id}" title="Remove">${ic.x}</button>`}</div>`;
 }
-const emptyCands = st => st.q.trim()
+const emptyCands = st => st.c === 'B' && st.pls[st.doc] && !st.q.trim() ? '' : st.q.trim()
   ? `<div class="empty">No song, artist or album matches “${esc(st.q)}”.</div>`
   : `<div class="empty">Searched lately<br>${recents.map(r => `<button data-act="recent" data-q="${r}">${r}</button>`).join('')}</div>`;
 
