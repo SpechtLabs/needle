@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>needle: finding songs, building playlists, the queue</title>
+<link rel="stylesheet" href="concepts.css">
+</head>
+<body>
+<div class="page">
+
+<h1>Find a song, play it next, build a playlist</h1>
+<p class="lede">This is the second round. Three concepts went through a critique; B came out ahead, A stays as the comparison and C is dropped, with the reasons at the end. The thing all three got wrong is fixed in both that remain: Play Next and Add to Queue are now words on the row, and the everyday case, looking up one song to play next with no playlist in sight, has its own page. Orange means one thing: this song is playing now. The Mac screens work, so type in them, drag rows and undo; phone and iPad screens are drawings.</p>
+<nav><a href="#b">B. Set list</a><a href="#a">A. Two lists</a><a href="#c">Dropped: C</a><a href="#pick">What I'd pick</a></nav>
+
+<div class="duo">
+  <figure class="fig"><div class="fit" data-screen="macB" data-inert></div><figcaption><b>B. Set list.</b> The playlist is the page. You type songs into the line; what's above it is in.</figcaption></figure>
+  <figure class="fig"><div class="fit" data-screen="macA" data-inert></div><figcaption><b>A. Two lists.</b> Search on the left. What plays next and the playlist stand on the right, one above the other.</figcaption></figure>
+</div>
+
+<!-- ============ B ============ -->
+<h2 id="b">B. Set list <small>you type songs into the list you're building</small></h2>
+<div class="facts">
+  <div><h4>The idea</h4><p>Every list has a line you type into. In a playlist, Return puts the song in, above the line. On the Search page the same line plays it next, and on Up next it stands exactly where Add to Queue lands. The plus exists only inside a playlist and always means "into this playlist".</p></div>
+  <div><h4>Better than A</h4><p>You stay in the list you're making and watch it grow, on the phone too. One song looked up and played next takes the same motion as the fortieth song of a playlist. The window has three parts and none of them changes its meaning.</p></div>
+  <div><h4>What it costs</h4><p>While you type, the playlist shows its last four rows; the whole list is one Escape away, not beside you. Walking through albums happens in the library, where a plus and the open playlist do the work. The line jumps up when you click into it at the bottom of a short list.</p></div>
+</div>
+
+<h3 id="b1">1. Mac, building a playlist of 8 while music plays <span>(works)</span></h3>
+<div class="fit" data-screen="macB"></div>
+<p class="keys">Click into the line. The selected row carries its commands with their keys. Rows drag, also from the candidates to a place in the list; Shift and Cmd select several; a right click on a list row has Move to Top. Click a number to see that song in the list. Esc shows the whole playlist. "New playlist" in the sidebar asks for a name in the page.</p>
+<h3>The same in dark</h3>
+<div class="fit" data-screen="macB:dark"></div>
+
+<h3 id="b60">The same page with 60 songs <span>(works; this is the playlist that's playing)</span></h3>
+<div class="fit" data-screen="macB60"></div>
+
+<h3 id="bs">Looking up a song to play next, no playlist involved <span>(works)</span></h3>
+<div class="fit" data-screen="macBs"></div>
+<p class="keys">Cmd-F from anywhere. Return is Play Next here, Shift-Return Add to Queue, a double click plays the song now and says "then back to Drive to the Coast". There's no plus on this page.</p>
+
+<h3 id="bp">Hearing a candidate before deciding <span>(works, without sound)</span></h3>
+<div class="fit" data-screen="macBp"></div>
+<p class="keys">Option-Space, the Listen command in the row's menu, or the play mark on the cover under the pointer. Your music pauses, the candidate plays from its middle, and Stop or Esc brings the music back at the second it left. Queue, playlist and history aren't touched.</p>
+
+<h3 id="b3">Up next <span>(works)</span></h3>
+<div class="fit" data-screen="macBq"></div>
+<h3>In dark</h3>
+<div class="fit" data-screen="macBq:dark"></div>
+
+<h3 id="b2">iPhone, building the playlist</h3>
+<div class="row">
+  <figure class="fig"><div data-screen="b2a"></div><figcaption>The playlist. The line waits at the bottom while the end of the list is out of sight.</figcaption></figure>
+  <figure class="fig"><div data-screen="b2b"></div><figcaption>Tap it and type: the end of the playlist, the line, the candidates.</figcaption></figure>
+  <figure class="fig"><div data-screen="b2c"></div><figcaption>Two taps later. The line says what happened, and the rows that are in show their number.</figcaption></figure>
+  <figure class="fig"><div data-screen="b8"></div><figcaption>Press and hold a cover to listen. Your music pauses and returns when you let go; "Stop" is there for a tap that stuck.</figcaption></figure>
+</div>
+
+<h3 id="b7">iPhone, a song to play next</h3>
+<div class="row">
+  <figure class="fig"><div data-screen="b7"></div><figcaption>Search with no playlist open. Each row has one button; the switch above the field says which of the two it is. The fourth row is mid-swipe: the other commands, written out.</figcaption></figure>
+  <figure class="fig"><div data-screen="b7:dark"></div><figcaption>After one tap on the first row.</figcaption></figure>
+</div>
+
+<h3 id="b4">iPhone: Up next, Now Playing, day one</h3>
+<div class="row">
+  <figure class="fig"><div data-screen="b3"></div></figure>
+  <figure class="fig"><div data-screen="b3:dark"></div></figure>
+  <figure class="fig"><div data-screen="b4"></div><figcaption>Now Playing is the top of the Up next page.</figcaption></figure>
+  <figure class="fig"><div data-screen="b4:dark"></div></figure>
+  <figure class="fig"><div data-screen="b5"></div><figcaption>Day one: a line to type a name into.</figcaption></figure>
+</div>
+
+<h3 id="b6">iPad, the playlist beside the library</h3>
+<div class="fit" data-screen="b6"></div>
+<h3>In dark</h3>
+<div class="fit" data-screen="b6:dark"></div>
+
+<table class="steps" id="stepsB">
+  <tr><th>Steps in B</th><th>iPhone, read off the drawings</th><th>Mac, counted by driving it</th><th>Budget</th></tr>
+  <tr><td>4. Start a playlist</td><td>2</td><td>2: its name in the sidebar, Play</td><td>2 / 2</td></tr>
+  <tr><td>5. Find a song and play it next</td><td>3: search, type, Play Next</td><td>3: ⌘F, type, ↩</td><td>4 / 3</td></tr>
+  <tr><td>6. Another one right after</td><td>3: clear, type, Play Next</td><td>2: type, ↩</td><td>3 / 2</td></tr>
+  <tr><td>7. The playing song into a playlist</td><td>1 while one is open, else 3</td><td>1 while one is open, else 3</td><td>1, else 3</td></tr>
+  <tr><td>Add a song to the playlist</td><td>searched 3, then 2; 1 from a library list</td><td>searched 2: type, ↩</td><td>3 then 2 / 2</td></tr>
+  <tr><td>20 songs from one search</td><td>20</td><td>3: first row, Shift-click the last, ↩</td><td>20 / 3</td></tr>
+  <tr><td>Move a selection to the top</td><td>not drawn</td><td>2 after selecting: right click, Move to Top</td><td>3 / 2</td></tr>
+  <tr><td>New playlist, named, open for songs</td><td>3</td><td>2: New playlist, name and ↩</td><td>3 / 2</td></tr>
+</table>
+
+<!-- ============ A ============ -->
+<h2 id="a">A. Two lists <small>search on the left, where songs go on the right</small></h2>
+<div class="facts">
+  <div><h4>The idea</h4><p>Search has the middle of the window for good. The right column shows what's playing, the queue with the next three songs of the playlist, and under it the playlist you're building. A song goes right by a word on its row, by the plus or by dragging it to a place.</p></div>
+  <div><h4>Better than B</h4><p>Nothing moves when you start typing, and the whole result list stays in view beside both destinations. It's the shape people know from iTunes, so there's nothing to learn. Dragging from the results into the queue or the playlist is one motion.</p></div>
+  <div><h4>What it costs</h4><p>Three lists stand in one window, and the playlist gets what's left of the right column: about four rows at this size. Ordering 60 songs there is cramped. On the phone it can't keep two lists, so a title names the target and the concept is gone.</p></div>
+</div>
+
+<h3 id="a1">1. Mac, building a playlist while music plays <span>(works)</span></h3>
+<div class="fit" data-screen="macA"></div>
+<h3>The same in dark</h3>
+<div class="fit" data-screen="macA:dark"></div>
+
+<h3 id="as">Looking up a song to play next, no playlist being built <span>(works)</span></h3>
+<div class="fit" data-screen="macAs"></div>
+
+<h3 id="a2">iPhone</h3>
+<div class="row">
+  <figure class="fig"><div data-screen="a2a"></div><figcaption>Search with a playlist as the target. The title says where the plus sends songs.</figcaption></figure>
+  <figure class="fig"><div data-screen="a2b"></div><figcaption>Two taps later.</figcaption></figure>
+  <figure class="fig"><div data-screen="a2c"></div><figcaption>A tap on the title opens the playlist, new songs at the end.</figcaption></figure>
+  <figure class="fig"><div data-screen="a7"></div><figcaption>No playlist being built: the same search screen as B's, here with the switch on Add to Queue and one song added.</figcaption></figure>
+</div>
+<div class="row" style="margin-top:36px">
+  <figure class="fig"><div data-screen="a3"></div></figure>
+  <figure class="fig"><div data-screen="a4"></div></figure>
+  <figure class="fig"><div data-screen="a4:dark"></div></figure>
+  <figure class="fig"><div data-screen="a5"></div></figure>
+</div>
+
+<h3 id="a6">iPad</h3>
+<div class="fit" data-screen="a6"></div>
+
+<table class="steps" id="stepsA">
+  <tr><th>Steps in A</th><th>iPhone, read off the drawings</th><th>Mac, counted by driving it</th><th>Budget</th></tr>
+  <tr><td>4. Start a playlist</td><td>2</td><td>not built in this mock: the sidebar here picks the target</td><td>2 / 2</td></tr>
+  <tr><td>5. Find a song and play it next</td><td>3</td><td>3 without a target: ⌘F, type, ↩. With one: ⌘↩</td><td>4 / 3</td></tr>
+  <tr><td>6. Another one right after</td><td>3</td><td>2</td><td>3 / 2</td></tr>
+  <tr><td>7. The playing song into a playlist</td><td>1 with a target, else 3</td><td>1 with a target, else 3</td><td>1, else 3</td></tr>
+  <tr><td>Add a song to the playlist</td><td>1 from a list; searched 3, then 2</td><td>searched 2</td><td>3 then 2 / 2</td></tr>
+</table>
+
+<!-- ============ C ============ -->
+<h2 id="c">Looked at and dropped: C, the running order</h2>
+<p>C ran the music along the bottom as a row of sleeves, with the playlist beside the library. Four regions plus twelve sleeves in one window is more clutter than Apple Music has. Songs from one album put the same sleeve side by side, so the row tells you least exactly when a playlist leans on one record, and none of it fits a phone.</p>
+<div class="fit" data-screen="oldC" style="max-width:900px"></div>
+
+<h2 id="pick">What I'd pick</h2>
+<p><b>B.</b> You said you look up single songs to play next, and in B that's one page with one line: type, Return. The same motion fills a playlist, and the queue page shows your order with the line standing where Add to Queue lands. On the phone it's the only design here that keeps the end of the playlist in view while you search.</p>
+<p>A is the safer shape and better when you want to see everything at once on a big screen. Its price is that the playlist, the thing you're making, gets the smallest list in the window.</p>
+<p>What I'd test first in B is the jump of the line when you click into it, and whether four rows of the playlist above it are enough when you're arranging as well as adding. If four is too few, the split can become a divider you drag.</p>
+
+</div>
+<script src="concepts.data.js"></script>
+<script src="concepts.js"></script>
+</body>
+</html>
