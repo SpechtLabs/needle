@@ -27,8 +27,8 @@ An album that runs through would be broken at every join, and AVPlayer never han
 There are catches:
 
 - The stream parser never delivers a FLAC's last short packet (852 frames in one file). FLAC therefore goes through the waiting reader.
-- Opus starts with priming samples (312 in ffmpeg's files) and ends with padding. The parser reports neither, so needle reads them from the Ogg pages and trims.
-- MP3 has the same padding. Core Audio doesn't trim it from either reader, although the LAME header says how much it is. needle reads that header.
+- Opus starts with priming samples (312 in ffmpeg's files) and ends with padding. The parser reports neither, so needle reads them from the Ogg pages and trims. Core Audio's decoder leaves out the first 120 of them (2.5 ms) without saying so; ignoring that puts every Opus song 120 samples too early.
+- MP3 has the same padding. Core Audio doesn't trim it from either reader, although the LAME header says how much it is. needle reads that header. The decoder's own delay of 529 samples is already gone, so only the header's numbers count.
 - AAC in ADTS frames says nothing about padding, so it can't be gapless. needle never asks the server for it.
 
 ## The engine
@@ -46,6 +46,13 @@ A 32-bit float holds a 24-bit sample exactly, so the path stays lossless up to t
 **Why the sample buffer renderer and not AVAudioEngine.** Both take our samples. The renderer accepts 44.1 kHz and 96 kHz buffers one after the other on one clock (the largest jump over 6 seconds was 0.05 ms), it buffers further ahead for AirPlay, and it rebuilds itself when the output changes. With AVAudioEngine all three would be our work. In exchange we can't read back what the renderer plays, so tests check the samples and time stamps handed to it.
 
 **Seeking** inside what has arrived is immediate. Beyond it, needle waits for the download to get there and says so. Fetching from the middle would need a FLAC demuxer of our own; at home a whole song arrives in well under a second, and on the road needle plays much smaller Opus files.
+
+## When the network fails
+
+- A broken original resumes where it stopped, with a range request that also checks that the file is still the same one.
+- A transcode can't be resumed, because the server makes it anew each time. needle fetches it again and goes on at the same place in the song.
+- When the sound runs out, the clock stops at the last sample. Nothing is lost when it goes on.
+- After 6 seconds of waiting needle either asks for a smaller copy (the network is slow) or goes to the next song that's on the device (the network is gone). Songs it passed over are marked in the queue.
 
 ## Not tested
 
