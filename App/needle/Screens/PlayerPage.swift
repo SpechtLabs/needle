@@ -115,7 +115,7 @@ struct PlayerPage: View {
             HStack(spacing: 0) {
                 Transport(size: big ? 28 : 24, gap: big ? 40 : 34)
                 Spacer(minLength: 12)
-                RoutePicker(ink: (edge ?? .plain).fitting(isDark: isDark).ink).frame(width: 40, height: 40).accessibilityLabel("Output")
+                SoundControls(ink: (edge ?? .plain).fitting(isDark: isDark).ink, width: big ? 110 : 84)
                 Menu {
                     SongMenu(songs: [s])
                     Divider()
@@ -124,6 +124,9 @@ struct PlayerPage: View {
                 } label: { Image(systemName: "ellipsis").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 40).contentShape(.rect) }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel("More")
             }
+            #if os(iOS) && !targetEnvironment(simulator)
+            DeviceVolume(ink: (edge ?? .plain).fitting(isDark: isDark).ink).frame(height: 28)
+            #endif
             VStack(alignment: .leading, spacing: 5) { next; SoundLine() }.font(.callout)
         }
     }
@@ -136,7 +139,7 @@ struct PlayerPage: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityHint("Opens Up next")
+        .buttonStyle(.plain).accessibilityHint("Opens the queue")
     }
 
     private var nothing: some View {
@@ -302,18 +305,3 @@ struct Ground: Equatable {
 extension QueueSource {
     var page: Page { switch kind { case .playlist: .playlist(id); case .album: .album(id); case .artist: .artist(id); case .songs: .songs } }
 }
-
-/// Where the sound goes: the system's own button for AirPlay and other outputs.
-#if os(macOS)
-struct RoutePicker: NSViewRepresentable {
-    var ink: Color
-    func makeNSView(context: Context) -> AVRoutePickerView { let v = AVRoutePickerView(); v.isRoutePickerButtonBordered = false; return v }
-    func updateNSView(_ v: AVRoutePickerView, context: Context) { for s in [AVRoutePickerView.ButtonState.normal, .normalHighlighted, .active, .activeHighlighted] { v.setRoutePickerButtonColor(NSColor(ink), for: s) } }
-}
-#else
-struct RoutePicker: UIViewRepresentable {
-    var ink: Color
-    func makeUIView(context: Context) -> AVRoutePickerView { let v = AVRoutePickerView(); v.prioritizesVideoDevices = false; return v }
-    func updateUIView(_ v: AVRoutePickerView, context: Context) { v.tintColor = UIColor(ink); v.activeTintColor = UIColor(ink) }
-}
-#endif

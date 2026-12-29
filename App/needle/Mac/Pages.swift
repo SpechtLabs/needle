@@ -55,7 +55,7 @@ struct UpNextPage: View {
         GeometryReader { g in
             let room = max(0, g.size.height - head - Line.height), top = Double(q.added.count) * Fit.row + Fit.row + 76
             VStack(alignment: .leading, spacing: 0) {
-                Head(title: "Up next", meta: meta.isEmpty ? "Nothing queued" : meta) {
+                Head(title: "Queue", meta: meta.isEmpty ? "Nothing queued" : meta) {
                     Button("Save as Playlist…") { name = ""; isSaving = true }.disabled(q.isEmpty)
                     Button("Clear Queue") { run { await model.clearAdded() }; place.say("Queue cleared", canUndo: true) }.disabled(q.added.isEmpty)
                 }
@@ -88,7 +88,7 @@ struct QueueList: View {
             List(selection: $selection) {
                 if part == .top, let c = q.current { title("Playing"); line(c, false).plainRow() }
                 if part != .rest {
-                    title("Queue", q.added.isEmpty ? "" : AppModel.sum(songs(q.added)), clear: isSmall && !q.added.isEmpty)
+                    title(isSmall ? "Queue" : "Added by you", q.added.isEmpty ? "" : AppModel.sum(songs(q.added)), clear: isSmall && !q.added.isEmpty)
                     if q.added.isEmpty { Text("Nothing queued. Play Next and Add to Queue put songs here.").small().padding(.horizontal, 8).padding(.vertical, 6).plainRow().dropDestination(for: Dragged.self) { d, _ in d.forEach { drop($0, true, 0) }; return true } }
                     ForEach(q.added) { line($0, true).draggable(drag($0)).plainRow() }.dropDestination(for: Dragged.self) { d, i in d.forEach { drop($0, true, i) } }
                 }

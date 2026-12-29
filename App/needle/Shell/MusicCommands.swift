@@ -46,6 +46,12 @@ private struct ControlItems: View, Items {
         Button("Previous Song") { act { await $0.previous() } }.keyboardShortcut(.leftArrow)
         Button("Forward 15 Seconds") { act { await $0.seek(to: $0.position() + 15) } }.keyboardShortcut(.rightArrow, modifiers: [.command, .option])
         Button("Back 15 Seconds") { act { await $0.seek(to: max(0, $0.position() - 15)) } }.keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+        #if os(macOS)
+        Divider()
+        Button("Louder") { act { $0.setVolume($0.volume + 0.0625) } }.keyboardShortcut(.upArrow)
+        Button("Quieter") { act { $0.setVolume($0.volume - 0.0625) } }.keyboardShortcut(.downArrow)
+        Button(model?.volume == 0 ? "Unmute" : "Mute") { act { $0.toggleMute() } }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
+        #endif
         Divider()
         Toggle("Shuffle", isOn: Binding { model?.queue.isShuffled ?? false } set: { on in act { await $0.setShuffled(on) } })
         Picker("Repeat", selection: Binding { model?.now.repeat ?? .off } set: { m in act { await $0.setRepeat(m) } }) { Text("Off").tag(Player.Repeat.off); Text("Playlist or Album").tag(Player.Repeat.all); Text("One Song").tag(Player.Repeat.one) }
@@ -61,7 +67,7 @@ private struct ViewItems: View, Items {
         #if os(macOS)
         Button("Full-Screen Player") { PlayerPage.fillScreen(place) }.keyboardShortcut("f", modifiers: [.command, .shift])
         #endif
-        ForEach(Array([("Search", Page.search), ("Up Next", .upNext), ("Songs", .songs), ("Albums", .albums), ("Artists", .artists)].enumerated()), id: \.offset) { i, p in Button(p.0) { place.open(p.1) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
+        ForEach(Array([("Search", Page.search), ("Queue", .upNext), ("Songs", .songs), ("Albums", .albums), ("Artists", .artists)].enumerated()), id: \.offset) { i, p in Button(p.0) { place.open(p.1) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
         Divider()
         Button("Look for New Music") { act { await $0.refresh(force: true) } }.keyboardShortcut("r")
         Toggle("Stay Offline", isOn: Binding { model?.prefersOffline ?? false } set: { on in act { await $0.setOffline(on) } })

@@ -15,7 +15,7 @@ struct Sidebar: View {
         List(selection: Binding<Page?> { place.isNaming ? nil : place.showsPlayer ? .nowPlaying : place.page } set: { if let p = $0 { place.open(p) } }) {
             Label("Now Playing", systemImage: "play.square").tag(Page.nowPlaying)
             Label("Search", systemImage: "magnifyingglass").tag(Page.search)
-            Label("Up next", systemImage: "list.bullet").badge(model.queue.added.count).tag(Page.upNext)
+            Label("Queue", systemImage: "list.bullet").badge(model.queue.added.count).tag(Page.upNext)
                 .dropDestination(for: Dragged.self) { d, _ in drop(d) { place.perform(.queue, $0) } }
             Label("Songs", systemImage: "music.note").tag(Page.songs)
             Label("Albums", systemImage: "square.stack").tag(Page.albums)

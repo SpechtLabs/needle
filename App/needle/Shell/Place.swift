@@ -20,7 +20,7 @@ enum Verb { case add, next, queue, play }
     private(set) var page = Page.home
     /// The player fills the window or the screen, above every page.
     var showsPlayer = false { didSet { if showsPlayer { endTyping() } } }
-    /// Up next as a sheet, where there's no column for it.
+    /// The queue as a sheet, where there's no column for it.
     var showsQueue = false { didSet { if showsQueue != oldValue { clear() } } }
     var showsSettings = false
     var showsSidebar = false

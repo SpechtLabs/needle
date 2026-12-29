@@ -30,8 +30,10 @@ struct PlayingColumn: View {
                 }
                 .contextMenu { SongMenu(songs: [s]) }.draggable(Dragged(songs: [s.id]))
                 SeekBar().padding(.top, 12)
-                HStack { Transport(); Spacer(); into(s) }.padding(.top, 4)
+                HStack { Transport(); Spacer(); SoundControls() }.padding(.top, 4)
                 if let p = model.soundPath { Text(p.line + (p.isCopyChanged ? "" : ", as it is on the server")).font(.callout).foregroundStyle(.secondary).padding(.top, 8).help(p.steps.map { "\($0.title): \($0.text)" + ($0.note.map { ". \($0)" } ?? "") }.joined(separator: "\n")) }
+                // Away from the controls, so nobody adds a song when they meant to skip it.
+                into(s).padding(.top, 14)
             } else {
                 Text("Nothing is playing").headline(20)
                 Text("Pick a playlist, or look up a song.").foregroundStyle(.secondary).padding(.top, 4)
@@ -52,7 +54,7 @@ struct PlayingColumn: View {
     /// The song that's heard into the open playlist, or into any.
     @ViewBuilder private func into(_ s: Song) -> some View {
         if let p = place.playlist, !p.isReadOnly {
-            if let n = p.songIDs.firstIndex(of: s.id) { Text("Number \(n + 1) in this list").small() } else { Button("Add to \(p.name)") { place.perform(.add, [s]) }.buttonStyle(.plain).foregroundStyle(.secondary).lineLimit(1) }
+            if let n = p.songIDs.firstIndex(of: s.id) { Text("Number \(n + 1) in this list").small() } else { Button("Add to \(p.name)") { place.perform(.add, [s]) }.buttonStyle(QuietButton()) }
         } else {
             Menu("Add to Playlist") { ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add([s], to: p) } } }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().foregroundStyle(.secondary).disabled(model.playlists.isEmpty)
         }

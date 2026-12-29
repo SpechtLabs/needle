@@ -233,7 +233,7 @@ struct TouchQueue: View {
         switch r {
         case .title(let t):
             HStack(spacing: 10) {
-                Text(t).fontWeight(.semibold).lineLimit(1); Spacer(minLength: 4)
+                Text(t == "Queue" && part != .column ? "Added by you" : t).fontWeight(.semibold).lineLimit(1); Spacer(minLength: 4)
                 Text(t == "Queue" ? (q.added.isEmpty ? "" : AppModel.sum(songs(q.added))) : Say.count(q.rest.count, "song")).small().monospacedDigit()
                 if t == "Queue", !q.added.isEmpty { Button("Clear") { run { await model.clearAdded() }; place.say("Queue cleared", canUndo: true) }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(minHeight: 36) }
             }
@@ -289,15 +289,15 @@ private struct SaveQueueButton: View {
 private struct PageOnly: ViewModifier {
     var isOn: Bool, splits: Bool
     @Environment(Place.self) private var place
-    func body(content: Content) -> some View { if isOn { content.pageBar(("Up next", "")) { if splits { Button("Done") { place.endTyping() } } else { SaveQueueButton() } } } else { content } }
+    func body(content: Content) -> some View { if isOn { content.pageBar(("Queue", "")) { if splits { Button("Done") { place.endTyping() } } else { SaveQueueButton() } } } else { content } }
 }
 
-/// Up next where it isn't a column.
+/// The queue where it isn't a column.
 struct QueueSheet: View {
     @Environment(Place.self) private var place
     var body: some View {
         NavigationStack {
-            TouchQueue(part: .sheet).background(Color.page).navigationTitle("Up next").navigationBarTitleDisplayMode(.inline)
+            TouchQueue(part: .sheet).background(Color.page).navigationTitle("Queue").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "chevron.down") { place.showsQueue = false } }
                     ToolbarItem(placement: .topBarTrailing) { if place.isTyping || place.isSplit { Button("Done") { place.endTyping() } } else { SaveQueueButton() } }

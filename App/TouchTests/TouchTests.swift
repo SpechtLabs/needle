@@ -142,7 +142,7 @@ import XCTest
         tap("Done")
         XCTAssertTrue(app.textFields["line"].waitForNonExistence(timeout: 4), "Done should close the results")
         tap("Show Sidebar")
-        see("Up next"); picture("across-sidebar")
+        see("Queue"); picture("across-sidebar")
         text("Now Playing").tap(); see("Playing from"); picture("across-player")
     }
 

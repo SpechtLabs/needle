@@ -61,10 +61,11 @@ private struct PlayingBar: View {
                 Names(song: s).frame(width: 130, alignment: .leading)
                 SeekBar()
                 Transport(size: 15, gap: 14)
+                SoundControls(width: 60)
             }
             .padding(.horizontal, 28).frame(height: 56).background(Color.page).overlay(alignment: .top) { Rectangle().fill(Color.hair).frame(height: 1) }
             .help(model.soundPath?.line ?? "")
-            .contextMenu { Button("Show Up Next") { place.open(.upNext) }; SongMenu(songs: [s]) }
+            .contextMenu { Button("Show Queue") { place.open(.upNext) }; SongMenu(songs: [s]) }
         }
     }
 }
