@@ -260,7 +260,10 @@ import Storage
 
     public func jump(to id: UUID) async { let old = queue; if queue.go(to: id) { step("Play", isPlay: true, old); await begin() } }
     public func removeFromQueue(_ ids: Set<UUID>) async { step("Remove"); queue.remove(ids); await arrange() }
-    public func moveInQueue(_ ids: [UUID], toAdded: Bool, before other: UUID?) async { step("Move"); queue.move(ids, toAdded: toAdded, before: other); await arrange() }
+    public func moveInQueue(_ ids: [UUID], toAdded: Bool, before other: UUID?) async { reorder(ids, toAdded, other); await arrange() }
+    /// The same for a list that is being reordered: its songs must have moved when this returns.
+    public func moveInQueueNow(_ ids: [UUID], toAdded: Bool, before other: UUID?) { reorder(ids, toAdded, other); Task { await arrange() } }
+    private func reorder(_ ids: [UUID], _ toAdded: Bool, _ other: UUID?) { step("Move"); queue.move(ids, toAdded: toAdded, before: other) }
     public func clearAdded() async { guard !queue.added.isEmpty else { return }; step("Clear Queue"); queue.clearAdded(); await arrange() }
     public func setShuffled(_ on: Bool) async { queue.setShuffled(on); await arrange() }
     public func clearQueue() async { queue.clear(); steps.removeAll { $0.isQueue }; preview = nil; interrupted = nil; await player.stop() }
