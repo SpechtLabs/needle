@@ -30,7 +30,7 @@ Three columns: where to go, the page, and what plays with what comes next. Below
 
 | Key, in the line | What it does |
 |---|---|
-| Return | On a playlist: adds the song. On Up next: adds it to the queue. In Search: plays it next |
+| Return | On a playlist: adds the song. On Queue: adds it to the queue. In Search: plays it next |
 | Command-Return | Plays it next |
 | Shift-Return | Adds it to the queue |
 | Option-Return | Plays it now |
@@ -60,7 +60,7 @@ Lying, it has the Mac's page and right column, with the sidebar behind a button.
 
 Three tabs: playlists, library, search. The line stands above the bar with the playing song, and with the keyboard up the results come under it. Search has its field and a switch between Play Next and Add to Queue at the bottom, where the thumb is.
 
-On both, a swipe removes a song or puts it into the queue, and handles move songs. In Up next the handles are always there, since moving is what that page is for.
+On both, a swipe removes a song or puts it into the queue, and handles move songs. In Queue the handles are always there, since moving is what that page is for.
 
 ## Suggestions
 
@@ -80,6 +80,8 @@ needle checks every answer. A song that isn't in the library, is already in the 
 There's no Downloads place, because it would be a second, poorer library (P13). The whole library is there to browse. What isn't on the device is pale, and the foot of the sidebar says that the server can't be reached. Playlists can be changed all the same; they're sent when the server is back.
 
 ## Sound
+
+Volume, the output and AirPlay stand beside the transport. On the Mac needle has a volume of its own and can play on another output than the rest of the Mac; below 100 % the steps behind the sound line say that the samples are scaled. "Add to" the open playlist stands apart from the transport, so nobody adds a song when they meant to skip it.
 
 One line under the transport says what's playing: "FLAC, 44.1 kHz, 16 bit, as it is on the server" or what was sent instead, and why. The steps from the file to the output are behind it. The line only claims what needle knows, and never says low, high or best (P9).
 
