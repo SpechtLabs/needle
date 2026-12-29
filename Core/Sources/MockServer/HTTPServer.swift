@@ -19,7 +19,7 @@ public struct HTTPResponse: Sendable {
     public var body = Data()
     /// Answer `Range` with 206. A server that transcodes on the fly can't.
     public var ranges = true
-    /// Leave `Content-Length` out and end the body by closing, as a transcoding server does.
+    /// Leave `Content-Length` out and send the body in chunks, as a transcoding server does.
     public var unknownLength = false
     /// Bytes per second; nil sends as fast as the reader takes it.
     public var bytesPerSecond: Int?
@@ -165,7 +165,7 @@ public final class HTTPServer: Sendable {
                 }
             }
         }
-        if r.unknownLength { headers["Connection"] = "close" } else { headers["Content-Length"] = String(slice.count) }
+        if r.unknownLength { headers["Transfer-Encoding"] = "chunked" } else { headers["Content-Length"] = String(slice.count) }
         let head = "HTTP/1.1 \(status) \(HTTPURLResponse.localizedString(forStatusCode: status))\r\n"
             + headers.map { "\($0): \($1)\r\n" }.sorted().joined() + "\r\n"
         var sent = 0, alive = await write(Data(head.utf8), to: c)
@@ -177,17 +177,15 @@ public final class HTTPServer: Sendable {
                 if let cut = r.cutAfter { n = min(n, cut - sent) }
                 if n <= 0 { c.forceCancel(); alive = false; break }
                 let from = base + slice.lowerBound + sent
-                alive = await write(r.body[from..<from + n], to: c)
+                let piece = r.body[from..<from + n]
+                alive = await write(r.unknownLength ? Data("\(String(n, radix: 16))\r\n".utf8) + piece + Data("\r\n".utf8) : piece, to: c)
                 if alive { sent += n }
                 if let rate = r.bytesPerSecond { try? await clock.sleep(until: begin + .seconds(Double(sent) / Double(rate))) }
             }
         }
         let total = sent
         state.with { $0.log.append(LogEntry(request: q, range: q.headers["range"], sent: total)) }
-        if r.unknownLength, alive {
-            await withCheckedContinuation { k in c.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in k.resume() }) }
-            return false
-        }
+        if r.unknownLength, alive, q.method != "HEAD" { alive = await write(Data("0\r\n\r\n".utf8), to: c) }
         return alive
     }
 

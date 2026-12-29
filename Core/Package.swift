@@ -5,15 +5,27 @@ let package = Package(
     name: "NeedleCore",
     platforms: [.macOS(.v26), .iOS(.v26)],
     products: [
+        .library(name: "OpenSubsonic", targets: ["OpenSubsonic"]),
+        .library(name: "Storage", targets: ["Storage"]),
+        .library(name: "Playback", targets: ["Playback"]),
         .library(name: "MockServer", targets: ["MockServer"]),
         .executable(name: "playback-proof", targets: ["playback-proof"]),
     ],
     targets: [
+        // The server's API: requests, sign-in, answers. Knows nothing about files or sound.
+        .target(name: "OpenSubsonic"),
+        // Songs as files: fetched, resumed, kept up to a size limit, and readable while they still arrive.
+        .target(name: "Storage"),
+        // Decoding songs, also while they arrive, and playing one after the other without a gap.
+        .target(name: "Playback", dependencies: ["Storage"]),
         // Test signals that can be checked sample by sample, and the files made from them.
         .target(name: "Tones"),
-        // An HTTP server on this machine that can be slow, cut off or go without ranges.
-        .target(name: "MockServer", dependencies: ["Tones"]),
+        // An HTTP server on this machine that can be slow, cut off or go without ranges, and a Navidrome with invented music on top.
+        .target(name: "MockServer", dependencies: ["Tones"], resources: [.process("Resources")]),
         .executableTarget(name: "playback-proof", dependencies: ["MockServer", "Tones"]),
+        .testTarget(name: "OpenSubsonicTests", dependencies: ["OpenSubsonic", "MockServer"]),
+        .testTarget(name: "StorageTests", dependencies: ["Storage", "MockServer"]),
+        .testTarget(name: "PlaybackTests", dependencies: ["Playback", "Storage", "MockServer", "Tones"], resources: [.copy("Fixtures")]),
     ],
     swiftLanguageModes: [.v6]
 )

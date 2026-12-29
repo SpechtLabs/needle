@@ -2,11 +2,21 @@
 [tools]
 markdownlint-cli2 = "0.25.0"
 node = "24.24.0"
+# Only makes the MP3 and Opus test fixtures, which Core Audio can't write (task "fixtures").
+"conda:ffmpeg" = "9.1.0"
 
 [tasks.test]
 description = "Unit tests of the core"
 dir = "Core"
 run = "swift test"
+
+[tasks.fixtures]
+description = "Make the MP3 and Opus files for the playback tests from a computed tone"
+dir = "Core/Tests/PlaybackTests/Fixtures"
+run = [
+  "ffmpeg -y -v error -f lavfi -i 'aevalsrc=0.25*sin(2*PI*220*t)|0.25*sin(2*PI*330*t):s=44100:d=6.01' -af atrim=end_sample=265000 -c:a libmp3lame -b:a 192k tone-265000.mp3",
+  "ffmpeg -y -v error -f lavfi -i 'aevalsrc=0.25*sin(2*PI*220*t)|0.25*sin(2*PI*330*t):s=48000:d=6.01' -af atrim=end_sample=285000 -c:a libopus -b:a 128k tone-285000.opus",
+]
 
 [tasks.proof]
 description = "Measure what AVFoundation does with FLAC (see docs/playback.md)"
