@@ -1,0 +1,18 @@
+# Swift comes with Xcode 26. These are the tools around it.
+[tools]
+markdownlint-cli2 = "0.25.0"
+node = "24.24.0"
+
+[tasks.test]
+description = "Unit tests of the core"
+dir = "Core"
+run = "swift test"
+
+[tasks.proof]
+description = "Measure what AVFoundation does with FLAC (see docs/playback.md)"
+dir = "Core"
+run = "for part in files avplayer avplayer-precise engine renderer; do swift run playback-proof $part; done"
+
+[tasks.docs-lint]
+description = "Lint the documentation"
+run = "markdownlint-cli2 'docs/**/*.md' '*.md'"
