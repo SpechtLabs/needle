@@ -1,0 +1,154 @@
+import AppCore
+import OpenSubsonic
+import Suggestions
+import SwiftUI
+
+enum Page: Hashable { case search, upNext, songs, albums, artists, playlist(String), album(String), artist(String) }
+
+/// What can be done with a found song. In a playlist Return adds it, elsewhere it plays next.
+enum Verb { case add, next, queue, play }
+
+/// Where somebody is in the app, and the line they type songs into.
+@Observable final class Place {
+    struct Message: Equatable { var text: String; var canUndo = false; var again: [Song] = [] }
+    struct Row: Identifiable, Equatable { var song: Song; var reason: String?; var id: String { song.id } }
+
+    @ObservationIgnored weak var model: AppModel?
+    private(set) var page = Page.search
+    private(set) var back: [Page] = []
+    /// The page asks for the name of a new playlist.
+    private(set) var isNaming = false
+
+    var text = "" { didSet { if text != oldValue { typed() } } }
+    private(set) var found: [Song] = []
+    /// The row the keys work on, and more rows if several were picked.
+    var selected: String?
+    var picked: Set<String> = []
+    private(set) var message: Message? { didSet { fade() } }
+    /// Rows that just arrived somewhere, for a moment.
+    private(set) var fresh: Set<String> = []
+    /// Goes up when the line should take the keyboard.
+    private(set) var focusCalls = 0
+    private(set) var isAskingWithoutModel = false
+    @ObservationIgnored private var fading: Task<Void, Never>?
+
+    // MARK: Going around
+
+    func open(_ p: Page) {
+        guard p != page || isNaming else { if p == .search { focus() }; return }
+        if !isNaming { back.append(page); if back.count > 50 { back.removeFirst() } }
+        show(p)
+    }
+    func goBack() { if let p = back.popLast() { show(p) } }
+    private func show(_ p: Page) { isNaming = false; page = p; text = ""; endSuggesting(); message = nil; if p == .search { focus() } }
+    func begin(_ p: Page) { back = []; show(p) }
+    func focus() { focusCalls += 1 }
+
+    func newPlaylist() { text = ""; endSuggesting(); message = nil; isNaming = true }
+    func name(_ name: String) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let model, !n.isEmpty else { isNaming = false; return }
+        let p = model.makePlaylist(n)
+        show(.playlist(p.id)); message = Message(text: "Now type a song"); focus()
+    }
+
+    var playlist: SavedPlaylist? { if case .playlist(let id) = page, !isNaming { model?.playlists.first { $0.id == id } } else { nil } }
+
+    // MARK: The line
+
+    var primary: Verb { playlist.map { $0.isReadOnly ? .next : .add } ?? (page == .upNext ? .queue : .next) }
+    var isSuggesting: Bool { model?.suggesting != nil || isAskingWithoutModel }
+    /// Something stands below the line: results or suggestions.
+    var isSplit: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty || isSuggesting }
+
+    var rows: [Row] {
+        switch model?.suggesting {
+        case .found(let s): s.map { Row(song: $0.song, reason: $0.reason) }
+        case .looking, .failed: []
+        case nil: found.map { Row(song: $0) }
+        }
+    }
+    private func typed() {
+        found = model?.catalogue.songs(matching: text) ?? []
+        selected = found.first?.id; picked = []; message = nil
+        if !text.isEmpty { endSuggesting(); if model?.preview != nil { run { await self.model?.stopListening() } } }
+    }
+    func move(_ by: Int, extend: Bool = false) {
+        let r = rows
+        guard !r.isEmpty else { return }
+        let i = r.firstIndex { $0.id == selected } ?? 0, j = min(r.count - 1, max(0, i + by))
+        if extend { if picked.isEmpty { picked = [r[i].id] }; picked.insert(r[j].id) } else { picked = [] }
+        selected = r[j].id
+    }
+    /// The rows a command works on: the picked ones if this is one of them.
+    func songs(for id: String) -> [Song] { picked.count > 1 && picked.contains(id) ? rows.filter { picked.contains($0.id) }.map(\.song) : rows.filter { $0.id == id }.map(\.song) }
+
+    func enter(_ verb: Verb? = nil) {
+        guard let id = selected else { return }
+        let songs = songs(for: id)
+        perform(verb ?? primary, songs)
+        if songs.count == 1, verb != .play { move(1) }
+        picked = []
+    }
+
+    func perform(_ verb: Verb, _ songs: [Song], evenIfIn: Bool = false) {
+        guard let model, let first = songs.first else { return }
+        switch verb {
+        case .add:
+            guard let p = playlist else { return }
+            let new = evenIfIn ? songs : songs.filter { !p.songIDs.contains($0.id) }
+            guard !new.isEmpty else {
+                fresh = Set(songs.map(\.id))
+                message = Message(text: songs.count > 1 ? "All of them are in already" : "Already in, number \((p.songIDs.firstIndex(of: first.id) ?? 0) + 1)", again: songs)
+                return
+            }
+            model.add(new, to: p.id); fresh = Set(new.map(\.id))
+            message = Message(text: new.count == 1 ? "Added as number \(p.songIDs.count + 1)" : "Added \(new.count) songs\(new.count < songs.count ? ", the others were in" : "")", canUndo: true)
+        case .next:
+            fresh = Set(songs.map(\.id)); run { await model.playNext(songs) }
+            message = Message(text: songs.count == 1 ? "Plays next" : "\(songs.count) songs play next", canUndo: true)
+        case .queue:
+            let n = model.queue.added.count
+            fresh = Set(songs.map(\.id)); run { await model.addToQueue(songs) }
+            message = Message(text: n == 0 ? "Added to the queue" : "Added to the queue, after \(Say.count(n, "song"))", canUndo: true)
+        case .play:
+            run { await model.playNow(first) }
+            message = Message(text: model.queue.source.map { "Playing now, then back to \($0.title)" } ?? "Playing now", canUndo: true)
+        }
+    }
+    func add(_ songs: [Song], to p: SavedPlaylist, at i: Int? = nil) {
+        model?.add(songs, to: p.id, at: i); fresh = Set(songs.map(\.id))
+        message = Message(text: "Added \(Say.count(songs.count, "song")) to \(p.name)", canUndo: true)
+    }
+    func undo() { guard let model, let s = model.steps.last else { return }; run { await model.undo() }; message = Message(text: "\(s.name) taken back") }
+    func say(_ t: String, canUndo: Bool = false) { message = Message(text: t, canUndo: canUndo) }
+
+    // MARK: Suggestions
+
+    var canSuggest: Bool { playlist.map { !$0.isReadOnly && !$0.songIDs.isEmpty } ?? false }
+    /// What's typed goes along as a wish: "slower, no drums".
+    func suggest() {
+        guard let model, let p = playlist, canSuggest else { return }
+        guard model.canSuggest else { isAskingWithoutModel = true; return }
+        let wish = text
+        text = ""; selected = nil; picked = []
+        run { await model.suggest(for: p.id, wish: wish); self.selected = self.rows.first?.id }
+    }
+    func endSuggesting() { isAskingWithoutModel = false; if model?.suggesting != nil { model?.endSuggesting(); selected = found.first?.id } }
+
+    /// Escape gives back one thing at a time. False when there's nothing left to close.
+    func escape() -> Bool {
+        if model?.preview != nil { run { await self.model?.stopListening() }; return true }
+        if isSuggesting { endSuggesting(); return true }
+        if !text.isEmpty { text = ""; return true }
+        return false
+    }
+
+    func listen(_ s: Song) { guard let model else { return }; run { if model.preview?.song == s { await model.stopListening() } else { await model.listen(to: s) } } }
+
+    private func fade() {
+        fading?.cancel()
+        guard message != nil || !fresh.isEmpty else { return }
+        fading = Task { try? await Task.sleep(for: .seconds(1.6)); if !Task.isCancelled { fresh = [] }; try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { message = nil } }
+    }
+}
