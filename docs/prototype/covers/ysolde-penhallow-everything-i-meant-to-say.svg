@@ -1,10 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
 <defs>
-<filter id="noise" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="3" seed="6"/>
-<feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 0 1"/>
-<feComponentTransfer><feFuncR type="linear" slope="2.2" intercept="-.6"/><feFuncG type="linear" slope="2.2" intercept="-.6"/><feFuncB type="linear" slope="2.2" intercept="-.6"/></feComponentTransfer>
-</filter><filter id="pen" x="-5%" y="-5%" width="110%" height="110%">
+<filter id="pen" x="-5%" y="-5%" width="110%" height="110%">
 <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="2" result="t"/>
 <feDisplacementMap in="SourceGraphic" in2="t" scale="3" xChannelSelector="R" yChannelSelector="G"/>
 </filter>
@@ -20,6 +16,6 @@
 <path d="M664 480 q90 -26 150 -8 q-60 20 -150 22 q80 -30 190 -16" fill="none" stroke="#eaac8b" stroke-width="6" stroke-linecap="round" opacity="0"/>
 <text x="1110" y="1110" text-anchor="end" font-family="'Bradley Hand', 'Noteworthy', cursive" font-weight="700" font-size="58" fill="#f6e4d6">Ysolde Penhallow</text>
 </g>
-<rect width="1200" height="1200" filter="url(#noise)" opacity="0.22" style="mix-blend-mode:overlay"/>
+
 
 </svg>

@@ -8,7 +8,8 @@ node = "24.24.0"
 [tasks.test]
 description = "Unit tests of the core"
 dir = "Core"
-run = "swift test"
+# The player tests run against a fast clock. They need the machine to themselves.
+run = ["swift test --skip PlayerTests", "swift test --skip-build --filter PlayerTests"]
 
 [tasks.fixtures]
 description = "Make the MP3 and Opus files for the playback tests from a computed tone"

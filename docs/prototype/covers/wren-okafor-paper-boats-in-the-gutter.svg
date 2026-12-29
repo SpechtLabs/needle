@@ -1,10 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
 <defs>
-<filter id="noise" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="4"/>
-<feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 0 1"/>
-<feComponentTransfer><feFuncR type="linear" slope="2.2" intercept="-.6"/><feFuncG type="linear" slope="2.2" intercept="-.6"/><feFuncB type="linear" slope="2.2" intercept="-.6"/></feComponentTransfer>
-</filter><filter id="bs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
+<filter id="bs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
 </defs>
 <rect width="1200" height="1200" fill="#f2f2ec"/>
 
@@ -20,6 +16,6 @@
 <path d="M-170 0 H170 L104 66 H-104Z" fill="#d62828"/><path d="M-170 0 H0 L0 66 H-104Z" fill="#b51e1e"/><path d="M-78 0 L0 40 L78 0Z" fill="#8f1616" opacity=".55"/>
 </g>
 <g font-family="'Avenir Next', Avenir, 'Helvetica Neue', sans-serif" fill="#1d2b3a"><text x="80" y="140" font-size="44" font-weight="800" letter-spacing="9">WREN OKAFOR</text><text x="80" y="200" font-size="44" font-weight="400">Paper Boats in the Gutter</text></g>
-<rect width="1200" height="1200" filter="url(#noise)" opacity="0.14" style="mix-blend-mode:multiply"/>
+
 
 </svg>
