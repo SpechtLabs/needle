@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<defs>
+
+<mask id="perf"><rect width="1200" height="1200" fill="#000"/><rect x="150" y="210" width="560" height="700" fill="#fff"/><g fill="#000"><circle cx="150.0" cy="210" r="13"/><circle cx="150.0" cy="910" r="13"/><circle cx="190.0" cy="210" r="13"/><circle cx="190.0" cy="910" r="13"/><circle cx="230.0" cy="210" r="13"/><circle cx="230.0" cy="910" r="13"/><circle cx="270.0" cy="210" r="13"/><circle cx="270.0" cy="910" r="13"/><circle cx="310.0" cy="210" r="13"/><circle cx="310.0" cy="910" r="13"/><circle cx="350.0" cy="210" r="13"/><circle cx="350.0" cy="910" r="13"/><circle cx="390.0" cy="210" r="13"/><circle cx="390.0" cy="910" r="13"/><circle cx="430.0" cy="210" r="13"/><circle cx="430.0" cy="910" r="13"/><circle cx="470.0" cy="210" r="13"/><circle cx="470.0" cy="910" r="13"/><circle cx="510.0" cy="210" r="13"/><circle cx="510.0" cy="910" r="13"/><circle cx="550.0" cy="210" r="13"/><circle cx="550.0" cy="910" r="13"/><circle cx="590.0" cy="210" r="13"/><circle cx="590.0" cy="910" r="13"/><circle cx="630.0" cy="210" r="13"/><circle cx="630.0" cy="910" r="13"/><circle cx="670.0" cy="210" r="13"/><circle cx="670.0" cy="910" r="13"/><circle cx="710.0" cy="210" r="13"/><circle cx="710.0" cy="910" r="13"/><circle cx="150" cy="248.9" r="13"/><circle cx="710" cy="248.9" r="13"/><circle cx="150" cy="287.8" r="13"/><circle cx="710" cy="287.8" r="13"/><circle cx="150" cy="326.7" r="13"/><circle cx="710" cy="326.7" r="13"/><circle cx="150" cy="365.6" r="13"/><circle cx="710" cy="365.6" r="13"/><circle cx="150" cy="404.4" r="13"/><circle cx="710" cy="404.4" r="13"/><circle cx="150" cy="443.3" r="13"/><circle cx="710" cy="443.3" r="13"/><circle cx="150" cy="482.2" r="13"/><circle cx="710" cy="482.2" r="13"/><circle cx="150" cy="521.1" r="13"/><circle cx="710" cy="521.1" r="13"/><circle cx="150" cy="560.0" r="13"/><circle cx="710" cy="560.0" r="13"/><circle cx="150" cy="598.9" r="13"/><circle cx="710" cy="598.9" r="13"/><circle cx="150" cy="637.8" r="13"/><circle cx="710" cy="637.8" r="13"/><circle cx="150" cy="676.7" r="13"/><circle cx="710" cy="676.7" r="13"/><circle cx="150" cy="715.6" r="13"/><circle cx="710" cy="715.6" r="13"/><circle cx="150" cy="754.4" r="13"/><circle cx="710" cy="754.4" r="13"/><circle cx="150" cy="793.3" r="13"/><circle cx="710" cy="793.3" r="13"/><circle cx="150" cy="832.2" r="13"/><circle cx="710" cy="832.2" r="13"/><circle cx="150" cy="871.1" r="13"/><circle cx="710" cy="871.1" r="13"/></g></mask>
+<clipPath id="pic"><rect x="194" y="254" width="472" height="530"/></clipPath>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3557"/><stop offset=".45" stop-color="#7b3d5a"/><stop offset=".8" stop-color="#e63946"/><stop offset="1" stop-color="#f4a27a"/></linearGradient>
+<filter id="noise" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/>
+<feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 0 1"/>
+<feComponentTransfer><feFuncR type="linear" slope="2.2" intercept="-.6"/><feFuncG type="linear" slope="2.2" intercept="-.6"/><feFuncB type="linear" slope="2.2" intercept="-.6"/></feComponentTransfer>
+</filter><filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+<feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="6" result="d"/><feDisplacementMap in="SourceGraphic" in2="d" scale="3" xChannelSelector="R" yChannelSelector="G" result="g"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="3" seed="5" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  9.375 0 0 0 -3.375" result="m"/>
+<feComposite in="g" in2="m" operator="in"/>
+</filter>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#1d3557" flood-opacity=".22"/></filter>
+
+</defs>
+<rect width="1200" height="1200" fill="#f1faee"/>
+
+<rect width="1200" height="1200" fill="#f1faee"/>
+<g filter="url(#sh)"><g mask="url(#perf)"><rect x="130" y="190" width="600" height="740" fill="#fbfdf8"/></g></g>
+<g clip-path="url(#pic)">
+<rect x="150" y="210" width="560" height="700" fill="url(#dawn)"/>
+<g transform="translate(430 742)" fill="#f1faee" opacity=".13"><path d="M0 0 L520 -0 L516 -68Z"/><path d="M0 0 L502 -135 L480 -199Z"/><path d="M0 0 L450 -260 L413 -317Z"/><path d="M0 0 L368 -368 L317 -413Z"/><path d="M0 0 L260 -450 L199 -480Z"/><path d="M0 0 L135 -502 L68 -516Z"/><path d="M0 0 L0 -520 L-68 -516Z"/><path d="M0 0 L-135 -502 L-199 -480Z"/><path d="M0 0 L-260 -450 L-317 -413Z"/><path d="M0 0 L-368 -368 L-413 -317Z"/><path d="M0 0 L-450 -260 L-480 -199Z"/><path d="M0 0 L-502 -135 L-516 -68Z"/></g>
+<circle cx="430" cy="742" r="150" fill="#f1faee"/>
+<rect x="150" y="742" width="560" height="200" fill="#1d3557"/>
+<g fill="none" stroke="#f1faee" stroke-width="5" opacity=".85"><path d="M194 742 q26 -12 52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0" /><path d="M194 772 q26 -12 52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0" /><path d="M194 802 q26 -12 52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0 t52 0" /></g>
+<!-- a post box on the quay -->
+<g transform="translate(560 560)"><rect x="0" y="34" width="72" height="150" fill="#e63946"/><path d="M-6 36 q42 -46 84 0z" fill="#e63946"/><rect x="-6" y="34" width="84" height="12" fill="#b3202c"/><rect x="14" y="66" width="44" height="9" rx="2" fill="#1d3557"/><rect x="26" y="184" width="20" height="40" fill="#1d3557"/></g>
+</g>
+<rect x="194" y="254" width="472" height="530" fill="none" stroke="#1d3557" stroke-width="3"/>
+<g fill="#1d3557"><text x="194" y="858" font-family="'Hiragino Mincho ProN', 'Hiragino Mincho Pro', serif" font-weight="600" font-size="46" letter-spacing="10">硝子郵便</text>
+<text x="666" y="862" text-anchor="end" font-family="Didot, 'Bodoni 72', serif" font-size="92" font-weight="700">80</text>
+<text x="194" y="800" font-family="Didot, serif" font-size="20" letter-spacing="7" opacity=".0">GARASU</text></g>
+<!-- postmark -->
+<g filter="url(#ink)" opacity=".92"><g transform="translate(700 300) rotate(-14)" fill="none" stroke="#1d3557" stroke-width="7">
+<circle r="150"/><circle r="100" stroke-width="5"/>
+<line x1="-98" x2="98" y1="-26" y2="-26" stroke-width="5"/><line x1="-98" x2="98" y1="26" y2="26" stroke-width="5"/>
+<g fill="#1d3557" stroke="none" font-family="'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif" font-weight="600" text-anchor="middle"><text y="16" font-size="42" letter-spacing="2">25.3.21</text><text y="-48" font-size="30" letter-spacing="6">夜明け</text><text y="68" font-size="28" letter-spacing="4">5–6</text></g>
+<g stroke-width="6"><path d="M160 -70 q30 -16 60 0 t60 0 t60 0 t60 0 t60 0"/><path d="M168 -28 q30 -16 60 0 t60 0 t60 0 t60 0 t60 0"/><path d="M168 14 q30 -16 60 0 t60 0 t60 0 t60 0 t60 0"/><path d="M160 56 q30 -16 60 0 t60 0 t60 0 t60 0 t60 0"/></g>
+</g></g>
+<!-- title, set upright -->
+<g font-family="'Hiragino Mincho ProN', 'Hiragino Mincho Pro', 'Songti SC', serif" fill="#1d3557" style="writing-mode:vertical-rl">
+<text x="1010" y="430" font-size="104" font-weight="600" letter-spacing="14">夜明けの切手</text>
+<text x="900" y="760" font-size="44" font-weight="300" letter-spacing="12" fill="#e63946">硝子の郵便局</text>
+</g>
+<rect width="1200" height="1200" filter="url(#noise)" opacity="0.12" style="mix-blend-mode:multiply"/>
+
+</svg>

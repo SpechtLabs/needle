@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<defs>
+<filter id="sh" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="-5" stdDeviation="7" flood-color="#00303f" flood-opacity=".35"/></filter>
+<filter id="sh2" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="4" dy="6" stdDeviation="6" flood-color="#5a2a20" flood-opacity=".3"/></filter><filter id="noise" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="3" seed="8"/>
+<feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 0 1"/>
+<feComponentTransfer><feFuncR type="linear" slope="2.2" intercept="-.6"/><feFuncG type="linear" slope="2.2" intercept="-.6"/><feFuncB type="linear" slope="2.2" intercept="-.6"/></feComponentTransfer>
+</filter><filter id="cutp" x="-5%" y="-5%" width="110%" height="110%">
+<feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="2" result="t"/>
+<feDisplacementMap in="SourceGraphic" in2="t" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+</filter>
+</defs>
+<rect width="1200" height="1200" fill="#fdfcdc"/>
+
+<rect width="1200" height="1200" fill="#fdfcdc"/>
+<g filter="url(#cutp)">
+<circle cx="850" cy="420" r="190" fill="#f07167" filter="url(#sh2)"/>
+<path d="M-130 640 q85.0 -40 170 0 q85.0 -40 170 0 q85.0 -40 170 0 q85.0 -40 170 0 q85.0 -40 170 0 q85.0 -40 170 0 q85.0 -40 170 0 q85.0 -40 170 0 q85.0 -40 170 0 V1300 H-200Z" fill="#7fc4d3" filter="url(#sh)"/>
+<g transform="translate(360 640) rotate(-5)" filter="url(#sh2)"><path d="M-120 -30 H120 L84 34 H-84Z" fill="#f07167"/><path d="M-6 -44 V-250 L-110 -50Z" fill="#fdfcdc"/><path d="M8 -44 V-200 L90 -50Z" fill="#ffd9a8"/><rect x="-4" y="-256" width="8" height="226" fill="#0081a7"/></g>
+<path d="M-80 730 q95.0 -52 190 0 q95.0 -52 190 0 q95.0 -52 190 0 q95.0 -52 190 0 q95.0 -52 190 0 q95.0 -52 190 0 q95.0 -52 190 0 q95.0 -52 190 0 V1300 H-200Z" fill="#2ea3bf" filter="url(#sh)"/>
+<path d="M-200 850 q105.0 -58 210 0 q105.0 -58 210 0 q105.0 -58 210 0 q105.0 -58 210 0 q105.0 -58 210 0 q105.0 -58 210 0 q105.0 -58 210 0 q105.0 -58 210 0 V1300 H-200Z" fill="#0081a7" filter="url(#sh)"/>
+<path d="M-140 990 q115.0 -62 230 0 q115.0 -62 230 0 q115.0 -62 230 0 q115.0 -62 230 0 q115.0 -62 230 0 q115.0 -62 230 0 q115.0 -62 230 0 V1300 H-200Z" fill="#005f7c" filter="url(#sh)"/>
+</g>
+<g font-family="Futura-Bold, Futura, 'Helvetica Neue', sans-serif" font-weight="700" fill="#0081a7"><text x="70" y="180" font-size="112" letter-spacing="-3">marés</text><text x="70" y="286" font-size="112" letter-spacing="-3">pequenas</text><text x="74" y="348" font-size="35" font-weight="500" font-family="Futura-Medium, Futura, sans-serif" fill="#f07167" letter-spacing="1">nilo ferreira-quist</text></g>
+<rect width="1200" height="1200" filter="url(#noise)" opacity="0.2" style="mix-blend-mode:multiply"/>
+
+</svg>

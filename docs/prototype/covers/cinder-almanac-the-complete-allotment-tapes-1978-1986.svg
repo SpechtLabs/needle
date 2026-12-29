@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<defs>
+
+<filter id="linen" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9 0.06" numOctaves="2" seed="3" result="a"/><feColorMatrix in="a" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.3 0 0 0 -.45" result="h"/><feTurbulence type="fractalNoise" baseFrequency="0.06 0.9" numOctaves="2" seed="7" result="b"/><feColorMatrix in="b" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 .8  1.1 0 0 0 -.45" result="v"/><feMerge><feMergeNode in="h"/><feMergeNode in="v"/></feMerge></filter>
+<filter id="lsh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="2" dy="7" stdDeviation="9" flood-color="#1c220f" flood-opacity=".5"/></filter>
+<filter id="stamp" x="-5%" y="-5%" width="110%" height="110%">
+<feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="6" result="d"/><feDisplacementMap in="SourceGraphic" in2="d" scale="4" xChannelSelector="R" yChannelSelector="G" result="g"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="3" seed="5" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  8.571428571428571 0 0 0 -2.571428571428571" result="m"/>
+<feComposite in="g" in2="m" operator="in"/>
+</filter><filter id="type" x="-5%" y="-5%" width="110%" height="110%">
+<feOffset in="SourceGraphic" result="g"/>
+<feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="3" seed="8" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7.142857142857142 0 0 0 -1.1428571428571428" result="m"/>
+<feComposite in="g" in2="m" operator="in"/>
+</filter><filter id="noise" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="3" seed="4"/>
+<feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 0 1"/>
+<feComponentTransfer><feFuncR type="linear" slope="2.2" intercept="-.6"/><feFuncG type="linear" slope="2.2" intercept="-.6"/><feFuncB type="linear" slope="2.2" intercept="-.6"/></feComponentTransfer>
+</filter>
+<radialGradient id="foxed" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#a8824a" stop-opacity="0"/><stop offset="1" stop-color="#a8824a" stop-opacity=".35"/></radialGradient>
+</defs>
+<rect width="1200" height="1200" fill="#5b6b3a"/>
+
+<rect width="1200" height="1200" fill="#5b6b3a"/>
+<rect width="1200" height="1200" filter="url(#linen)" opacity=".55"/>
+<rect x="40" y="40" width="1120" height="1120" fill="none" stroke="#2f3a1c" stroke-opacity=".35" stroke-width="3"/>
+<g transform="rotate(-1.3 600 600)">
+<rect x="170" y="210" width="860" height="790" fill="#e6dcc3" filter="url(#lsh)"/>
+<rect x="170" y="210" width="860" height="790" fill="url(#foxed)"/>
+<rect x="196" y="236" width="808" height="738" fill="none" stroke="#7a2e1d" stroke-width="5"/><rect x="208" y="248" width="784" height="714" fill="none" stroke="#7a2e1d" stroke-width="1.6"/>
+<g filter="url(#stamp)" opacity=".85"><g transform="translate(880 400) rotate(11)" fill="none" stroke="#7a2e1d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<circle r="112" stroke-width="6"/><circle r="98" stroke-width="2.5"/>
+<path d="M0 6 q-46 0 -46 34 q0 30 46 44 q46 -14 46 -34 q0 -44 -46 -44z" fill="#7a2e1d"/><path d="M0 84 q4 14 -6 22"/>
+<path d="M0 6 q-12 -34 -44 -50 q-2 28 20 42 M0 6 q0 -46 10 -66 q22 26 4 54 M0 6 q20 -30 50 -34 q-6 30 -30 36"/>
+</g></g>
+<g font-family="'American Typewriter', 'Courier New', Courier, serif" fill="#2a2a22" filter="url(#type)">
+<text x="250" y="310" font-size="26" letter-spacing="7" fill="#7a2e1d">SHED DOOR ARCHIVE · No. 7</text>
+<text x="250" y="420" font-size="70" font-weight="700" letter-spacing="1">Cinder</text><text x="250" y="496" font-size="70" font-weight="700" letter-spacing="1">Almanac</text>
+<text x="250" y="580" font-size="44">The Complete Allotment Tapes</text>
+<text x="250" y="664" font-size="76" font-weight="700" fill="#7a2e1d" letter-spacing="3">1978–1986</text>
+<text x="250" y="742" font-size="33">1</text><text x="300" y="742" font-size="33">Spring Sowing</text><line x1="584" x2="800" y1="734" y2="734" stroke="#2a2a22" stroke-width="2.5" stroke-dasharray="2 9"/><text x="950" y="742" font-size="33" text-anchor="end">10 songs</text><text x="250" y="792" font-size="33">2</text><text x="300" y="792" font-size="33">High Summer</text><line x1="544" x2="800" y1="784" y2="784" stroke="#2a2a22" stroke-width="2.5" stroke-dasharray="2 9"/><text x="950" y="792" font-size="33" text-anchor="end">10 songs</text><text x="250" y="842" font-size="33">3</text><text x="300" y="842" font-size="33">Windfalls</text><line x1="504" x2="800" y1="834" y2="834" stroke="#2a2a22" stroke-width="2.5" stroke-dasharray="2 9"/><text x="950" y="842" font-size="33" text-anchor="end">10 songs</text><text x="250" y="892" font-size="33">4</text><text x="300" y="892" font-size="33">Under Glass</text><line x1="544" x2="800" y1="884" y2="884" stroke="#2a2a22" stroke-width="2.5" stroke-dasharray="2 9"/><text x="950" y="892" font-size="33" text-anchor="end">10 songs</text>
+</g>
+<line x1="250" x2="950" y1="686" y2="686" stroke="#7a2e1d" stroke-width="2.5"/>
+<line x1="250" x2="950" y1="916" y2="916" stroke="#7a2e1d" stroke-width="2.5"/>
+<text x="250" y="950" font-family="'Bradley Hand', Noteworthy, cursive" font-size="32" fill="#3c4a7a" opacity=".85">all four, from the tapes in the shed. Plot 17.</text>
+</g>
+<rect width="1200" height="1200" filter="url(#noise)" opacity="0.22" style="mix-blend-mode:multiply"/>
+
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<defs>
+<filter id="press" x="-5%" y="-5%" width="110%" height="110%">
+<feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="12" result="d"/><feDisplacementMap in="SourceGraphic" in2="d" scale="2" xChannelSelector="R" yChannelSelector="G" result="g"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="11" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7.894736842105264 0 0 0 -1.8947368421052633" result="m"/>
+<feComposite in="g" in2="m" operator="in"/>
+</filter><filter id="noise" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="7"/>
+<feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 0 1"/>
+<feComponentTransfer><feFuncR type="linear" slope="2.2" intercept="-.6"/><feFuncG type="linear" slope="2.2" intercept="-.6"/><feFuncB type="linear" slope="2.2" intercept="-.6"/></feComponentTransfer>
+</filter>
+</defs>
+<rect width="1200" height="1200" fill="#fde68a"/>
+
+<rect width="1200" height="1200" fill="#fde68a"/>
+<g filter="url(#press)">
+<rect x="50" y="50" width="1100" height="1100" fill="none" stroke="#7f1d1d" stroke-width="10"/><rect x="72" y="72" width="1056" height="1056" fill="none" stroke="#7f1d1d" stroke-width="2.5"/>
+<text x="110" y="182" font-family="'American Typewriter', Courier, serif" font-size="30" fill="#1c1917" textLength="980" lengthAdjust="spacingAndGlyphs" letter-spacing="3">FOR ONE NIGHT · WITH THE HOUSE LIGHTS LEFT ON · NOTHING MENDED AFTERWARDS</text>
+<text x="110" y="318" font-family="Rockwell-Bold, Rockwell, Georgia, serif" font-weight="700" font-size="126" fill="#1c1917" textLength="980" lengthAdjust="spacingAndGlyphs">THE UNHURRIED</text>
+<text x="110" y="548" font-family="Phosphate-Inline, Phosphate, Impact, sans-serif" font-size="260" fill="#7f1d1d" textLength="980" lengthAdjust="spacingAndGlyphs">FERRYMEN</text>
+<line x1="110" x2="430" y1="622" y2="622" stroke="#1c1917" stroke-width="5"/><line x1="770" x2="1090" y1="622" y2="622" stroke="#1c1917" stroke-width="5"/>
+<text x="600" y="644" text-anchor="middle" font-family="Didot, 'Bodoni 72', serif" font-style="italic" font-size="76" fill="#1c1917">Live at the</text>
+<text x="110" y="930" font-family="'DIN Condensed', DINCondensed-Bold, Impact, sans-serif" font-weight="700" font-size="330" fill="#1c1917" textLength="980" lengthAdjust="spacingAndGlyphs">CORN EXCHANGE</text>
+<rect x="110" y="952" width="980" height="78" fill="#7f1d1d"/>
+<text x="130" y="1008" font-family="Copperplate, 'Copperplate Gothic Bold', serif" font-weight="700" font-size="46" fill="#fde68a" textLength="940" lengthAdjust="spacingAndGlyphs">FRIDAY THE FIRST OF JUNE 2012</text>
+<text x="110" y="1090" font-family="Futura-CondensedMedium, Futura, sans-serif" font-size="44" fill="#1c1917" textLength="980" lengthAdjust="spacingAndGlyphs">GOOD EVENING ✶ SINGALONG ✶ GOODNIGHT, MIND THE STEP</text>
+</g>
+<rect width="1200" height="1200" filter="url(#noise)" opacity="0.22" style="mix-blend-mode:multiply"/>
+
+</svg>

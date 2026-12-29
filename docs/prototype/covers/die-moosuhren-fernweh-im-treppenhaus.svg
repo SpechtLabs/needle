@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<defs>
+
+</defs>
+<rect width="1200" height="1200" fill="#f4d35e"/>
+
+<rect width="1200" height="1200" fill="#f4d35e"/>
+<g transform="translate(800 840)"><rect x="-320.0" y="-320.0" width="640.0" height="640.0" fill="#2d4739" transform="rotate(0)"/><rect x="-275.2" y="-275.2" width="550.4" height="550.4" fill="#f4d35e" transform="rotate(9)"/><rect x="-236.7" y="-236.7" width="473.3" height="473.3" fill="#ee964b" transform="rotate(18)"/><rect x="-203.5" y="-203.5" width="407.1" height="407.1" fill="#2d4739" transform="rotate(27)"/><rect x="-175.0" y="-175.0" width="350.1" height="350.1" fill="#f4d35e" transform="rotate(36)"/><rect x="-150.5" y="-150.5" width="301.1" height="301.1" fill="#ee964b" transform="rotate(45)"/><rect x="-129.5" y="-129.5" width="258.9" height="258.9" fill="#2d4739" transform="rotate(54)"/><rect x="-111.3" y="-111.3" width="222.7" height="222.7" fill="#f4d35e" transform="rotate(63)"/><rect x="-95.7" y="-95.7" width="191.5" height="191.5" fill="#ee964b" transform="rotate(72)"/><rect x="-82.3" y="-82.3" width="164.7" height="164.7" fill="#2d4739" transform="rotate(81)"/><rect x="-70.8" y="-70.8" width="141.6" height="141.6" fill="#f4d35e" transform="rotate(90)"/><rect x="-60.9" y="-60.9" width="121.8" height="121.8" fill="#ee964b" transform="rotate(99)"/><rect x="-52.4" y="-52.4" width="104.8" height="104.8" fill="#2d4739" transform="rotate(108)"/><rect x="-45.0" y="-45.0" width="90.1" height="90.1" fill="#f4d35e" transform="rotate(117)"/><rect x="-38.7" y="-38.7" width="77.5" height="77.5" fill="#ee964b" transform="rotate(126)"/></g>
+<rect x="80" y="80" width="1040" height="6" fill="#2d4739"/>
+<g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" fill="#2d4739">
+<text x="80" y="170" font-size="62" font-weight="700" letter-spacing="-1.5">Die Moosuhren</text>
+<text x="80" y="238" font-size="62" font-weight="300" letter-spacing="-1.5">Fernweh im</text>
+<text x="80" y="306" font-size="62" font-weight="300" letter-spacing="-1.5">Treppenhaus</text>
+<g font-size="20" font-weight="500"><text x="80" y="388"><tspan fill="#2d4739" opacity=".55">1</tspan>  Treppenhaus</text><text x="80" y="418"><tspan fill="#2d4739" opacity=".55">2</tspan>  Fernweh</text><text x="80" y="448"><tspan fill="#2d4739" opacity=".55">3</tspan>  Der Nachbar gießt Kakteen</text><text x="80" y="478"><tspan fill="#2d4739" opacity=".55">4</tspan>  Überweisungsschein</text><text x="80" y="508"><tspan fill="#2d4739" opacity=".55">5</tspan>  Feierabend um halb vier</text><text x="344" y="388"><tspan fill="#2d4739" opacity=".55">6</tspan>  Kellerschlüssel</text><text x="344" y="418"><tspan fill="#2d4739" opacity=".55">7</tspan>  Regenradar</text><text x="344" y="448"><tspan fill="#2d4739" opacity=".55">8</tspan>  Zwischenmiete</text><text x="344" y="478"><tspan fill="#2d4739" opacity=".55">9</tspan>  Bitte nicht klingeln</text></g>
+<g font-size="20" font-weight="500"><text x="1120" y="140" text-anchor="end">Moos &amp; Messing</text><text x="1120" y="168" text-anchor="end">MM 014</text><text x="1120" y="196" text-anchor="end">33 ⅓ Stereo</text></g>
+</g>
+
+</svg>

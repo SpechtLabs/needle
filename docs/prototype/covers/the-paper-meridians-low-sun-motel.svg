@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+<defs>
+
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262342"/><stop offset=".28" stop-color="#4f3a5c"/><stop offset=".47" stop-color="#a4564f"/><stop offset=".58" stop-color="#dc8a4b"/><stop offset=".665" stop-color="#f6d49a"/></linearGradient>
+<radialGradient id="sun" cx="392" cy="792" r="560" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fffdf0"/><stop offset=".07" stop-color="#fff3c9"/><stop offset=".2" stop-color="#ffd27d" stop-opacity=".8"/><stop offset=".5" stop-color="#f09a52" stop-opacity=".28"/><stop offset="1" stop-color="#f09a52" stop-opacity="0"/></radialGradient>
+<linearGradient id="lot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3b43"/><stop offset=".25" stop-color="#32263a"/><stop offset="1" stop-color="#14111d"/></linearGradient>
+<linearGradient id="wall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3b2a40"/><stop offset="1" stop-color="#1d1828"/></linearGradient>
+<linearGradient id="leak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5a2a" stop-opacity=".55"/><stop offset=".16" stop-color="#ff8a3a" stop-opacity=".12"/><stop offset=".3" stop-color="#ff8a3a" stop-opacity="0"/></linearGradient>
+<filter id="b1" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.3"/></filter><filter id="b4" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter><filter id="b14" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter><filter id="b40" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="46"/></filter>
+<filter id="noise" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" seed="4"/>
+<feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 0 1"/>
+<feComponentTransfer><feFuncR type="linear" slope="2.2" intercept="-.6"/><feFuncG type="linear" slope="2.2" intercept="-.6"/><feFuncB type="linear" slope="2.2" intercept="-.6"/></feComponentTransfer>
+</filter><radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset="0.45" stop-color="#0a0714" stop-opacity="0"/><stop offset="1" stop-color="#0a0714" stop-opacity="0.62"/></radialGradient>
+<filter id="gravel" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.5" numOctaves="3" seed="5"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 .8  0 0 0 0 .7  1.4 0 0 0 -.62"/></filter>
+
+</defs>
+<rect width="1200" height="1200" fill="#262342"/>
+
+<g filter="url(#b1)">
+<rect width="1200" height="1200" fill="url(#sky)"/>
+<g filter="url(#b40)" opacity=".5"><ellipse cx="820" cy="300" rx="420" ry="46" fill="#7a4a63"/><ellipse cx="300" cy="420" rx="380" ry="34" fill="#c2685a"/><ellipse cx="960" cy="520" rx="330" ry="26" fill="#e9a05f"/></g>
+<g filter="url(#b4)" opacity=".8"><path d="M-40 470 q260 -34 520 6 t420 -20 l340 14 v24 l-360 -8 q-200 22 -420 2 t-500 12z" fill="#3e2f52"/><path d="M180 590 q200 -22 420 0 t520 -8 v16 q-300 14 -520 6 t-420 4z" fill="#8c4a52"/></g>
+<rect width="1200" height="1200" fill="url(#sun)"/>
+<path d="M0 800 V766 Q150 742 330 772 T640 770 T1200 762 V800Z" fill="#573448" filter="url(#b4)"/>
+<rect y="796" width="1200" height="404" fill="url(#lot)"/>
+<rect y="796" width="1200" height="404" filter="url(#gravel)" opacity=".5" style="mix-blend-mode:overlay"/>
+<ellipse cx="392" cy="812" rx="330" ry="15" fill="#ffe2a6" opacity=".85" filter="url(#b14)"/>
+<path d="M330 800 L470 800 L640 1200 L-60 1200Z" fill="#f2a45c" opacity=".2" filter="url(#b40)"/>
+<!-- the motel -->
+<path d="M560 742 L1200 588 V872 L560 816Z" fill="url(#wall)"/>
+<path d="M540 738 L1200 566 V600 L540 750Z" fill="#17131f"/>
+<path d="M540 738 L1200 566" stroke="#ffbf7a" stroke-width="2.5" opacity=".7"/>
+<rect x="600" y="765" width="34" height="53" fill="#553a4c" opacity=".75"/><rect x="694" y="755" width="40" height="69" fill="#553a4c" opacity=".75"/><rect x="798" y="744" width="45" height="86" fill="#553a4c" opacity=".75"/><rect x="914" y="733" width="50" height="105" fill="#553a4c" opacity=".75"/><rect x="1040" y="720" width="56" height="127" fill="#553a4c" opacity=".75"/><rect x="1114" y="731" width="70" height="60" fill="#ffc46b"/><rect x="1098" y="702" width="123" height="127" fill="#ffb14e" opacity=".5" filter="url(#b14)"/><rect x="1178" y="706" width="62" height="150" fill="#553a4c" opacity=".75"/><rect x="1326" y="692" width="67" height="175" fill="#553a4c" opacity=".75"/>
+<path d="M560 816 L1200 872 V900 L560 824Z" fill="#0f0c16" opacity=".8"/>
+<!-- a car -->
+<path d="M770 846 q4 -20 30 -24 l32 -22 q8 -6 22 -6 h62 q16 0 26 10 l22 20 q30 4 36 14 q6 10 2 22 l-10 6 h-214 q-10 -4 -8 -20z" fill="#120f1a"/>
+<path d="M836 800 h78 q10 0 18 8 l14 14 h-128z" fill="#6a4350" opacity=".7"/>
+<ellipse cx="826" cy="866" rx="19" ry="17" fill="#07060b"/><ellipse cx="958" cy="868" rx="20" ry="18" fill="#07060b"/>
+<path d="M776 838 q30 -14 60 -16" stroke="#ffc98a" stroke-width="2.5" fill="none" opacity=".8"/>
+<!-- sign -->
+<path d="M226 812 L156 1200 H40 Z" fill="#0b0912" opacity=".55" filter="url(#b4)"/>
+<rect x="222" y="318" width="17" height="500" fill="#110e19"/>
+<path d="M96 178 L372 190 V318 L96 318Z" fill="#15111e"/>
+<path d="M96 178 L372 190 V318" stroke="#e0835a" stroke-width="3" fill="none" opacity=".5"/>
+<rect x="128" y="338" width="206" height="60" rx="4" fill="#191320"/>
+<g font-family="Futura-Medium, Futura, 'Helvetica Neue', sans-serif" font-weight="500" font-size="30" letter-spacing="4"><text x="231" y="379" text-anchor="middle" fill="#ff5c78" filter="url(#b14)" opacity=".9">VACANCY</text><text x="231" y="379" text-anchor="middle" fill="#ff93a4">VACANCY</text></g>
+<g font-family="Futura-CondensedExtraBold, Futura, Impact, sans-serif" font-weight="800" font-size="78" letter-spacing="8" fill="#281c2c"><text x="116" y="284" transform="skewY(1.5)">MOTEL</text></g>
+<!-- wires -->
+<g fill="none" stroke="#1a1424" stroke-width="2.2" opacity=".85"><path d="M-10 470 Q330 560 700 660"/><path d="M-10 496 Q330 584 700 676"/><path d="M-10 536 Q340 616 700 694"/></g>
+</g>
+<!-- lens and film -->
+<circle cx="700" cy="500" r="38" fill="none" stroke="#ffd9a0" stroke-width="5" opacity=".13" filter="url(#b4)"/>
+<circle cx="860" cy="346" r="84" fill="#ff9a6a" opacity=".07" filter="url(#b4)"/>
+<circle cx="610" cy="586" r="16" fill="#fff0c0" opacity=".16" filter="url(#b4)"/>
+<rect width="1200" height="1200" fill="url(#leak)" style="mix-blend-mode:screen"/>
+<rect width="1200" height="1200" fill="#f2d7a1" opacity=".05"/>
+<rect width="1200" height="1200" fill="url(#vig)"/>
+<rect width="1200" height="1200" filter="url(#noise)" opacity="0.42" style="mix-blend-mode:overlay"/>
+<g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="33" fill="#f2d7a1" letter-spacing=".6"><text x="1136" y="1098" text-anchor="end" font-weight="500">the paper meridians</text><text x="1136" y="1140" text-anchor="end" font-weight="300" opacity=".85">low sun motel</text></g>
+
+</svg>
