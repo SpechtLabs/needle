@@ -4,24 +4,26 @@ needle is a music player for Mac, iPhone and iPad that plays from a Navidrome se
 
 ## Works
 
-Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs 88 tests in about 8 seconds; the package also builds for the iOS simulator.
+Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs 93 tests in about 20 seconds; the package also builds for the iOS simulator.
 
 - `OpenSubsonic`: the client. Three ways to sign in. Read only unless told otherwise: every call that writes throws before a request leaves.
 - `Storage`: songs as files that can be read while they arrive. Resumes after a break, keeps what was asked for, trims the rest to a limit.
 - `Playback`: decoding, the gapless player, and the choice of quality. Tested sample by sample across song joins, through breaks, offline, and with the system's renderer (silent).
 - `Library`: catalogue on the device, search without a server, covers, listening history, and what to load by itself.
-- `AppCore`: ties it together. Session restore, lock screen, output device, the sound path. No views.
+- `AppCore`: ties it together. The queue (current song, songs added by hand, rest of the playlist or album), playlists made on this device, session restore, lock screen, output device, the sound path. No views.
 - `MockServer`: a Navidrome with 32 invented albums (`MockNavidrome`), and the HTTP server under it that can be slow or break off.
 - `playback-proof`: the measurements in `docs/playback.md`.
 
 `NEEDLE_LIVE_SERVER=<address> swift test --filter LiveTests` reads a real server and fetches one song twice, once as Opus. On 2026-12-29 the owner's whole library came in 1.4 seconds and a FLAC played after 0.11.
 
-`docs/research.md` is the UX research.
-
 ## Under way
 
-- Three design directions in `docs/prototype/directions.html`, then a critique, a choice, and the clickable prototype. No app screens before a direction is chosen.
-- Then the app: one SwiftUI target for Mac, iPhone and iPad on top of `AppCore`.
+The first design put whole albums at the centre, and the owner rejected it on 2026-12-29: they listen to playlists and pick single songs. So the design starts over:
+
+- New research into queues, finding songs and building playlists (`docs/research.md`).
+- New concepts, a critique, then the owner looks at them. No work on the app's screens before that.
+- `docs/design.md`, `docs/prototype/directions.html` and `docs/prototype/index.html` still show the rejected design.
+- `App/needle` holds screens for the rejected design, uncommitted. They don't build against the new queue.
 
 ## Good to know
 

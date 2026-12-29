@@ -1,5 +1,7 @@
 # needle: the design
 
+> Rejected on 2026-12-29. This design is built around whole albums; a new one, built around songs and playlists, will replace it. The parts on playback, quality, cache and downloads still hold.
+
 needle plays the music from your own server on a Mac, an iPhone and an iPad. It's the third of a family: sleeve sorts the music, jacket fills the iPod, needle plays it.
 
 This document says what needle does, how it looks and behaves, and why. The evidence is in [research.md](research.md); IDs such as P12 point there. How sound gets from the file to the output is in [playback.md](playback.md). The clickable version is `prototype/index.html`.
