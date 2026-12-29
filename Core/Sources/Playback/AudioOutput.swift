@@ -14,6 +14,8 @@ public protocol AudioOutput: AnyObject, Sendable {
     /// Takes back what comes after a place. False if that's too late.
     func flush(from time: CMTime) async -> Bool
     var volume: Float { get set }
+    /// Sends the sound to one device, by the system's id for it. Nil follows the system.
+    func route(to device: String?)
     /// Called when the system threw away what was handed over, for instance when headphones were connected.
     func onLost(_ handler: @escaping @Sendable () -> Void)
 }
@@ -76,5 +78,10 @@ public final class RendererOutput: AudioOutput, @unchecked Sendable {
     }
     public func flush() { renderer.flush() }
     public func flush(from time: CMTime) async -> Bool { await withCheckedContinuation { k in renderer.flush(fromSourceTime: time) { k.resume(returning: $0) } } }
+    public func route(to device: String?) {
+        #if os(macOS)
+        renderer.audioOutputDeviceUniqueID = device
+        #endif
+    }
     public var volume: Float { get { renderer.volume } set { renderer.volume = newValue } }
 }

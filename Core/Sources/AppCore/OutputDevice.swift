@@ -1,5 +1,11 @@
 import AVFoundation
 import Foundation
+
+public struct OutputChoice: Sendable, Equatable, Identifiable {
+    public var id: String, name: String
+    public init(id: String, name: String) { self.id = id; self.name = name }
+}
+
 #if os(macOS)
 import CoreAudio
 
@@ -7,7 +13,10 @@ import CoreAudio
 public final class OutputDevice: @unchecked Sendable {
     private let queue = DispatchQueue(label: "needle.output")
     private var before: (device: AudioDeviceID, rate: Double)?
-    private var onChange: (@Sendable () -> Void)?
+    private let lock = NSLock()
+    private var _chosen: String?
+    /// The id of the device needle plays on. Nil follows the system.
+    public var chosen: String? { get { lock.withLock { _chosen } } set { restore(); lock.withLock { _chosen = newValue } } }
     public init() {}
 
     private static func address(_ s: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
@@ -17,12 +26,33 @@ public final class OutputDevice: @unchecked Sendable {
         var a = address(s), v = zero, n = UInt32(MemoryLayout<T>.size)
         return withUnsafeMutablePointer(to: &v) { AudioObjectGetPropertyData(id, &a, 0, nil, &n, $0) } == noErr ? v : nil
     }
+    /// Everything sound can go to now.
+    public var all: [OutputChoice] {
+        var a = Self.address(kAudioHardwarePropertyDevices), n: UInt32 = 0
+        AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &n)
+        var ids = [AudioDeviceID](repeating: 0, count: Int(n) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &n, &ids) == noErr else { return [] }
+        return ids.compactMap { d in
+            var streams = Self.address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput), size: UInt32 = 0
+            guard AudioObjectGetPropertyDataSize(d, &streams, 0, nil, &size) == noErr, size > 0, Self.get(d, kAudioDevicePropertyIsHidden, UInt32(0)) != 1,
+                  let id = Self.text(d, kAudioDevicePropertyDeviceUID), let name = Self.text(d, kAudioObjectPropertyName) else { return nil }
+            return OutputChoice(id: id, name: name)
+        }
+    }
+    private static func text(_ d: AudioDeviceID, _ s: AudioObjectPropertySelector) -> String? {
+        var a = address(s), n = UInt32(MemoryLayout<Unmanaged<CFString>?>.size), t: Unmanaged<CFString>?
+        return AudioObjectGetPropertyData(d, &a, 0, nil, &n, &t) == noErr ? t?.takeRetainedValue() as String? : nil
+    }
+    private static func device(_ uid: String) -> AudioDeviceID? {
+        var a = address(kAudioHardwarePropertyTranslateUIDToDevice), n = UInt32(MemoryLayout<AudioDeviceID>.size), d = AudioDeviceID(0), id = uid as CFString
+        let r = withUnsafeMutablePointer(to: &id) { AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, UInt32(MemoryLayout<CFString>.size), $0, &n, &d) }
+        return r == noErr && d != 0 ? d : nil
+    }
+    private var used: AudioDeviceID? { chosen.flatMap(Self.device) ?? Self.current }
     private static var current: AudioDeviceID? { Self.get(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice, AudioDeviceID(0)).flatMap { $0 == 0 ? nil : $0 } }
 
     public var info: OutputInfo? {
-        guard let d = Self.current else { return nil }
-        var a = Self.address(kAudioObjectPropertyName), n = UInt32(MemoryLayout<Unmanaged<CFString>?>.size), name: Unmanaged<CFString>?
-        AudioObjectGetPropertyData(d, &a, 0, nil, &n, &name)
+        guard let d = used else { return nil }
         let kind: OutputInfo.Kind = switch Self.get(d, kAudioDevicePropertyTransportType, UInt32(0)) ?? 0 {
         case kAudioDeviceTransportTypeBuiltIn: .builtIn
         case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: .bluetooth
@@ -30,13 +60,13 @@ public final class OutputDevice: @unchecked Sendable {
         case kAudioDeviceTransportTypeUSB, kAudioDeviceTransportTypeThunderbolt, kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: .wired
         default: .other
         }
-        return OutputInfo(name: name?.takeRetainedValue() as String? ?? "Output", kind: kind, rate: Self.get(d, kAudioDevicePropertyNominalSampleRate, 0.0).map { Int($0) })
+        return OutputInfo(name: Self.text(d, kAudioObjectPropertyName) ?? "Output", kind: kind, rate: Self.get(d, kAudioDevicePropertyNominalSampleRate, 0.0).map { Int($0) })
     }
 
     /// Sets the device to the rate if it can, and remembers what it was.
     public func match(_ rate: Int) {
         queue.async { [self] in
-            guard let d = Self.current, let now = Self.get(d, kAudioDevicePropertyNominalSampleRate, 0.0), Int(now) != rate else { return }
+            guard let d = used, let now = Self.get(d, kAudioDevicePropertyNominalSampleRate, 0.0), Int(now) != rate else { return }
             var a = Self.address(kAudioDevicePropertyAvailableNominalSampleRates), n: UInt32 = 0
             AudioObjectGetPropertyDataSize(d, &a, 0, nil, &n)
             var ranges = [AudioValueRange](repeating: .init(), count: Int(n) / MemoryLayout<AudioValueRange>.size)
@@ -56,9 +86,10 @@ public final class OutputDevice: @unchecked Sendable {
     }
 
     public func watch(_ handler: @escaping @Sendable () -> Void) {
-        onChange = handler
-        var a = Self.address(kAudioHardwarePropertyDefaultOutputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue) { _, _ in handler() }
+        for s in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices] {
+            var a = Self.address(s)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue) { _, _ in handler() }
+        }
     }
 }
 #else

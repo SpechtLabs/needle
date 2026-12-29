@@ -11,6 +11,7 @@ import Testing
 final class SilentOutput: AudioOutput, @unchecked Sendable {
     private let lock = NSLock(); private var base = CMTime.zero, since: ContinuousClock.Instant?
     var volume: Float = 1
+    func route(to device: String?) {}
     private var time: CMTime {
         guard let since else { return base }
         let c = (ContinuousClock.now - since).components
@@ -124,6 +125,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(exact.isExact && exact.line == "FLAC, 44.1 kHz, 16 bit")
         let converted = SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: built)
         #expect(!converted.isExact && converted.steps.last?.note == "The system converts 44.1 kHz to 48 kHz")
+        #expect(!SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: wired, volume: 0.5).isExact)
         let small = SoundPath(song: flac, rendition: .transcoded(.opus, kbps: 128), format: .init(codec: "Opus", rate: 48_000, bits: nil, channels: 2), isLevelled: false, isHere: false, output: built)
         #expect(small.line == "Opus, 128 kbit/s" && small.story == "because the connection is slow or you chose it. Your file is FLAC." && small.steps[0].text == "FLAC, 44.1 kHz, 16 bit" && !small.isExact)
         let ears = SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: .init(name: "Headphones", kind: .bluetooth, rate: nil))
@@ -370,6 +372,21 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         m.makePlaylist("Here only"); await m.deletePlaylist(m.playlists[1].id); await m.syncPlaylists()
         #expect(b.mock.playlists == before && m.playlists.first?.isWaiting == true)
         m.stop()
+    }
+
+    @Test func volumeIsRememberedAndMutingBringsItBack() async throws {
+        let b = try await Bench(), out = SilentOutput()
+        let m = try AppModel(folder: b.folder, output: out, network: b.network, secrets: b.secrets, system: false)
+        m.setVolume(0.5); #expect(m.volume == 0.5)
+        #if os(macOS)
+        #expect(out.volume == 0.125)
+        #endif
+        m.toggleMute(); #expect(m.volume == 0 && out.volume == 0)
+        m.toggleMute(); #expect(m.volume == 0.5)
+        m.setVolume(7); #expect(m.volume == 1 && out.volume == 1)
+        m.setVolume(0.5); await m.flush()
+        let again = try AppModel(folder: b.folder, output: SilentOutput(), network: b.network, secrets: b.secrets, system: false)
+        #expect(again.volume == 0.5)
     }
 
     @Test func addressesAsPeopleTypeThem() {

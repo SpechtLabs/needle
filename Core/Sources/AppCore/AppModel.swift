@@ -58,6 +58,12 @@ import Storage
     @ObservationIgnored private var system: SystemPlayer?
     @ObservationIgnored private let source: Source
     @ObservationIgnored private let device: OutputDevice?
+    @ObservationIgnored private let sound: AudioOutput
+    /// What the Mac can play on.
+    public private(set) var outputs: [OutputChoice] = []
+    /// The one picked for needle alone.
+    public private(set) var chosenOutput: String?
+    @ObservationIgnored private var beforeMute = 1.0
     @ObservationIgnored let secrets: SecretStore
     @ObservationIgnored private let catalogues: CatalogueStore
     @ObservationIgnored private let settingsFile: Keeper<Settings>
@@ -74,6 +80,7 @@ import Storage
     @ObservationIgnored private var work: [Task<Void, Never>] = []
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
+    @ObservationIgnored private var savingVolume: Task<Void, Never>?
 
     @ObservationIgnored private var interrupted: (position: Double, wasPlaying: Bool, mode: Player.Repeat)?
     @ObservationIgnored private var previewed: UUID?
@@ -111,6 +118,10 @@ import Storage
         source = Source(); shared = Shared(s.quality)
         catalogues = try CatalogueStore(folder: folder); covers = try CoverStore(folder: folder.appending(path: "covers"))
         device = wantsSystem ? OutputDevice() : nil
+        sound = output
+        #if os(macOS)
+        output.volume = Self.gain(s.volume)
+        #endif
         let music = try MusicStore(folder: folder.appending(path: "music"), source: source, limit: s.cacheLimit)
         store = music
         let shared = shared
@@ -122,8 +133,8 @@ import Storage
     public func start() async {
         catalogue = await catalogues.load()
         await countHere()
-        output = device?.info
-        device?.watch { [weak self] in Task { @MainActor in self?.output = self?.device?.info } }
+        outputChanged()
+        device?.watch { [weak self] in Task { @MainActor in self?.outputChanged() } }
         network.onChange { [weak self] in Task { @MainActor in self?.networkChanged() } }
         work.append(Task { [weak self, player] in for await s in await player!.snapshots() { guard let self else { return }; self.received(s) } })
         work.append(Task { [weak self, store] in for await c in await store!.changes() { guard let self else { return }; await self.received(c) } })
@@ -215,6 +226,36 @@ import Storage
         Task { await settingsFile.save(s); if limit { await store.setLimit(s.cacheLimit); await countHere() }; await loadByItself() }
     }
 
+    // MARK: Loudness and output
+
+    public var volume: Double { settings.volume }
+    /// Ears hear steps in level, not in amplitude, so half the slider is an eighth of the amplitude.
+    static func gain(_ v: Double) -> Float { Float(v * v * v) }
+
+    public func setVolume(_ v: Double) {
+        let v = min(1, max(0, v))
+        if v == 0, volume > 0 { beforeMute = volume }
+        sound.volume = Self.gain(v)
+        settings.volume = v
+        savingVolume?.cancel()
+        savingVolume = Task { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { await settingsFile.save(settings) } }
+    }
+    public func toggleMute() { setVolume(volume == 0 ? beforeMute : 0) }
+
+    public func chooseOutput(_ id: String?) {
+        device?.chosen = id; chosenOutput = id; sound.route(to: id); output = device?.info
+        if isPlaying, settings.matchesOutputRate, let f = now.format { device?.match(f.rate) }
+    }
+
+    private func outputChanged() {
+        #if os(macOS)
+        outputs = device?.all ?? []
+        // The picked device was unplugged: back to what the Mac uses.
+        if let c = chosenOutput, !outputs.contains(where: { $0.id == c }) { chooseOutput(nil) }
+        #endif
+        output = device?.info
+    }
+
     // MARK: Playing
 
     public var isPlaying: Bool { now.phase == .playing || now.phase == .waiting }
@@ -231,7 +272,7 @@ import Storage
 
     public var soundPath: SoundPath? {
         guard let c = now.current, let r = now.rendition, let f = now.format else { return nil }
-        return SoundPath(song: c.song, rendition: r, format: f, isLevelled: now.isLevelled, isHere: here[c.song.id] == r, output: output, network: network.state.kind)
+        return SoundPath(song: c.song, rendition: r, format: f, isLevelled: now.isLevelled, isHere: here[c.song.id] == r, output: output, network: network.state.kind, volume: volume)
     }
 
     /// Puts something on, starting at one of its songs. Songs that were added by hand stay in front of the rest.
@@ -485,6 +526,8 @@ import Storage
     public func flush() async {
         let s = await player.snapshot
         received(s)
+        // The volume waits a moment before it's saved.
+        savingVolume?.cancel(); await settingsFile.save(settings)
         await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
         await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }

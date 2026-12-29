@@ -80,6 +80,8 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Mac: sets the output to the song's sample rate while it plays.
     public var matchesOutputRate = true
     public var suggestions = SuggestionSource()
+    /// Mac: needle's own volume, 0 to 1.
+    public var volume = 1.0
     public init() {}
 
     // A setting that a newer or older version doesn't know mustn't cost the others.
@@ -88,6 +90,6 @@ public struct Settings: Codable, Sendable, Equatable {
         func get<T: Decodable>(_ k: CodingKeys, _ or: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? or }
         server = get(.server, nil as Server?); quality = get(.quality, z.quality); keepsOriginals = get(.keepsOriginals, z.keepsOriginals)
         cacheLimit = get(.cacheLimit, z.cacheLimit); loadsRecent = get(.loadsRecent, z.loadsRecent); matchesOutputRate = get(.matchesOutputRate, z.matchesOutputRate)
-        suggestions = get(.suggestions, z.suggestions)
+        suggestions = get(.suggestions, z.suggestions); volume = min(1, max(0, get(.volume, z.volume)))
     }
 }

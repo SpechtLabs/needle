@@ -26,7 +26,7 @@ public struct SoundPath: Sendable, Equatable {
     /// Everything up to the output is exactly the file.
     public var isExact: Bool
 
-    public init(song: SongRef, rendition: Rendition, format: SoundFormat, isLevelled: Bool, isHere: Bool, output: OutputInfo?, network: NetworkState.Kind = .open) {
+    public init(song: SongRef, rendition: Rendition, format: SoundFormat, isLevelled: Bool, isHere: Bool, output: OutputInfo?, network: NetworkState.Kind = .open, volume: Double = 1) {
         let file = Self.describe(codec: Self.codec(song.suffix), rate: song.sampleRate, bits: song.bitDepth, kbps: song.isLossless ? nil : song.kbps)
         var changed = false
         var s = [Step(title: "In your library", text: file, note: nil, isChanged: false)]
@@ -40,6 +40,7 @@ public struct SoundPath: Sendable, Equatable {
             s.append(Step(title: isHere ? "On this device" : "From the server", text: "\(format.codec), \(kbps) kbit/s", note: "A smaller copy, made by the server", isChanged: true))
         }
         if isLevelled { changed = true; s.append(Step(title: "Volume", text: "Levelled", note: "The samples are scaled by the album's gain", isChanged: true)) }
+        if volume < 1 { changed = true; s.append(Step(title: "needle's volume", text: "\(Int((volume * 100).rounded())) %", note: "The samples are scaled. At 100 % they stay as they are", isChanged: true)) }
         if let o = output {
             var note: String?, touched = false
             switch o.kind {

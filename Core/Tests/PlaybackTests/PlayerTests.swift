@@ -13,6 +13,7 @@ final class TestOutput: AudioOutput, @unchecked Sendable {
     private var got: [(at: CMTime, chunk: Chunk)] = []
     private(set) var late = 0
     var volume: Float = 1
+    func route(to device: String?) {}
     init(speed: Double = 10) { self.speed = speed }
 
     private var time: CMTime {
