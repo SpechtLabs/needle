@@ -21,8 +21,8 @@ Everything below is in `Core/`, a Swift package without third-party code. `mise 
 
 The first design put whole albums at the centre, and the owner rejected it on 2026-12-29: they listen to playlists and pick single songs. So the design starts over:
 
-- New research into queues, finding songs and building playlists (`docs/research.md`).
-- New concepts, a critique, then the owner looks at them. No work on the app's screens before that.
+- New research into building playlists, queues and finding songs: done, in `docs/research.md`.
+- Three new concepts in `docs/prototype/concepts.html` (under way), a critique, then the owner looks at them. No work on the app's screens before that.
 - `docs/design.md`, `docs/prototype/directions.html` and `docs/prototype/index.html` still show the rejected design.
 - `App/needle` holds screens for the rejected design, uncommitted. They don't build against the new queue.
 

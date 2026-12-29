@@ -245,6 +245,8 @@ Each one can be checked by a test or by watching someone use the app.
 
 ### The queue rules
 
+<!-- markdownlint-disable MD029 -->
+
 Four things exist. **Current** is the loaded song. The **queue** holds songs added by hand. The **source** is the playlist or album that was started, with a place in it; there's at most one. **History** is what played, in the order it played.
 
 1. **Order.** Current, then the queue from top to bottom, then the source from its place. No setting changes this.
@@ -274,6 +276,8 @@ Then the promises.
 19. **The end.** When the queue is empty and the source is over, music stops. needle plays nothing the owner didn't choose unless they switch that on.
 
 A test case: playlist p1 to p9 is at p3. Play Next A, Play Next B, Add to Queue C gives B, A, C, p4. Tapping p7 gives p7, then B, A, C, p8. Previous within 3 seconds gives p3, then B, A, C, p7.
+
+<!-- markdownlint-enable MD029 -->
 
 ### Search and acting on a song
 
