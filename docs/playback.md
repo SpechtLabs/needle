@@ -1,0 +1,54 @@
+# How needle plays music, and why
+
+Measured on 29 December 2026 with macOS 26.2 on an Apple silicon Mac and in an iOS 26.2 simulator. The signals are computed tones, so every sample can be checked against its position. Repeat it with `swift run playback-proof` in `Core/`.
+
+## What AVPlayer does with FLAC
+
+| Question | Measured |
+|---|---|
+| FLAC over HTTP with byte ranges | Plays. Starts in 160 to 200 ms on this Mac, longer the first time in the simulator |
+| FLAC from a server without ranges, or without a length | Doesn't play at all, error -11850. That's what an on-the-fly transcode looks like |
+| Seeking | Lands on the requested time in about 50 ms |
+| Length of a FLAC | 20.062 s for a file of 20.003 s; exact with `AVURLAssetPreferPreciseDurationAndTimingKey` |
+| 96 kHz, 24 bit | Plays |
+| Gap between two halves of one tone in `AVQueuePlayer` | 24 to 63 ms of silence. With precise timing the second half starts 4 to 8 ms too early |
+
+The gap comes from each item's own clock, so it's a calculation and not a recording of the loudspeaker. It was the same to within 0.05 ms in three rounds.
+
+An album that runs through would be broken at every join, and AVPlayer never hands over the bytes, so the cache would have to fetch everything a second time. needle doesn't use it.
+
+## What Core Audio does when needle decodes
+
+- Core Audio reads FLAC at 44.1, 48, 96 and 192 kHz, 16 and 24 bit, without changing a sample. Seeking lands on the exact frame.
+- Two decoded halves in one `AVAudioEngine` came out with 0 differing samples across the join.
+- A FLAC opens while it's still arriving, as long as reads wait for missing bytes. It has to be that way: one real file carried 430 KB of cover art before its first sound.
+- `AudioFileStream` takes the server's transcodes as they arrive. The first Opus packet came within 16 KB, the first MP3 packet within 4 KB, and the samples match those of the finished file.
+
+There are catches:
+
+- The stream parser never delivers a FLAC's last short packet (852 frames in one file). FLAC therefore goes through the waiting reader.
+- Opus starts with priming samples (312 in ffmpeg's files) and ends with padding. The parser reports neither, so needle reads them from the Ogg pages and trims.
+- MP3 has the same padding. Core Audio doesn't trim it from either reader, although the LAME header says how much it is. needle reads that header.
+- AAC in ADTS frames says nothing about padding, so it can't be gapless. needle never asks the server for it.
+
+## The engine
+
+```text
+HTTP ──► file in the cache ──► decoder ──► 32-bit float PCM ──► AVSampleBufferAudioRenderer
+          (still growing)      FLAC: waiting reader                 on one AVSampleBufferRenderSynchronizer
+                               Opus, MP3: stream parser
+```
+
+Every song is a file in the cache first, even when it plays at once. Playing, pre-loading and keeping are one path, and a lost connection leaves whatever has arrived.
+
+A 32-bit float holds a 24-bit sample exactly, so the path stays lossless up to the system.
+
+**Why the sample buffer renderer and not AVAudioEngine.** Both take our samples. The renderer accepts 44.1 kHz and 96 kHz buffers one after the other on one clock (the largest jump over 6 seconds was 0.05 ms), it buffers further ahead for AirPlay, and it rebuilds itself when the output changes. With AVAudioEngine all three would be our work. In exchange we can't read back what the renderer plays, so tests check the samples and time stamps handed to it.
+
+**Seeking** inside what has arrived is immediate. Beyond it, needle waits for the download to get there and says so. Fetching from the middle would need a FLAC demuxer of our own; at home a whole song arrives in well under a second, and on the road needle plays much smaller Opus files.
+
+## Not tested
+
+- What leaves the loudspeaker or a converter. That needs a recording device or the system's permission to record audio.
+- AirPlay, Bluetooth, CarPlay, USB converters, and a real phone.
+- 96 kHz music from the real library. It has none; its highest is 48 kHz at 24 bit.
