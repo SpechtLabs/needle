@@ -126,6 +126,8 @@ final class StreamReader: SongReader {
     private(set) var format = SoundFormat(codec: "", rate: 0, bits: nil, channels: 0)
     private var framesPerPacket = 0
     private var head = 0, tail = 0
+    /// Core Audio's Opus decoder leaves out its first 2.5 ms by itself. The positions have to know.
+    private var swallowed: Int { type == 0x4F67_6766 ? format.rate / 400 : 0 }
     /// Position of `pending` in decoded frames, before cutting.
     private var decoded = 0, pending: [Float] = [], wanted = 0
     private var dry = false
@@ -143,6 +145,7 @@ final class StreamReader: SongReader {
         try freshConverter()
         format = soundFormat(description, bits: nil)
         try readPadding()
+        decoded = swallowed
     }
 
     deinit { if let stream { AudioFileStreamClose(stream) } }
@@ -151,7 +154,6 @@ final class StreamReader: SongReader {
     private func freshConverter() throws {
         guard let c = AVAudioConverter(from: input, to: output) else { throw DecodeError.unknownFormat }
         if let cookie { c.magicCookie = cookie }
-        if type == 0x4F67_6766 { c.primeMethod = .none }
         converter = c
     }
 
@@ -275,6 +277,6 @@ final class StreamReader: SongReader {
         }
         while packets.isEmpty, !atEnd { try feed() }
         try freshConverter()
-        dry = false; pending = []; decoded = firstPacket * framesPerPacket; wanted = frame
+        dry = false; pending = []; decoded = firstPacket * framesPerPacket + swallowed; wanted = frame
     }
 }

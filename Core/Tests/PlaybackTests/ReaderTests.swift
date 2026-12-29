@@ -70,13 +70,16 @@ func opened(_ data: Data, suffix: String, rate: Int = 44_100, bytesPerSecond: In
         }
         withExtendedLifetime(holder) {}
         #expect(whole.count == frames * 2)
-        // Lossy, so close and not equal. A shift by one sample would already be 0.008 off at the steepest place.
-        func error(_ s: [Float], from: Int) -> Double {
-            let sum = s.indices.reduce(0.0) { $0 + pow(Double(s[$1]) - 0.25 * sin(2 * .pi * ($1 % 2 == 0 ? 220 : 330) * Double(from + $1 / 2) / Double(rate)), 2) }
-            return (sum / Double(s.count)).squareRoot()
+        // Lossy, so the samples differ, but the wave has to lie where it was: its phase gives the delay in samples.
+        func late(_ s: [Float], from: Int, channel: Int, hz: Double) -> Double {
+            var a = 0.0, b = 0.0
+            for i in 0..<s.count / 2 { let t = 2 * .pi * hz * Double(from + i) / Double(rate), v = Double(s[i * 2 + channel]); a += v * sin(t); b += v * cos(t) }
+            return -atan2(b, a) / (2 * .pi * hz) * Double(rate)
         }
-        #expect(error(Array(whole[4_000..<whole.count - 4_000]), from: 2_000) < 0.004)
+        for (channel, hz) in [(0, 220.0), (1, 330)] {
+            #expect(abs(late(Array(whole[8_000..<whole.count - 8_000]), from: 4_000, channel: channel, hz: hz)) < 0.6)
+            #expect(abs(late(part.samples, from: 100_003, channel: channel, hz: hz)) < 0.8)
+        }
         #expect(part.start == 100_003)
-        #expect(error(part.samples, from: 100_003) < 0.004)
     }
 }
