@@ -66,13 +66,20 @@ function search(q) {
   return out.sort((x, y) => x[0] - y[0] || x[1].id - y[1].id).map(x => x[1]);
 }
 
+/* What a model might suggest for the open playlist. The reason stands where the album does in a search. */
+const song = (t, ar) => SONGS.find(s => s.t === t && s.ar === ar);
+const SUGS = [['Kettle', 'Odile Marrow', 'as quiet as Glasshouse Weather, from her next album'], ['La buée', 'Les Parapluies Lents', 'the song after Dimanche, same slow waltz'], ['Janela azul', 'Nilo Ferreira-Quist', 'guitar and voice, like Sem pressa'],
+  ['Cow Parsley', 'Aster Quillfeather', 'unaccompanied, no drums'], ['Balance Brought Forward', 'Mirelle Ostrander Quartet', 'the slow end of the Blue Hour session'], ['Serenade for Low Strings, Op. 14: I. Notturno', 'Orchestra of the Eastern Locks', 'strings only, after the Adagio'],
+  ['Stearin', 'Pelle Vintergran', 'solo piano'], ['Early Potatoes', 'Cinder Almanac', 'home recording, like the slow one']].map(([t, ar, why]) => ({ s: song(t, ar), why })).filter(x => x.s);
+const WHY = Object.fromEntries(SUGS.map(x => [x.s.id, x.why]));
+
 /* ---------- state, and the queue rules the Mac screens follow ---------- */
 const QS = new URLSearchParams(location.search);
 const pick = (n, seed) => { const out = []; let x = seed; while (out.length < n) { x = (x * 1103515245 + 12345) % 2147483648; const i = x % SONGS.length; if (!out.includes(i) && !/demo|take|humming/.test(SONGS[i].t)) out.push(i); } return out; };
 const mk = o => Object.assign({
   pls: { drive: { name: SN, ids: [...LIB.drive] }, sun: { name: TN, note: NOTE, ids: [...LIB.target] }, trains: { name: 'Trains & Stations', ids: pick(23, 5) }, dad: { name: 'Things to Play for Dad', ids: pick(31, 11) } },
   order: ['drive', 'sun', 'trains', 'dad'], doc: 'sun', target: 'sun', q: 'salt', sel: 0, csel: [], lsel: [], anchor: null, adding: true, sb: true,
-  queue: [...LIB.queue], srcId: 'drive', place: LIB.place, cur: LIB.drive[LIB.place], loose: false, undo: [], msg: null, fresh: null, menu: null, preview: null,
+  queue: [...LIB.queue], srcId: 'drive', place: LIB.place, cur: LIB.drive[LIB.place], loose: false, undo: [], msg: null, fresh: null, menu: null, preview: null, sug: false,
 }, o);
 const ctx = st => { const pl = st.c === 'A' ? st.target : st.pls[st.doc] ? st.doc : null; return { pl, primary: pl ? 'target' : st.c === 'B' && st.doc === 'queue' ? 'queue' : 'next' }; };
 const rest = st => st.pls[st.srcId].ids.slice(st.place + 1).filter(i => !st.queue.includes(i));
@@ -119,7 +126,7 @@ function act(st, kind, a = {}) {
   } else if (kind === 'clear') { if (!st.queue.length) return; st.queue = []; say('Queue cleared'); }
   else if (kind === 'play') { st.queue = st.queue.filter(i => i !== a.id); st.cur = a.id; st.loose = true; say(`Playing now, then back to ${st.pls[st.srcId].name}`); }
   else if (kind === 'playFrom') { st.srcId = a.pl; st.place = a.index; st.cur = st.pls[a.pl].ids[a.index]; st.loose = false; say(`Playing ${st.pls[a.pl].name} from here. The queue stays`); }
-  else if (kind === 'newpl') { const id = 'p' + Date.now().toString(36) + st.order.length; st.pls[id] = { name: '', ids: [], naming: true }; st.order.push(id); if (st.c === 'A') st.target = id; else st.doc = id; st.q = ''; st.adding = false; st.msg = null; }
+  else if (kind === 'newpl') { const id = 'p' + Date.now().toString(36) + st.order.length; st.pls[id] = { name: '', ids: [], naming: true }; st.order.push(id); if (st.c === 'A') st.target = id; else st.doc = id; st.q = ''; st.sug = false; st.msg = null; }
   else if (kind === 'name') { st.pls[a.pl].name = a.name; delete st.pls[a.pl].naming; say(`“${a.name}” is a playlist now. Type a song`, false); }
   st.undo.push(snap); if (st.undo.length > 40) st.undo.shift();
 }
@@ -140,7 +147,7 @@ function candRow(st, s, i) {
     ? `<span class="lsn"><span>Listening</span><u></u><span>0:38</span><button class="tb" data-act="listen" data-id="${s.id}">Stop ${kbd('esc')}</button></span>`
     : `<span class="acts"><button class="tb" data-act="next" data-id="${s.id}">Play Next ${kbd(primary === 'next' ? '↩' : '⌘↩')}</button><button class="tb" data-act="queue" data-id="${s.id}">Add to Queue ${kbd(primary === 'queue' ? '↩' : '⇧↩')}</button></span>${qi >= 0 ? `<span class="mk">${qi === 0 ? 'Next' : 'In queue'}</span>` : ''}`;
   return `<div class="c${sel ? ' sel' : ''}${multi ? ' multi' : ''}${now ? ' now' : ''}${pv ? ' pv' : ''}" data-row="${i}" data-id="${s.id}" draggable="true"><span class="cw">${cv(s, 32)}<button class="pvb" data-act="listen" data-id="${s.id}" title="${pv ? 'Stop listening' : 'Listen without changing what plays (⌥Space)'}">${pv ? ic.pause : ic.play}</button></span>
-    <span class="tt two"><b>${now ? ic.bars : ''}${esc(s.t)}</b><i>${esc(s.ar)} · ${esc(s.al)}</i></span><span class="mid">${acts}</span><span class="len">${dur(s.s)}</span>${pl ? (n ? `<button class="inn" data-act="show" data-id="${s.id}" title="Already in, number ${n}. Click to see it there">${n}</button>` : `<button class="plus" data-act="add" data-id="${s.id}" title="Add to ${esc(st.pls[pl].name)} (↩)">${ic.plus}</button>`) : ''}</div>`;
+    <span class="tt two"><b>${now ? ic.bars : ''}${esc(s.t)}</b><i>${esc(s.ar)} · ${esc(st.sug && WHY[s.id] || s.al)}</i></span><span class="mid">${acts}</span><span class="len">${dur(s.s)}</span>${pl ? (n ? `<button class="inn" data-act="show" data-id="${s.id}" title="Already in, number ${n}. Click to see it there">${n}</button>` : `<button class="plus" data-act="add" data-id="${s.id}" title="Add to ${esc(st.pls[pl].name)} (↩)">${ic.plus}</button>`) : ''}</div>`;
 }
 function listRow(st, list, id, i, o = {}) {
   const s = SONGS[id], now = id === st.cur && (list === st.srcId || o.playing) && !st.loose || o.playing;
@@ -162,16 +169,14 @@ const metaOf = ids => ids.length ? `${count(ids.length)} · ${total(ids)}` : 'No
 function headHTML(st) {
   const strip = st.sb ? '' : `<div class="stop in">${lights}<button class="ib" data-act="sb" title="Show sidebar">${ic.sidebar}</button></div>`;
   if (st.c === 'A') return strip;
-  const p = st.pls[st.doc], compact = st.adding;
+  const p = st.pls[st.doc];
   if (st.doc === 'search') return `${strip}<div class="hc"><b class="cond">Search</b></div>`;
   if (st.doc === 'queue') {
     const meta = `${st.queue.length ? count(st.queue.length) + ' queued, then ' : ''}${rest(st).length} from ${esc(st.pls[st.srcId].name)}`;
-    return compact ? `${strip}<div class="hc"><b class="cond">Up next</b><span>${meta}</span></div>`
-      : `${strip}<h5 class="cond">Up next</h5><p class="meta"><span>${meta}</span><button class="txt" data-act="nop">Save as Playlist…</button>${st.queue.length ? '<button class="txt" data-act="clear">Clear Queue</button>' : ''}</p>`;
+    return `${strip}<h5 class="cond">Up next</h5><p class="meta"><span>${meta}</span><button class="txt" data-act="nop">Save as Playlist…</button>${st.queue.length ? '<button class="txt" data-act="clear">Clear Queue</button>' : ''}</p>`;
   }
   if (p.naming) return `${strip}<input class="name cond" placeholder="Name this playlist" aria-label="Name this playlist" spellcheck="false" autocomplete="off"><p class="meta"><span>Return keeps the name. Then type songs into the line below.</span></p>`;
-  return compact ? `${strip}<div class="hc"><b class="cond">${esc(p.name)}</b><span>${metaOf(p.ids)}</span></div>`
-    : `${strip}<h5 class="cond">${esc(p.name)}</h5>${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<p class="meta"><span>${metaOf(p.ids)}</span><button class="txt" data-act="playFrom" data-pl="${st.doc}">Play</button><button class="txt" data-act="nop">Shuffle</button></p>`;
+  return `${strip}<h5 class="cond">${esc(p.name)}</h5>${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<p class="meta"><span>${metaOf(p.ids)}</span><button class="txt" data-act="playFrom" data-pl="${st.doc}">Play</button><button class="txt" data-act="nop">Shuffle</button></p>`;
 }
 function upperHTML(st) {
   if (st.c === 'A' || st.doc === 'search') return '';
@@ -181,13 +186,14 @@ function upperHTML(st) {
   return `<div data-drop="${st.doc}">${p.ids.map((id, i) => listRow(st, st.doc, id, i)).join('')}${p.ids.length ? '' : '<div class="none">Empty. Songs you add stand here, in the order you add them.</div>'}</div>`;
 }
 function candsHTML(st) {
-  if (st.q.trim()) return st.res.length ? st.res.map((s, i) => candRow(st, s, i)).join('') : emptyCands(st);
+  if (st.q.trim() || st.sug) return st.res.length ? st.res.map((s, i) => candRow(st, s, i)).join('') : emptyCands(st);
   if (st.c === 'B' && st.doc === 'queue') { const r = rest(st), src = st.pls[st.srcId];
     return `<div class="sub"><b>Rest of ${esc(src.name)}</b><span>${metaOf(r)}</span></div>${r.map(id => listRow(st, 'x', id, 0, { fixed: true, n: src.ids.indexOf(id) + 1 })).join('')}`; }
   return emptyCands(st);
 }
 const footHTML = st => st.c === 'B' && st.doc === 'queue' && st.q.trim() ? `<button class="restrow" data-act="clearq"><b>Rest of ${esc(st.pls[st.srcId].name)}</b><span>${metaOf(rest(st))}</span></button>` : '';
-const countHTML = st => st.msg ? `<span role="status">${esc(st.msg.text)}</span>${st.msg.undo ? `<button data-act="undo">Undo ${kbd('⌘Z')}</button>` : ''}` : st.q.trim() ? count(st.res.length) : '';
+const sugBtn = st => st.c === 'B' && st.pls[st.doc] && st.pls[st.doc].ids.length ? `<button data-act="suggest" title="Suggest songs from your library that fit this playlist">Suggest ${kbd('⌘J')}</button>` : '';
+const countHTML = st => st.msg ? `<span role="status">${esc(st.msg.text)}</span>${st.msg.undo ? `<button data-act="undo">Undo ${kbd('⌘Z')}</button>` : ''}` : st.sug ? `<span>${count(st.res.length)} that might fit</span><button data-act="endsug">Done ${kbd('esc')}</button>` : `${st.q.trim() ? `<span>${count(st.res.length)}</span>` : ''}${sugBtn(st)}`;
 
 function npHTML(st) {
   const s = SONGS[st.cur], { pl } = ctx(st), src = st.pls[st.srcId], n = pl ? st.pls[pl].ids.indexOf(s.id) + 1 : 0;
@@ -223,7 +229,6 @@ const linePh = st => st.c === 'A' || st.doc === 'search' ? 'Find a song' : st.do
 function mountMac(el, c, opts = {}) {
   const st = mk(Object.assign({ c }, opts));
   if (c === 'A') st.doc = 'search';
-  st.adding = !!st.q;
   el.className = `scr mac m${c}${opts.dark ? ' dk' : ''}`;
   el.tabIndex = -1;
   el.innerHTML = `<aside class="side" data-slot="side"></aside>
@@ -235,7 +240,8 @@ function mountMac(el, c, opts = {}) {
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let timer, drag = null;
   const paint = (keepScroll) => {
-    st.res = search(st.q);
+    st.res = st.sug ? SUGS.map(x => x.s) : search(st.q);
+    st.adding = !!st.q.trim() || st.sug;
     st.sel = Math.max(0, Math.min(st.sel, st.res.length - 1));
     st.csel = st.csel.filter(id => st.res.some(s => s.id === id));
     const page = c === 'A' ? 'search' : st.doc, isList = c === 'B' && page !== 'search';
@@ -247,7 +253,9 @@ function mountMac(el, c, opts = {}) {
     for (const n in SLOTS) { const s = slot(n); if (s) s.innerHTML = SLOTS[n](st); }
     const name = el.querySelector('input.name'); if (name && nameWas) { name.value = nameVal; if (nameFocus) name.focus({ preventScroll: true }); }
     const up = slot('list');
-    up.style.maxHeight = st.adding && isList ? (page === 'queue' ? '300px' : '208px') : up.scrollHeight + 'px';
+    /* Two thirds for the list while something is searched or suggested, all of it otherwise. */
+    const room = doc.clientHeight - 18 - doc.querySelector('header').offsetHeight - 52;
+    up.style.maxHeight = isList ? Math.min(up.scrollHeight, st.adding ? Math.round(room * 2 / 3) : page === 'queue' ? 300 : room) + 'px' : '0px';
     const f = el.querySelector('.fresh');
     if (f) { const sc = f.closest('.scroll'); if (sc === slot('rq') && st.fresh.list === 'queue' && st.queue[0] === st.fresh.ids[0]) sc.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); else reveal(sc, f); }
     else if (st.adding && isList && !keepScroll) { up.scrollTop = up.scrollHeight; setTimeout(() => { if (!drag) up.scrollTop = up.scrollHeight; }, 260); }
@@ -260,23 +268,24 @@ function mountMac(el, c, opts = {}) {
   const run = (kind, a) => { st.menu = null; act(st, kind, a); paint(true); };
   const chosen = id => st.csel.length > 1 && st.csel.includes(id) ? st.res.filter(s => st.csel.includes(s.id)).map(s => s.id) : [id];
   const doVerb = (verb, ids) => { const { pl, primary } = ctx(st); if (verb === 'add') verb = primary; if (verb === 'target') run('target', { ids, pl }); else if (verb === 'play') run('play', { id: ids[0] }); else run(verb, { ids }); };
+  const suggest = () => { if (!sugBtn(st)) return; st.sug = true; st.sel = 0; st.csel = []; st.msg = null; paint(); slot('cands').scrollTop = 0; input.focus({ preventScroll: true }); };
   const listen = id => { st.preview = st.preview === id ? null : id; st.menu = null; st.msg = st.preview != null ? { text: 'Listening. The music is paused at 1:12', undo: false } : { text: 'Back to the music at 1:12', undo: false }; paint(true); };
   const where = e => { const fr = el.getBoundingClientRect(), z = fr.width / el.offsetWidth; return { x: Math.min((e.clientX - fr.left) / z, el.offsetWidth - 250), y: Math.min((e.clientY - fr.top) / z, el.offsetHeight - 260) }; };
-  const go = d => { st.menu = null; st.msg = null; st.lsel = []; st.csel = []; st.preview = null; if (c === 'A') { if (st.pls[d]) st.target = d; } else { st.doc = d; st.q = input.value = ''; st.adding = false; st.sel = 0; } paint(); slot('list').scrollTop = 0; if (c === 'A' || d === 'search') input.focus({ preventScroll: true }); };
+  const go = d => { st.menu = null; st.msg = null; st.lsel = []; st.csel = []; st.preview = null; st.sug = false; if (c === 'A') { if (st.pls[d]) st.target = d; } else { st.doc = d; st.q = input.value = ''; st.sel = 0; } paint(); slot('list').scrollTop = 0; if (c === 'A' || d === 'search') input.focus({ preventScroll: true }); };
 
-  input.addEventListener('input', () => { st.q = input.value; st.sel = 0; st.csel = []; st.menu = null; st.msg = null; st.preview = null; st.adding = true; paint(); slot('cands').scrollTop = 0; });
-  input.addEventListener('focus', () => { if (!st.adding) { st.adding = true; paint(); } });
+  input.addEventListener('input', () => { st.q = input.value; st.sel = 0; st.csel = []; st.menu = null; st.msg = null; st.preview = null; st.sug = false; paint(); slot('cands').scrollTop = 0; });
   el.addEventListener('keydown', e => {
     const mod = e.metaKey || e.ctrlKey, k = e.key;
-    if (e.target.matches('input.name')) { if (k === 'Enter' && e.target.value.trim()) { e.preventDefault(); const pl = c === 'A' ? st.target : st.doc; run('name', { pl, name: e.target.value.trim() }); st.adding = true; paint(); input.focus({ preventScroll: true }); } return; }
+    if (e.target.matches('input.name')) { if (k === 'Enter' && e.target.value.trim()) { e.preventDefault(); const pl = c === 'A' ? st.target : st.doc; run('name', { pl, name: e.target.value.trim() }); paint(); input.focus({ preventScroll: true }); } return; }
     if (mod && k.toLowerCase() === 'z') { e.preventDefault(); run('undo'); return; }
     if (mod && k.toLowerCase() === 'f') { e.preventDefault(); if (c === 'B' && st.doc !== 'search') go('search'); input.focus({ preventScroll: true }); input.select(); return; }
-    if (k === 'Escape') { if (st.preview != null) listen(st.preview); else if (st.menu) { st.menu = null; paint(true); } else if (st.q) { st.q = input.value = ''; st.msg = null; paint(); } else if (st.adding) { st.adding = false; paint(); input.blur(); slot('list').scrollTop = 0; } return; }
+    if (k === 'Escape') { if (st.preview != null) listen(st.preview); else if (st.menu) { st.menu = null; paint(true); } else if (st.sug) { st.sug = false; st.msg = null; paint(true); } else if (st.q) { st.q = input.value = ''; st.msg = null; paint(true); } else input.blur(); return; }
+    if (mod && k.toLowerCase() === 'j') { e.preventDefault(); suggest(); return; }
     if (k === 'ArrowDown' || k === 'ArrowUp') { if (!st.res.length) return; e.preventDefault(); const from = st.res[st.sel].id; st.sel = Math.max(0, Math.min(st.res.length - 1, st.sel + (k === 'ArrowDown' ? 1 : -1))); const to = st.res[st.sel].id;
       if (e.shiftKey) { if (!st.csel.length) st.csel = [from]; if (!st.csel.includes(to)) st.csel.push(to); } else st.csel = []; st.menu = null; if (st.preview != null) st.preview = to; paint(true); showSel(); return; }
     if (k === ' ' && e.altKey) { const s = st.res[st.sel]; if (s) { e.preventDefault(); listen(s.id); } return; }
     if (k === 'Enter') {
-      const s = st.res[st.sel]; if (!s || !st.q.trim()) return; e.preventDefault();
+      const s = st.res[st.sel]; if (!s || !st.q.trim() && !st.sug) return; e.preventDefault();
       const ids = chosen(s.id);
       doVerb(mod ? 'next' : e.shiftKey ? 'queue' : e.altKey ? 'play' : 'add', ids);
       if (!e.altKey && ids.length === 1 && st.sel < st.res.length - 1) { st.sel++; paint(true); showSel(); }
@@ -307,7 +316,9 @@ function mountMac(el, c, opts = {}) {
     if (a === 'go') return go(b.dataset.doc);
     if (a === 'newpl') { run('newpl'); paint(); const n = el.querySelector('input.name'); if (n) n.focus({ preventScroll: true }); return; }
     if (a === 'done') { st.target = null; st.msg = null; paint(true); return; }
-    if (a === 'recent') { st.q = input.value = b.dataset.q; st.sel = 0; st.adding = true; paint(); input.focus({ preventScroll: true }); return; }
+    if (a === 'recent') { st.q = input.value = b.dataset.q; st.sel = 0; paint(); input.focus({ preventScroll: true }); return; }
+    if (a === 'suggest') return suggest();
+    if (a === 'endsug') { st.sug = false; paint(true); return; }
     if (a === 'clearq') { st.q = input.value = ''; paint(); return; }
     if (a === 'listen') return listen(id);
     if (a === 'show') { const { pl } = ctx(st); st.fresh = { list: pl, ids: [id] }; st.msg = { text: `Number ${st.pls[pl].ids.indexOf(id) + 1} in the list`, undo: false }; paint(true); return; }
@@ -443,14 +454,20 @@ const PH = {
 const albRows = () => GW.map(s => `<div class="p" style="grid-template-columns:22px minmax(0,1fr) auto 30px"><span class="n">${s.n}</span><span class="tt"><b>${esc(s.t)}</b></span><span class="len" style="margin-right:6px">${dur(s.s)}</span>${pPlus(S0.target.indexOf(s.id) + 1)}</div>`).join('');
 const albHead = small => { const a = AL[GW[0].ali]; return `<div class="alb" ${small ? 'style="grid-template-columns:96px minmax(0,1fr);gap:16px;padding:4px 20px 12px"' : ''}><img class="cv" ${small ? 'style="width:96px"' : ''} src="covers/${a[3]}" alt=""><div><h5 class="cond" ${small ? 'style="font-size:24px"' : ''}>${esc(a[0])}</h5><p>${esc(a[1])} · ${a[2]} · ${count(GW.length)}</p><span class="pbtn" style="height:38px;font-size:15px">${ic.plus}Add all ${GW.length}</span></div></div>`; };
 const padBar = () => `<footer class="pb"><span class="cur">${cv(NOW)}${tt(NOW, false, NOW.ar + ' · from ' + SN)}</span><span style="display:flex;align-items:center;gap:14px">${transport()}${progress(NOW)}</span><span class="nx"><span>Next, from the queue</span>${cv(NEXT)}${tt(NEXT)}</span></footer>`;
+const padB = (d, body, k = '') => `<div class="scr pad S ${k}${d ? ' dk' : ''}">${sbar}${body}</div>`;
+const padPage = (ids, o = {}) => `<section class="col"><div class="ptb"><span class="gb">${ic.sidebar}</span>${o.short ? `<b class="cond" style="font-size:22px">${TN}</b><span style="color:var(--ink2)">${count(ids.length)} · ${total(ids)}</span>` : ''}<span class="gb" style="margin-left:auto">${ic.more}</span></div><div class="scroll">${o.short ? '' : `<h5 class="cond">${TN}</h5><p class="pmeta">${NOTE}</p>
+  <div class="pact"><span class="pmeta">${count(ids.length)} · ${total(ids)}</span><span class="pbtn">${ic.play}Play</span><span class="pbtn">${ic.shuffle}Shuffle</span></div>`}${plRows(ids, o.from || 0, o.hl)}${o.bare ? '' : `<div class="pline">${ic.plus}<span class="ph0">Add a song</span><span class="n2">${o.slot || 'Suggest'}</span></div>`}</div></section>`;
+const padNow = () => `<div class="pnow"><div>${cv(NOW, 132)}<span><h4 class="cond">${esc(NOW.t)}</h4><p>${esc(NOW.ar)}</p><p>from ${SN}</p></span></div>${pProgress(NOW)}${pTransport}</div>`;
+const padQueue = n => `<div class="pgh"><b>Queue</b><span>${count(S0.queue.length)} · ${total(S0.queue)}</span><span style="color:var(--ink)">Clear</span></div>${qRows()}<div class="pgh"><b class="cut">Rest of ${SN}</b><span>${count(REST.length)}</span></div>${restRows(n)}`;
 const PAD = {
   a6: d => `<div class="scr pad A${d ? ' dk' : ''}">${sbar}<section class="col"><div class="ptb"><span class="gb">${ic.sidebar}</span><span class="gb">${ic.left}</span><span style="color:var(--ink2)">Odile Marrow</span><span class="sf">${ic.search}<span style="color:var(--ink3)">Search</span></span></div><div class="scroll">${albHead()}${albRows()}</div></section>
     <aside class="dest" style="grid-template-rows:auto auto auto minmax(0,1fr)"><div class="p now" style="height:76px;border-bottom:1px solid var(--line)">${cv(NOW, 52)}${tt(NOW, true, NOW.ar + ' · from ' + SN)}<span class="tr"><button>${ic.pause}</button><button>${ic.next}</button></span></div>
       <div><div class="pgh" style="padding-top:12px"><b>Queue</b><span>${count(S0.queue.length)} · ${total(S0.queue)}</span></div>${S0.queue.map(id => prow(SONGS[id])).join('')}<div class="pgh" style="padding-top:8px"><b class="cut">Rest of ${SN}</b><span>${count(REST.length)}</span></div>${restRows(1)}</div>
       <div class="dh" style="padding:12px 20px 6px;border-top:1px solid var(--line)"><h5 class="cond" style="font-size:24px">${TN}</h5><p><span>${count(S0.target.length)} · ${total(S0.target)}</span><span class="txt" style="padding:6px 12px;border-radius:15px">Done</span></p></div><div class="scroll">${S0.target.map((id, i) => prow(SONGS[id], { n: i + 1 })).join('')}</div></aside></div>`,
-  b6: d => `<div class="scr pad B${d ? ' dk' : ''}">${sbar}<section class="col"><div class="ptb"><span class="gb">${ic.sidebar}</span><span class="gb" style="margin-left:auto">${ic.more}</span></div><div class="scroll" style="padding:0 28px"><h5 class="cond" style="font-size:40px;line-height:1.02;margin:0 20px 8px">${TN}</h5><p class="pmeta" style="margin-bottom:2px;color:var(--ink2)">${NOTE}</p><p class="pmeta">${count(S0.target.length)} · ${total(S0.target)}</p>
-      ${plRows(S0.target, 0)}<div class="pline">${ic.plus}<span><i class="caret"></i><span class="ph0">Add a song</span></span></div></div></section>
-    <aside class="dest"><div class="ptb"><b class="cond" style="font-size:22px">Library</b><span class="gb" style="margin-left:auto;font-size:14px;gap:4px;display:flex">${ic.left}Odile Marrow</span></div><div class="scroll">${albHead(true)}${albRows()}</div></aside>${padBar()}</div>`,
+b6: d => padB(d, padPage(S0.target) + `<aside class="rcol">${padNow()}<div class="scroll">${padQueue(5)}</div></aside>`),
+  b6t: d => padB(d, padPage(T2, { hl: added, from: 4, short: true, slot: `Added as 9 and 10 ${undo}` }) + `<aside class="rcol"><div class="find"><div class="fd">${pField('salt')}<span class="pbtn">Done</span></div><p><span>${count(RES.length)}</span><span>into ${TN}</span></p></div><div class="scroll">${resRows(9, T2)}</div></aside>${kb()}`, 'type'),
+  b6p: d => padB(d, padPage(S0.target) + `<div class="over2">${pMini()}</div>`, 'tall'),
+  b6q: d => padB(d, padPage(T2, { hl: added, from: 4, short: true, bare: true }) + `<section class="under"><div class="pline">${ic.plus}<span>salt<i class="caret"></i></span><span class="n2">Added as 9 and 10 ${undo}</span></div><div class="scroll">${resRows(5, T2)}</div></section>${kb()}`, 'tall type'),
 };
 
 /* ---------- C, kept as one picture ---------- */
@@ -470,7 +487,7 @@ function fit() {
   document.querySelectorAll('.fit').forEach(w => { const el = w.firstElementChild; if (!el) return; el.style.zoom = 1; const nat = el.offsetWidth + (el.classList.contains('mac') ? 0 : 18); el.style.zoom = Math.min(1, w.clientWidth / nat); });
 }
 const MACS = {
-  macB: { c: 'B' }, macB60: { c: 'B', doc: 'drive', q: 'low' }, macBs: { c: 'B', doc: 'search', q: 'okafor' }, macBq: { c: 'B', doc: 'queue', q: '' }, macBp: { c: 'B', q: 'salt', sel: 2, preview: 'sel' },
+  macB: { c: 'B' }, macBi: { c: 'B', q: '' }, macBg: { c: 'B', q: '', sug: true, sel: 1 }, macBl: { c: 'B', doc: 'drive', q: '' }, macB60: { c: 'B', doc: 'drive', q: 'low' }, macBs: { c: 'B', doc: 'search', q: 'okafor' }, macBq: { c: 'B', doc: 'queue', q: '' }, macBp: { c: 'B', q: 'salt', sel: 2, preview: 'sel' },
   macA: { c: 'A' }, macAs: { c: 'A', target: null, q: 'okafor' },
 };
 function build() {

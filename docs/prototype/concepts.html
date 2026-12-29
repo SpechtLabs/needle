@@ -23,14 +23,21 @@
 <div class="facts">
   <div><h4>The idea</h4><p>Every list has a line you type into. In a playlist, Return puts the song in, above the line. On the Search page the same line plays it next, and on Up next it stands exactly where Add to Queue lands. The plus exists only inside a playlist and always means "into this playlist".</p></div>
   <div><h4>Better than A</h4><p>You stay in the list you're making and watch it grow, on the phone too. One song looked up and played next takes the same motion as the fortieth song of a playlist. The window has three parts and none of them changes its meaning.</p></div>
-  <div><h4>What it costs</h4><p>While you type, the playlist shows its last four rows; the whole list is one Escape away, not beside you. Walking through albums happens in the library, where a plus and the open playlist do the work. The line jumps up when you click into it at the bottom of a short list.</p></div>
+  <div><h4>What it costs</h4><p>While you type, the results get a third of the page, about five rows, and the rest scrolls. Walking through albums happens in the library, where a plus and the open playlist do the work. In a long playlist the line moves up when the first letter is typed.</p></div>
 </div>
 
-<h3 id="b1">1. Mac, building a playlist of 8 while music plays <span>(works)</span></h3>
+<h3 id="b0">The playlist has the whole page <span>(works)</span></h3>
+<div class="fit" data-screen="macBl"></div>
+<p class="keys">With nothing typed, the list runs the full height and the line waits under it. This is the playing playlist, 60 songs long.</p>
+<h3 id="b1">Typing: two thirds playlist, one third results <span>(works)</span></h3>
 <div class="fit" data-screen="macB"></div>
-<p class="keys">Click into the line. The selected row carries its commands with their keys. Rows drag, also from the candidates to a place in the list; Shift and Cmd select several; a right click on a list row has Move to Top. Click a number to see that song in the list. Esc shows the whole playlist. "New playlist" in the sidebar asks for a name in the page.</p>
+<p class="keys">Click into the line. The selected row carries its commands with their keys. Rows drag, also from the results to a place in the list; Shift and Cmd select several; a right click on a list row has Move to Top. Click a number to see that song in the list. Esc clears the line and gives the playlist its page back. "New playlist" in the sidebar asks for a name in the page.</p>
 <h3>The same in dark</h3>
 <div class="fit" data-screen="macB:dark"></div>
+
+<h3 id="bg">Suggestions from your own library <span>(works, with prepared answers)</span></h3>
+<div class="fit" data-screen="macBg"></div>
+<p class="keys">Cmd-J or Suggest in the line. Songs that could fit stand in the same third as search results, with the same keys, and each says why it's there. Nothing is added until you add it.</p>
 
 <h3 id="b60">The same page with 60 songs <span>(works; this is the playlist that's playing)</span></h3>
 <div class="fit" data-screen="macB60"></div>
@@ -71,10 +78,17 @@
   <figure class="fig"><div data-screen="b5"></div><figcaption>Day one: a line to type a name into.</figcaption></figure>
 </div>
 
-<h3 id="b6">iPad, the playlist beside the library</h3>
+<h3 id="b6">iPad, drawn again from the Mac's layout</h3>
 <div class="fit" data-screen="b6"></div>
-<h3>In dark</h3>
-<div class="fit" data-screen="b6:dark"></div>
+<p class="keys">The playlist is the page, and the right column shows what plays and what's next. The bar along the bottom and the permanent library pane are gone; the sidebar button opens Search, Up next, the library and your playlists.</p>
+<h3>Typing on the iPad</h3>
+<div class="fit" data-screen="b6t"></div>
+<p class="keys">Tap "Add a song" and the right column turns into the results, until Done. The playlist doesn't move or shrink, so the keyboard costs it rows and nothing else.</p>
+<h3>Upright, and upright while typing</h3>
+<div class="row">
+  <figure class="fig"><div class="fit" data-screen="b6p" style="width:560px"></div><figcaption>One column. The playing song floats, and a tap opens Up next.</figcaption></figure>
+  <figure class="fig"><div class="fit" data-screen="b6q:dark" style="width:560px"></div><figcaption>The Mac's split above the keyboard: two thirds playlist, one third results.</figcaption></figure>
+</div>
 
 <table class="steps" id="stepsB">
   <tr><th>Steps in B</th><th>iPhone, read off the drawings</th><th>Mac, counted by driving it</th><th>Budget</th></tr>
@@ -138,7 +152,7 @@
 <h2 id="pick">What I'd pick</h2>
 <p><b>B.</b> You said you look up single songs to play next, and in B that's one page with one line: type, Return. The same motion fills a playlist, and the queue page shows your order with the line standing where Add to Queue lands. On the phone it's the only design here that keeps the end of the playlist in view while you search.</p>
 <p>A is the safer shape and better when you want to see everything at once on a big screen. Its price is that the playlist, the thing you're making, gets the smallest list in the window.</p>
-<p>What I'd test first in B is the jump of the line when you click into it, and whether four rows of the playlist above it are enough when you're arranging as well as adding. If four is too few, the split can become a divider you drag.</p>
+<p>You chose B on 29 December 2026, with the split turned round: two thirds for the playlist while you search, the full page when you don't. The iPad was redrawn after that.</p>
 
 </div>
 <script src="concepts.data.js"></script>

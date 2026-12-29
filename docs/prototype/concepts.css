@@ -168,7 +168,7 @@ body.only .page{padding:20px;max-width:none;display:flex;flex-wrap:wrap;gap:24px
 .hc b{font-size:24px;overflow:hidden;text-overflow:ellipsis}
 .hc span{color:var(--ink2)}
 .scr input.name{font-size:44px;line-height:1.1;width:100%;margin:14px 0 8px}
-.upper{flex:0 1 auto;margin:0 -8px;transition:max-height .22s ease}
+.upper{flex:0 0 auto;margin:0 -8px;transition:max-height .22s ease}
 .lower{flex:1 1 0;margin:0 -8px;padding:4px 0 10px}
 .line{flex:none;display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:0 12px;align-items:center;height:52px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .line svg{width:14px;height:14px;margin-left:auto;color:var(--ink2)}
@@ -428,3 +428,30 @@ body.only .page{padding:20px;max-width:none;display:flex;flex-wrap:wrap;gap:24px
 .pad .pline{margin:4px 0}
 
 @media (prefers-reduced-motion:reduce){.fresh,.li.fresh,.toast{animation:none}.scr *{scroll-behavior:auto!important}}
+
+/* iPad, second drawing: the Mac's page and its right column, by touch */
+.pad.S{grid-template:30px minmax(0,1fr) / minmax(0,1fr) 400px;position:relative;overflow:hidden}
+.pad.S.type{grid-template-rows:30px minmax(0,1fr) auto}
+.pad.S.tall{width:834px;height:1194px;grid-template-columns:minmax(0,1fr)}
+.pad.S.tall.type{grid-template-rows:30px minmax(0,2fr) minmax(0,1fr) auto}
+.pad.S .col{padding:0 20px}
+.pad.S .col .ptb{padding:0 8px}
+.pad.S h5{margin:2px 20px 8px;font-size:40px;line-height:1.02}
+.pad.S .pmeta{margin-bottom:2px;color:var(--ink2)}
+.pact{display:flex;align-items:center;gap:10px;padding:0 20px 8px 0}
+.pact .pmeta{flex:1}
+.pact .pbtn{height:40px;font-size:15px}
+.rcol{display:grid;grid-template-rows:auto minmax(0,1fr);border-left:1px solid var(--line);min-height:0;min-width:0}
+.pnow{padding:12px 20px 8px;border-bottom:1px solid var(--line)}
+.pnow>div{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;align-items:center;margin-bottom:12px}
+.pnow h4{margin:0 0 4px;font-size:23px;line-height:1.1}
+.pnow p{margin:0;color:var(--ink2);font-size:15px;line-height:1.35}
+.find{padding:9px 16px 4px}
+.find p{display:flex;justify-content:space-between;margin:10px 6px 4px;color:var(--ink2);font-size:14px}
+.pad .kb{grid-column:1/-1}
+.under{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);padding:0 20px}
+.over2{position:absolute;left:50%;bottom:22px;width:480px;transform:translateX(-50%)}
+.pad.S.tall .over2 .mini{margin:0}
+.fd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.pad .kb div span{max-width:none}
+.pad .pline .n2{white-space:nowrap}
