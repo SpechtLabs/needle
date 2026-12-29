@@ -146,6 +146,39 @@ import XCTest
         text("Now Playing").tap(); see("Playing from"); picture("across-player")
     }
 
+    /// Puts both widgets on the simulator's home screen and presses play in one.
+    func testWidgets() {
+        launch("-open", "playlist:Sunday"); see("8 songs"); sleep(2)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home); sleep(1)
+        func button(_ names: String...) -> XCUIElement { home.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch }
+        for (page, name) in ["Now Playing", "Playlists"].enumerated() {
+            let shown = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@", page == 0 ? "Next Song" : "Play Drive to the Coast")).firstMatch
+            if shown.waitForExistence(timeout: 2) { continue }
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 1.6)
+            let edit = button("Edit"); XCTAssertTrue(edit.waitForExistence(timeout: 5)); edit.tap()
+            let add = button("Add Widget"); XCTAssertTrue(add.waitForExistence(timeout: 5)); add.tap()
+            let field = home.searchFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); field.typeText("needle"); sleep(2)
+            picture("widget-search")
+            let app = home.cells.matching(NSPredicate(format: "label CONTAINS[c] 'needle'")).firstMatch
+            if app.waitForExistence(timeout: 4) { app.tap() } else { home.staticTexts["needle"].firstMatch.tap() }
+            sleep(2)
+            // Now Playing small, medium; Playlists medium, large.
+            for _ in 0..<(page == 0 ? 1 : 2) { home.swipeLeft(); sleep(1) }
+            picture("widget-pick-\(page)")
+            let put = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch
+            XCTAssertTrue(put.waitForExistence(timeout: 5), "no button for \(name)"); put.tap(); sleep(1)
+            let done = button("Done"); if done.waitForExistence(timeout: 3) { done.tap() }
+            sleep(2)
+        }
+        picture("widgets")
+        let play = home.buttons["Play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 6)); play.tap()
+        XCTAssertTrue(home.buttons["Pause"].firstMatch.waitForExistence(timeout: 10), "the widget still says play")
+        picture("widgets-playing")
+        home.buttons["Pause"].firstMatch.tap()
+    }
+
     func testLargeText() {
         launch("-open", "playlist:Sunday", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         see("8 songs"); picture("large")

@@ -28,6 +28,33 @@ import SwiftUI
     private(set) var isDemo = false
     let place = Place()
     @ObservationIgnored private var mock: MockNavidrome?
+    @ObservationIgnored private var feed: WidgetFeed?
+
+    init() {
+        // A widget can start needle in the background, where no window asks for the model.
+        Remote.act = { [weak self] wish in
+            guard let self else { return }
+            Task { await self.start() }
+            for _ in 0..<200 where self.model?.isRestored != true { try? await Task.sleep(for: .milliseconds(50)) }
+            await self.feed?.act(wish)
+        }
+    }
+
+    /// From a widget: the player, or a playlist by its id.
+    func open(_ u: URL) {
+        guard u.scheme == "needle", let model else { return }
+        if u.host() == "player" { place.open(.nowPlaying); return }
+        let id = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
+        if u.host() == "playlist", let id, model.playlists.contains(where: { $0.id == id }) { place.open(.playlist(id)) }
+    }
+
+    /// The demo's invented songs stay out of real widgets; only the simulator shows them.
+    private func feedWidgets(_ m: AppModel) {
+        #if !targetEnvironment(simulator)
+        if isDemo, !UserDefaults.standard.bool(forKey: "feed") { feed = nil; return }
+        #endif
+        let f = WidgetFeed(m); feed = f; run { await f.write() }
+    }
 
     func start() async {
         guard model == nil else { return }
@@ -36,7 +63,7 @@ import SwiftUI
             let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appending(path: "needle")
             // Playlists somebody makes here go to the server. Everything else there stays as it is.
             let m = try AppModel(folder: folder, access: .playlists)
-            place.model = m; model = m; await m.start()
+            place.model = m; model = m; feedWidgets(m); await m.start()
             place.begin(first(m))
         } catch { problem = "needle can't write to its folder: \(error.localizedDescription)" }
     }
@@ -53,7 +80,7 @@ import SwiftUI
         do {
             let server = MockNavidrome(signIn: .proxy), folder = FileManager.default.temporaryDirectory.appending(path: "needle-demo-\(UUID().uuidString)")
             let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), system: !Staging.isOn, access: .playlists)
-            place.model = m; mock = server; isDemo = true; model = m
+            place.model = m; mock = server; isDemo = true; model = m; feedWidgets(m)
             await m.start()
             problem = await m.use(Server(address: try await server.start()), secret: nil)
             place.begin(first(m))
@@ -78,5 +105,6 @@ struct Root: View {
         }
         .modifier(Staging.Look())
         .task { await stage.start() }
+        .onOpenURL { stage.open($0) }
     }
 }

@@ -13,6 +13,7 @@
 		A10000000000000000000063 /* Storage in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000043 /* Storage */; };
 		A10000000000000000000064 /* Library in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000044 /* Library */; };
 		A10000000000000000000065 /* MockServer in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000045 /* MockServer */; };
+		A100000000000000000000A0 /* NeedleWidgets.appex in Embed */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A1 /* NeedleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -23,11 +24,33 @@
 			remoteGlobalIDString = A10000000000000000000007;
 			remoteInfo = needle;
 		};
+		A100000000000000000000A2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A100000000000000000000A3;
+			remoteInfo = NeedleWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A100000000000000000000A4 /* Embed */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A100000000000000000000A0 /* NeedleWidgets.appex in Embed */,
+			);
+			name = Embed;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* needle.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = needle.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000081 /* TouchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TouchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A100000000000000000000A1 /* NeedleWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NeedleWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -39,6 +62,16 @@
 		A10000000000000000000082 /* TouchTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = TouchTests;
+			sourceTree = "<group>";
+		};
+		A100000000000000000000A5 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A100000000000000000000A6 /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -64,6 +97,8 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000003 /* needle */,
+				A100000000000000000000A5 /* Shared */,
+				A100000000000000000000A6 /* Widgets */,
 				A10000000000000000000082 /* TouchTests */,
 				A10000000000000000000006 /* Products */,
 			);
@@ -74,6 +109,7 @@
 			children = (
 				A10000000000000000000002 /* needle.app */,
 				A10000000000000000000081 /* TouchTests.xctest */,
+				A100000000000000000000A1 /* NeedleWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -88,13 +124,16 @@
 				A10000000000000000000009 /* Sources */,
 				A10000000000000000000004 /* Frameworks */,
 				A10000000000000000000010 /* Resources */,
+				A100000000000000000000A4 /* Embed */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A100000000000000000000A7 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000003 /* needle */,
+				A100000000000000000000A5 /* Shared */,
 			);
 			name = needle;
 			packageProductDependencies = (
@@ -128,6 +167,25 @@
 			productReference = A10000000000000000000081 /* TouchTests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A100000000000000000000A3 /* NeedleWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A100000000000000000000A8;
+			buildPhases = (
+				A100000000000000000000A9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A100000000000000000000A5 /* Shared */,
+				A100000000000000000000A6 /* Widgets */,
+			);
+			name = NeedleWidgets;
+			productName = NeedleWidgets;
+			productReference = A100000000000000000000A1 /* NeedleWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -156,6 +214,7 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000007 /* needle */,
+				A100000000000000000000A3 /* NeedleWidgets */,
 				A10000000000000000000083 /* TouchTests */,
 			);
 		};
@@ -186,6 +245,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A100000000000000000000A9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -193,6 +259,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000007 /* needle */;
 			targetProxy = A10000000000000000000080 /* PBXContainerItemProxy */;
+		};
+		A100000000000000000000A7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A100000000000000000000A3 /* NeedleWidgets */;
+			targetProxy = A100000000000000000000A2 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -251,6 +322,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Support/needle-ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Support/needle-debug.entitlements";
 			};
 			name = Debug;
@@ -284,6 +356,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Support/needle-ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Support/needle.entitlements";
 			};
 			name = Release;
@@ -320,6 +393,60 @@
 			};
 			name = Release;
 		};
+		A100000000000000000000B0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Support/needle-ios.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Support/Widgets-mac.entitlements";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Support/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = needle;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle.widgets";
+				PRODUCT_NAME = NeedleWidgets;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A100000000000000000000B1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Support/needle-ios.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Support/Widgets-mac.entitlements";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Support/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = needle;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle.widgets";
+				PRODUCT_NAME = NeedleWidgets;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -346,6 +473,15 @@
 			buildConfigurations = (
 				A10000000000000000000087 /* Debug */,
 				A10000000000000000000088 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A100000000000000000000A8 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100000000000000000000B0 /* Debug */,
+				A100000000000000000000B1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
