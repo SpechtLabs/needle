@@ -59,3 +59,7 @@ A 32-bit float holds a 24-bit sample exactly, so the path stays lossless up to t
 - What leaves the loudspeaker or a converter. That needs a recording device or the system's permission to record audio.
 - AirPlay, Bluetooth, CarPlay, USB converters, and a real phone.
 - 96 kHz music from the real library. It has none; its highest is 48 kHz at 24 bit.
+
+## Vorbis, and files the system can't read
+
+macOS 26 decodes Ogg Vorbis. The number of samples is right, but its decoder leaves out the first 128 (3 ms at 44.1 kHz), measured against ffmpeg's. So Vorbis albums aren't quite gapless on the Mac. A copy from the server would encode the sound a second time, which costs more than it mends. iOS 26 refuses the file with `dta?` (tried in the simulator on 2026-12-29), while Opus and MP3 open. needle therefore asks the server for an Opus copy on iPhone and iPad. APE, WMA, WavPack and DSD files get one everywhere.

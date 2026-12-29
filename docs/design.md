@@ -105,3 +105,7 @@ One line under the transport says what's playing: "FLAC, 44.1 kHz, 16 bit, as it
 ## What needle leaves out
 
 No equaliser, visualiser, lyrics, social features or radio, and no home page that wants something from you. On the server it writes playlists and nothing else.
+
+## Widgets
+
+"Now Playing" takes the colour of the sleeve's edge, as the player does, and has play and next. "Playlists" shows the ones put on last; its button plays one, a tap on the name opens it. The app writes what they show, so a widget never talks to the server and knows neither its address nor a key.

@@ -4,10 +4,10 @@ needle is a music player for Mac, iPhone and iPad that plays from a Navidrome se
 
 ## Works
 
-Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs 108 tests in about 20 seconds; the package also builds for the iOS simulator.
+Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs its tests in about 20 seconds; the package also builds for the iOS simulator.
 
 - `OpenSubsonic`: the client. Three ways to sign in. Read only unless told otherwise: every call that writes throws before a request leaves.
-- `Storage`: songs as files that can be read while they arrive. Resumes after a break, keeps what was asked for, trims the rest to a limit.
+- `Storage`: songs as files that can be read while they arrive. Resumes after a break, keeps what was asked for, trims the rest to a limit. On iPhone and iPad the system's own transfers bring kept songs, so they go on when needle is suspended or ended.
 - `Playback`: decoding, the gapless player, and the choice of quality. Tested sample by sample across song joins, through breaks, offline, and with the system's renderer (silent).
 - `Library`: catalogue on the device, search without a server, covers, listening history, and what to load by itself.
 - `AppCore`: ties it together. The queue (current song, songs added by hand, rest of the playlist or album), playlists, session restore, lock screen, output device, the sound path. No views.
@@ -22,7 +22,7 @@ Everything below is in `Core/`, a Swift package without third-party code. `mise 
 
 `mise run app:mac` builds it. The design is Set list, described in `docs/design.md`.
 
-- Pages for playlists, Up next, search, songs, albums, artists, one album and one artist. A new playlist starts with its name.
+- Pages for playlists, the queue, search, songs, albums, artists, one album and one artist. A new playlist starts with its name.
 - The line under a playlist and the queue, with every key in the design's table, undo, listening into a song, and suggestions.
 - Checked in the demo with invented music: pictures of each page in light and dark, and key events sent through the app's own event queue. Those covered typing with a space, Return, Command-Return, Shift-Return, Option-Return, Option-Space, Shift-Down, Escape, Command-Z, Command-F and Command-L.
 
@@ -36,13 +36,29 @@ Staging for pictures: `needle -demo YES -open "playlist:Sunday" -do "type:salt;e
 
 ### Now Playing
 
-The full-window player is on all three. Escape on the Mac was checked with a key event.
+The full-window player is on all three. On the Mac it closes with Escape, also in full screen, and the corner buttons fade while music plays.
+
+### Volume and output
+
+On the Mac needle has its own volume, and can play on another output than the rest of the Mac. On iPhone and iPad the player shows the device's volume. AirPlay is a button on all three.
+
+### Widgets
+
+"Now Playing" (small, medium, and the lock screen on iPhone and iPad) and "Playlists" (medium, large). `testWidgets` puts both on the simulators' home screens and presses play in one. On the Mac they build, the system lists them, and the app can write their data; nobody has looked at one there yet.
+
+### Songs that arrive without the app
+
+Checked on `needle-iPhone` against `playback-proof serve`, the invented server as a process of its own: needle was killed with two songs on their way, the system fetched on, and the next start took in four finished songs without fetching any twice.
+
+### Formats
+
+The Mac decodes Vorbis, though 3 ms go missing at the start of each song. iOS doesn't open the file (tried in the simulator), so there the server makes an Opus copy and the sound line says why. The same goes for formats neither reads, such as APE and WMA.
 
 ## Good to know
 
 - Simulators `needle-iPhone` and `needle-iPad` belong to this project. SM-iPhone and SM-iPad don't: leave them alone.
 - The real server is read only: no scrobbles, stars, ratings or play reports. The app may write the playlists somebody makes in it; tests never write there.
-- Nothing is published or pushed.
+- Nothing is published or pushed. The app has no icon yet.
 
 ## Untested
 
@@ -50,12 +66,14 @@ On the Mac: VoiceOver, typing Japanese, and a library as large as the real one o
 
 On iPhone and iPad: VoiceOver, a hardware keyboard, dragging songs between columns, and any real device.
 
-Tested with the real pointer on the Mac: moving songs in a playlist and in the queue, dropping a song on a playlist in the sidebar, and the full-screen player with Escape. The controls fading while music plays in full screen hasn't been watched yet.
+Tested with the real pointer on the Mac: moving songs in a playlist and in the queue, dropping a song on a playlist in the sidebar, and the full-screen player with Escape. Moving songs by their handles crashed the iPhone app until 2026-12-29; the row's identity depended on its position.
 
 Suggestions from a real model. The answers in tests and pictures are prepared ones. Apple's model has never run either, because Apple Intelligence is off on this Mac. `NEEDLE_MODEL_KEY=<key> swift test --filter aRealModel` asks Claude with the invented library.
 
 Writing playlists to a real Navidrome. Only the mock has seen it, and the mock follows my reading of the API.
 
-AirPlay, Bluetooth, CarPlay, USB converters, real mobile networks, a real phone. What leaves the loudspeaker was never recorded.
+A widget on a real Mac desktop, the lock screen widgets, choosing another output, the device volume on a real phone, and swiping needle away during a download.
+
+AirPlay, Bluetooth, USB converters, real mobile networks, a real phone. What leaves the loudspeaker was never recorded.
 
 Written but never run: switching the Mac's output to the song's sample rate, the keychain, and everything on the lock screen. Tests leave those off.
