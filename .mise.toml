@@ -23,6 +23,16 @@ description = "Measure what AVFoundation does with FLAC (see docs/playback.md)"
 dir = "Core"
 run = "for part in files avplayer avplayer-precise engine renderer; do swift run playback-proof $part; done"
 
+[tasks."app:mac"]
+description = "Build the Mac app, signed for this Mac only"
+dir = "App"
+run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'platform=macOS,arch=arm64' -derivedDataPath ../DerivedData/mac -quiet build"
+
+[tasks."app:ios"]
+description = "Build the iPhone and iPad app for the simulator"
+dir = "App"
+run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'generic/platform=iOS Simulator' -derivedDataPath ../DerivedData/ios -quiet build ARCHS=arm64"
+
 [tasks.docs-lint]
 description = "Lint the documentation"
 run = "markdownlint-cli2 'docs/**/*.md' '*.md'"
