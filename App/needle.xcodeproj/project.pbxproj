@@ -308,6 +308,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = KY9PJFKQ58;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -343,6 +344,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = KY9PJFKQ58;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -409,6 +411,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = KY9PJFKQ58;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Support/needle-ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Support/Widgets-mac.entitlements";
 				CURRENT_PROJECT_VERSION = 1;
@@ -437,6 +440,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = KY9PJFKQ58;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Support/needle-ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Support/Widgets-mac.entitlements";
 				CURRENT_PROJECT_VERSION = 1;
