@@ -4,6 +4,8 @@ import Foundation
 public actor Client {
     public enum Access: Sendable, Hashable {
         case readOnly
+        /// May create, change and delete playlists, and nothing else.
+        case playlists
         case readWrite
     }
 
@@ -19,7 +21,7 @@ public actor Client {
     private let session: URLSession
     private var knownExtensions: [ServerExtension]?
 
-    /// Writing calls throw `ClientError.readOnly` unless `access` is `.readWrite`.
+    /// Writing calls throw `ClientError.readOnly` unless `access` allows them.
     public init(server: URL, credentials: Credentials = .none, access: Access = .readOnly, session: URLSession? = nil) {
         // A name and password written into the address would otherwise travel on into every URL.
         var parts = URLComponents(url: server, resolvingAgainstBaseURL: true)
@@ -151,7 +153,7 @@ public actor Client {
     func remember(_ extensions: [ServerExtension]) { knownExtensions = extensions }
 
     /// Throws before anything is sent when the client may only read.
-    func requireWrite() throws {
-        guard access == .readWrite else { throw ClientError.readOnly }
+    func requireWrite(playlists: Bool = false) throws {
+        guard access == .readWrite || playlists && access == .playlists else { throw ClientError.readOnly }
     }
 }

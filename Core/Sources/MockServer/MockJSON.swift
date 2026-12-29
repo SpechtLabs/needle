@@ -22,7 +22,7 @@ extension MockNavidrome {
         return r
     }
 
-    static func time(_ date: Date) -> String { date.formatted(.iso8601) }
+    static func time(_ date: Date) -> String { date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
 
     private static func sortName(_ name: String) -> String {
         var n = name.lowercased()

@@ -38,8 +38,9 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
 
     init() async throws { server = Server(address: try await mock.start(), signIn: .password, user: "demo") }
 
-    func open() async throws -> AppModel {
-        let m = try AppModel(folder: folder, output: SilentOutput(), network: network, secrets: secrets, system: false)
+    /// Another folder is another device.
+    func open(_ other: URL? = nil) async throws -> AppModel {
+        let m = try AppModel(folder: other ?? folder, output: SilentOutput(), network: network, secrets: secrets, system: false, access: .playlists)
         await m.start()
         return m
     }
@@ -197,22 +198,101 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(again.queue.added.map(\.songID) == [songs[0].id] && again.queue.source?.kind == .album && again.recent.map(\.kind) == [.album, .playlist])
     }
 
-    @Test func ownPlaylistsStayHere() async throws {
+    @Test func playlistsLiveOnTheServer() async throws {
         let b = try await Bench(), m = try await b.signedIn()
-        let songs = m.catalogue.albums[0].songs, theirs = m.playlists.count
+        let songs = m.catalogue.albums[0].songs, before = b.mock.playlists.count
+        func there(_ name: String) -> [String]? { b.mock.playlists.first { $0.name == name }?.songIDs }
         let p = m.makePlaylist("Kitchen", [songs[0]])
         m.add([songs[1], songs[2]], to: p.id)
-        m.changePlaylist(p.id) { $0.songIDs.swapAt(0, 2) }
-        #expect(m.playlists.count == theirs + 1 && m.songs(m.playlists[0]).map(\.id) == [songs[2], songs[1], songs[0]].map(\.id))
-        // The server's playlists can't be changed, and the server hears nothing of ours.
-        let other = try #require(m.playlists.last); m.add([songs[0]], to: other.id)
-        #expect(m.playlists.last == other && b.mock.playlists.count == theirs)
-        await m.keep(QueueSource(.playlist, id: p.id, title: p.name))
+        #expect(m.playlists.first?.isWaiting == true && m.songs(m.playlists[0]).count == 3)
+        #expect(await soon { there("Kitchen") == songs.prefix(3).map(\.id) && m.playlists[0].isWaiting == false })
+        #expect(m.playlists[0].id == p.id && b.mock.playlists.count == before + 1)
+        m.changePlaylist(p.id) { $0.songIDs.swapAt(0, 2); $0.name = "Kitchen, late" }
+        #expect(await soon { there("Kitchen, late") == [2, 1, 0].map { songs[$0].id } })
+        // Hundreds of songs, some twice, and none at all.
+        let many = (0..<600).map { songs[$0 % songs.count].id }
+        m.changePlaylist(p.id) { $0.songIDs = many }
+        #expect(await soon { there("Kitchen, late") == many })
+        m.changePlaylist(p.id) { $0.songIDs = [] }
+        #expect(await soon { there("Kitchen, late") == [] })
+        m.changePlaylist(p.id) { $0.songIDs = [songs[0].id] }
+        await m.keep(QueueSource(.playlist, id: p.id, title: ""))
         #expect(await soon { m.presence(QueueSource(.playlist, id: p.id, title: "")) == .kept })
+
+        // Without a connection everything works, and arrives later.
+        #expect(await soon { !m.playlists[0].isWaiting })
+        b.mock.setReachable(false); await m.refresh()
+        m.add([songs[4]], to: p.id); let q = m.makePlaylist("On the train", [songs[5]])
+        #expect(m.playlists.count { $0.isWaiting } == 2)
         await m.flush(); m.stop()
         let again = try await b.open()
-        #expect(again.playlists.first?.name == "Kitchen" && again.playlists.first?.songIDs.count == 3)
-        await again.deletePlaylist(p.id); #expect(again.playlists.count == theirs && again.kept.isEmpty)
+        #expect(again.playlists.count { $0.isWaiting } == 2 && again.playlists.first?.id == q.id)
+        b.mock.setReachable(true); await again.refresh()
+        #expect(there("Kitchen, late") == [songs[0].id, songs[4].id] && there("On the train") == [songs[5].id])
+        #expect(!again.playlists.contains { $0.isWaiting })
+        await again.deletePlaylist(p.id); await again.deletePlaylist(q.id)
+        #expect(await soon { b.mock.playlists.count == before } && again.kept.isEmpty && again.playlists.count == before)
+        again.stop()
+    }
+
+    @Test func twoDevicesChangeOnePlaylist() async throws {
+        let b = try await Bench(), phone = try await b.signedIn(), songs = phone.catalogue.albums[0].songs.map(\.id)
+        let id = phone.makePlaylist("Both").id; phone.changePlaylist(id) { $0.songIDs = Array(songs[0..<3]) }
+        await phone.syncPlaylists()
+        let mac = try await b.open(b.folder.appending(path: "mac")); #expect(await mac.use(b.server, secret: "demo") == nil)
+        let other = try #require(mac.playlists.first { $0.name == "Both" }).id
+        #expect(mac.playlists.first { $0.id == other }?.songIDs == Array(songs[0..<3]))
+        phone.changePlaylist(id) { $0.songIDs = [songs[1], songs[0], songs[2], songs[3]] }
+        mac.changePlaylist(other) { $0.songIDs = [songs[0], songs[4], songs[1]] }
+        await phone.syncPlaylists(); await mac.syncPlaylists(); await phone.syncPlaylists()
+        let end = phone.playlists.first { $0.id == id }?.songIDs
+        #expect(end == mac.playlists.first { $0.id == other }?.songIDs && Set(end ?? []) == Set([0, 1, 3, 4].map { songs[$0] }) && end?.count == 4)
+        // Deleted there while it's changed here: the change isn't lost. Deleted there and untouched here: gone.
+        await mac.deletePlaylist(other); phone.changePlaylist(id) { $0.songIDs.removeLast() }
+        await mac.syncPlaylists(); #expect(!b.mock.playlists.contains { $0.name == "Both" })
+        await phone.syncPlaylists(); await mac.syncPlaylists()
+        #expect(b.mock.playlists.count { $0.name == "Both" } == 1 && phone.playlists.contains { $0.id == id })
+        await phone.deletePlaylist(id); await phone.syncPlaylists(); await mac.syncPlaylists()
+        #expect(!mac.playlists.contains { $0.name == "Both" })
+        phone.stop(); mac.stop()
+    }
+
+    @Test func anAnswerThatNeverCameIsntSomebodyElsesChange() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), songs = m.catalogue.albums[0].songs.map(\.id)
+        let id = m.makePlaylist("Tunnel").id; m.changePlaylist(id) { $0.songIDs = Array(songs[0..<3]) }
+        await m.syncPlaylists()
+        // The server took a change, and the answer got lost.
+        let there = try #require(m.allPlaylists.first { $0.id == id }?.server?.id), writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .playlists)
+        try await writer.replacePlaylist(id: there, songIDs: [songs[2], songs[4]])
+        let i = try #require(m.allPlaylists.firstIndex { $0.id == id }); m.allPlaylists[i].sent = .init(id: there, name: "Tunnel", songIDs: [songs[2], songs[4]], changed: nil)
+        m.changePlaylist(id) { $0.songIDs = [] }
+        await m.syncPlaylists()
+        #expect(b.mock.playlists.first { $0.id == there }?.songIDs == [])
+        // The same for a new one: it isn't made twice.
+        let new = m.makePlaylist("Tunnel two").id; _ = try await writer.createPlaylist(name: "Tunnel two", songIDs: [songs[0]])
+        m.changePlaylist(new) { $0.songIDs = [songs[0], songs[1]]; $0.wasSent = true }
+        await m.syncPlaylists()
+        #expect(b.mock.playlists.filter { $0.name == "Tunnel two" }.map(\.songIDs) == [[songs[0], songs[1]]])
+        m.stop()
+    }
+
+    @Test func mergingPlaylists() {
+        func m(_ b: String, _ mine: String, _ theirs: String) -> String { SavedPlaylist.merge(base: b.map(String.init), mine: mine.map(String.init), theirs: theirs.map(String.init)).joined() }
+        #expect(m("abc", "abc", "cx") == "cx" && m("abc", "ba", "abc") == "ba" && m("abc", "abd", "abd") == "abd")
+        #expect(m("abc", "cba", "axbc") == "cbax")
+        #expect(m("abc", "abcy", "ab") == "aby")
+        #expect(m("abc", "abcy", "xabc") == "xabcy")
+        #expect(m("abc", "abcn", "abcn") == "abcn" && m("abc", "nabc", "abcnz") == "nzabc")
+        #expect(m("aba", "abac", "ab") == "abc" && m("", "ab", "cd") == "cdab")
+    }
+
+    @Test func withoutAccessNothingIsWritten() async throws {
+        let b = try await Bench(), before = b.mock.playlists
+        let m = try AppModel(folder: b.folder, output: SilentOutput(), network: b.network, secrets: b.secrets, system: false)
+        await m.start(); #expect(await m.use(b.server, secret: "demo") == nil)
+        m.makePlaylist("Here only"); await m.deletePlaylist(m.playlists[1].id); await m.syncPlaylists()
+        #expect(b.mock.playlists == before && m.playlists.first?.isWaiting == true)
+        m.stop()
     }
 
     @Test func addressesAsPeopleTypeThem() {

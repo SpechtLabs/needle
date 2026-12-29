@@ -5,12 +5,6 @@ import OpenSubsonic
 import Playback
 import Storage
 
-public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
-    public var id: String, name: String, songIDs: [String], changed: Date?
-    /// Made in needle and only on this device. The server's playlists can't be changed from here.
-    public var isOwn = false
-}
-
 /// The app without its looks: what's in the library, what plays, what's on this device, and whether the server answers.
 @MainActor @Observable public final class AppModel {
     public enum Connection: Equatable, Sendable {
@@ -46,10 +40,8 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     public private(set) var space: (kept: Int, cached: Int) = (0, 0)
     public private(set) var isOffline = false
     public private(set) var prefersOffline = false
-    /// The server's playlists, kept here as well so that they're there without it.
-    private var serverPlaylists: [SavedPlaylist] = []
-    private var ownPlaylists: [SavedPlaylist] = []
-    public var playlists: [SavedPlaylist] { ownPlaylists + serverPlaylists }
+    /// All of them, also deleted ones the server hasn't heard of yet.
+    var allPlaylists: [SavedPlaylist] = []
 
     public let covers: CoverStore
     public let network: NetworkWatch
@@ -64,9 +56,12 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     @ObservationIgnored private let settingsFile: Keeper<Settings>
     @ObservationIgnored private let historyFile: Keeper<History>
     @ObservationIgnored private let keptFile: Keeper<[String]>
-    @ObservationIgnored private let playlistsFile: Keeper<[SavedPlaylist]>
+    @ObservationIgnored let playlistsFile: Keeper<[SavedPlaylist]>
     @ObservationIgnored private let sessionFile: Keeper<Session>
-    @ObservationIgnored private let ownFile: Keeper<[SavedPlaylist]>
+    @ObservationIgnored private let access: Client.Access
+    @ObservationIgnored var isSyncing = false
+    @ObservationIgnored var syncsAgain = false
+    @ObservationIgnored var sending: Task<Void, Never>?
     @ObservationIgnored private let recentFile: Keeper<[QueueSource]>
     @ObservationIgnored private let shared: Shared
     @ObservationIgnored private var work: [Task<Void, Never>] = []
@@ -93,12 +88,12 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     }
 
     /// `folder` holds everything needle remembers. Without `system` nothing appears on the lock screen and the output
-    /// device is left alone; tests and demos run like that.
-    public init(folder: URL, output: AudioOutput = RendererOutput(), network: NetworkWatch = NetworkWatch(), secrets: SecretStore = Keychain(), system wantsSystem: Bool = true) throws {
+    /// device is left alone; tests and demos run like that. Without `access` nothing on the server can be changed.
+    public init(folder: URL, output: AudioOutput = RendererOutput(), network: NetworkWatch = NetworkWatch(), secrets: SecretStore = Keychain(), system wantsSystem: Bool = true, access: Client.Access = .readOnly) throws {
+        self.access = access
         settingsFile = Keeper(folder.appending(path: "settings.json")); historyFile = Keeper(folder.appending(path: "history.json"))
         keptFile = Keeper(folder.appending(path: "kept.json")); sessionFile = Keeper(folder.appending(path: "session.json"))
-        playlistsFile = Keeper(folder.appending(path: "playlists.json")); serverPlaylists = playlistsFile.load() ?? []
-        ownFile = Keeper(folder.appending(path: "own-playlists.json")); ownPlaylists = ownFile.load() ?? []
+        playlistsFile = Keeper(folder.appending(path: "playlists.json")); allPlaylists = playlistsFile.load() ?? []
         recentFile = Keeper(folder.appending(path: "recent.json")); recent = recentFile.load() ?? []
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
@@ -130,7 +125,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
         await connect()
     }
 
-    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); device?.restore() }
+    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); device?.restore() }
 
     // MARK: Server
 
@@ -138,16 +133,16 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     public func use(_ server: Server, secret: String?) async -> String? {
         do { _ = try await Client(server: server.address, credentials: server.credentials(secret)).ping() } catch { return Self.sentence(error) }
         if server.signIn != .none { secrets.set(secret, for: server) }
-        let isOther = settings.server?.address != server.address
+        let isOther = settings.server?.address != server.address || settings.server?.user != server.user
         change { $0.server = server }
-        if isOther { await clearQueue(); serverPlaylists = []; ownPlaylists = []; recent = []; kept = []; await ownFile.save([]); await recentFile.save([]); await saveKept(); catalogue = Catalogue() }
+        if isOther { await clearQueue(); allPlaylists = []; await playlistsFile.save([]); recent = []; kept = []; await recentFile.save([]); await saveKept(); catalogue = Catalogue() }
         await connect(secret: secret)
         return nil
     }
 
     public func connect(secret: String? = nil) async {
         guard let s = settings.server else { connection = .noServer; return }
-        let c = Client(server: s.address, credentials: s.credentials(secret ?? (s.signIn == .none ? nil : secrets.secret(for: s))))
+        let c = Client(server: s.address, credentials: s.credentials(secret ?? (s.signIn == .none ? nil : secrets.secret(for: s))), access: access)
         client = c; source.set(c)
         await refresh()
     }
@@ -159,7 +154,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
         do {
             let new = try await catalogues.refresh(from: client, current: catalogue, force: force) { done, of in Task { @MainActor [weak self] in self?.progress = done < of ? (done, of) : nil } }
             if let new { catalogue = new }
-            await readPlaylists(client)
+            await syncPlaylists()
             connection = .connected; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
             await loadByItself()
         } catch {
@@ -172,39 +167,6 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
         }
         isOffline = network.state.kind == .none
     }
-
-    private func readPlaylists(_ client: Client) async {
-        guard let all = try? await client.playlists() else { return }
-        var new: [SavedPlaylist] = []
-        for p in all {
-            let old = serverPlaylists.first { $0.id == p.id }
-            if let old, old.changed == p.changed, p.changed != nil { new.append(old); continue }
-            guard let full = try? await client.playlist(id: p.id) else { if let old { new.append(old) }; continue }
-            new.append(SavedPlaylist(id: p.id, name: p.name, songIDs: full.songs.map(\.id), changed: p.changed))
-        }
-        serverPlaylists = new; await playlistsFile.save(new)
-    }
-    public func songs(_ p: SavedPlaylist) -> [Song] { p.songIDs.compactMap { catalogue.song($0) } }
-
-    // MARK: Own playlists
-
-    /// Makes a playlist on this device. Nothing is written to the server.
-    @discardableResult public func makePlaylist(_ name: String, _ songs: [Song] = []) -> SavedPlaylist {
-        let p = SavedPlaylist(id: "own-" + UUID().uuidString, name: name, songIDs: songs.map(\.id), changed: .now, isOwn: true)
-        ownPlaylists.insert(p, at: 0); saveOwn(); return p
-    }
-    public func changePlaylist(_ id: String, _ body: (inout SavedPlaylist) -> Void) {
-        guard let i = ownPlaylists.firstIndex(where: { $0.id == id }) else { return }
-        body(&ownPlaylists[i]); ownPlaylists[i].changed = .now; saveOwn()
-        if kept.contains("playlist:" + id) { Task { await loadByItself() } }
-    }
-    public func add(_ songs: [Song], to id: String) { changePlaylist(id) { $0.songIDs += songs.map(\.id) } }
-    public func deletePlaylist(_ id: String) async {
-        if let p = ownPlaylists.first(where: { $0.id == id }) { await release(QueueSource(.playlist, id: id, title: p.name)) }
-        ownPlaylists.removeAll { $0.id == id }; saveOwn()
-        recent.removeAll { $0.kind == .playlist && $0.id == id }; await recentFile.save(recent)
-    }
-    private func saveOwn() { let copy = ownPlaylists; Task { await ownFile.save(copy) } }
 
     private static func sentence(_ e: Error) -> String { (e as? ClientError)?.sentence ?? e.localizedDescription }
 
@@ -290,6 +252,11 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
         await player.play(queue.items, at: queue.index)
     }
     private func arrange() async { await player.arrange(queue.items) }
+    func forget(_ playlist: String) {
+        recent.removeAll { $0.kind == .playlist && $0.id == playlist }
+        let copy = recent
+        Task { await recentFile.save(copy) }
+    }
     private func note(_ s: QueueSource) {
         guard s.kind == .playlist || s.kind == .album else { return }
         recent.removeAll { $0.kind == s.kind && $0.id == s.id }; recent.insert(s, at: 0); recent = Array(recent.prefix(30))
@@ -409,7 +376,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
 
     /// Fetches what's kept and, on a network that costs nothing, the playlists and albums put on last. One song after
     /// the other, so the song that plays has the line to itself.
-    private func loadByItself() async {
+    func loadByItself() async {
         loading?.cancel()
         guard network.state.kind == .open, !catalogue.isEmpty else { return }
         let plan = LoadPlan(kept: kept.sorted().compactMap(source).flatMap(songs), keepAs: settings.keepsOriginals ? .original : .transcoded(settings.quality.codec, kbps: 192),
@@ -428,6 +395,6 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
         let s = await player.snapshot
         received(s)
         await sessionFile.save(Session(queue: queue.saved, position: s.position, mode: s.repeat))
-        await playlistsFile.flush(); await ownFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }

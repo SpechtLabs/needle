@@ -4,13 +4,14 @@ needle is a music player for Mac, iPhone and iPad that plays from a Navidrome se
 
 ## Works
 
-Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs 93 tests in about 20 seconds; the package also builds for the iOS simulator.
+Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs 98 tests in about 20 seconds; the package also builds for the iOS simulator.
 
 - `OpenSubsonic`: the client. Three ways to sign in. Read only unless told otherwise: every call that writes throws before a request leaves.
 - `Storage`: songs as files that can be read while they arrive. Resumes after a break, keeps what was asked for, trims the rest to a limit.
 - `Playback`: decoding, the gapless player, and the choice of quality. Tested sample by sample across song joins, through breaks, offline, and with the system's renderer (silent).
 - `Library`: catalogue on the device, search without a server, covers, listening history, and what to load by itself.
-- `AppCore`: ties it together. The queue (current song, songs added by hand, rest of the playlist or album), playlists made on this device, session restore, lock screen, output device, the sound path. No views.
+- `AppCore`: ties it together. The queue (current song, songs added by hand, rest of the playlist or album), playlists, session restore, lock screen, output device, the sound path. No views.
+- Playlists live on the server. Changes show at once, are sent when the server can be reached, and merge when two devices changed the same playlist. The app may write playlists and nothing else; the default, also for live tests, is to write nothing.
 - `MockServer`: a Navidrome with 32 invented albums (`MockNavidrome`), and the HTTP server under it that can be slow or break off.
 - `playback-proof`: the measurements in `docs/playback.md`.
 
@@ -28,10 +29,12 @@ The first design put whole albums at the centre, and the owner rejected it on 20
 ## Good to know
 
 - Simulators `needle-iPhone` and `needle-iPad` belong to this project. SM-iPhone and SM-iPad don't: leave them alone.
-- The real server is read only: no scrobbles, stars, ratings, playlists or play reports, also not from tests.
+- The real server is read only: no scrobbles, stars, ratings or play reports. The app may write the playlists somebody makes in it; tests never write there.
 - Nothing is published or pushed.
 
 ## Untested
+
+Writing playlists to a real Navidrome. Only the mock has seen it, and the mock follows my reading of the API.
 
 AirPlay, Bluetooth, CarPlay, USB converters, real mobile networks, a real phone. What leaves the loudspeaker was never recorded.
 

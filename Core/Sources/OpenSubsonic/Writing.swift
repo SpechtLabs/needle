@@ -63,14 +63,21 @@ extension Client {
     }
 
     public func createPlaylist(name: String, songIDs: [String]) async throws -> Playlist {
-        try requireWrite()
+        try requireWrite(playlists: true)
         return try await require("createPlaylist", [.init(name: "name", value: name)] + songIDs.map { .init(name: "songId", value: $0) }, key: "playlist")
+    }
+
+    /// Puts these songs in place of the ones it has. For an empty playlist use `updatePlaylist` and remove them.
+    public func replacePlaylist(id: String, songIDs: [String]) async throws {
+        try requireWrite(playlists: true)
+        guard !songIDs.isEmpty else { return }
+        try await perform("createPlaylist", [.init(name: "playlistId", value: id)] + songIDs.map { .init(name: "songId", value: $0) })
     }
 
     /// Positions in `removeIndexes` count from zero in the playlist as it was before this call.
     public func updatePlaylist(id: String, name: String? = nil, comment: String? = nil, isPublic: Bool? = nil,
                                add songIDs: [String] = [], removeIndexes: [Int] = []) async throws {
-        try requireWrite()
+        try requireWrite(playlists: true)
         var items = [URLQueryItem(name: "playlistId", value: id)]
         if let name { items.append(.init(name: "name", value: name)) }
         if let comment { items.append(.init(name: "comment", value: comment)) }
@@ -81,7 +88,7 @@ extension Client {
     }
 
     public func deletePlaylist(id: String) async throws {
-        try requireWrite()
+        try requireWrite(playlists: true)
         try await perform("deletePlaylist", [.init(name: "id", value: id)])
     }
 
