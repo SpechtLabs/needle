@@ -42,7 +42,8 @@ func whole(_ f: SongFile) async throws -> Data {
     }
 }
 
-func eventually(_ seconds: Double = 5, _ what: () async -> Bool) async -> Bool {
+/// Returns as soon as it's true. The limit is long because GitHub's machines are slow when all tests start at once.
+func eventually(_ seconds: Double = 30, _ what: () async -> Bool) async -> Bool {
     let end = ContinuousClock.now + .seconds(seconds)
     while ContinuousClock.now < end { if await what() { return true }; try? await Task.sleep(for: .milliseconds(10)) }
     return false
