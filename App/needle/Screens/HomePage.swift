@@ -196,6 +196,8 @@ private struct Feature: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: 58, height: 58)
         }
+        // As tall as the text needs, or the card ends above its own button in large text.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(18)
     }
 }

@@ -64,9 +64,10 @@ private struct PlayerBar: ViewModifier {
     var space: Namespace.ID
     var isOn: Bool
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil)) { MiniPlayer(space: space) } }
-        else { content.tabViewBottomAccessory { MiniPlayer(space: space) } }
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil)) { MiniPlayer(space: space, scheme: scheme) } }
+        else { content.tabViewBottomAccessory { MiniPlayer(space: space, scheme: scheme) } }
     }
 }
 
@@ -96,9 +97,10 @@ struct PageView: View {
 /// What plays, above the tabs. A tap opens the player.
 struct MiniPlayer: View {
     var space: Namespace.ID
+    /// The app's own. The one in here is the glass's, and that turns dark over dark covers.
+    var scheme: ColorScheme
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
-    @Environment(\.colorScheme) private var scheme
     @State private var edge: Ground?
     var body: some View {
         let known = edge ?? Grounds.of((model.preview?.song).flatMap(model.album) ?? model.currentAlbum), g = (known ?? .plain).fitting(isDark: scheme == .dark)
@@ -121,9 +123,19 @@ struct MiniPlayer: View {
         }
         .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil).padding(.leading, 12).padding(.trailing, 8)
         // In the colour of the sleeve and solid: through glass the list behind would mix with the names.
-        .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background(known == nil ? Color.side : g.color, in: .capsule)
+        .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background { Solid(color: known == nil ? Color.side : g.color).clipShape(.capsule) }
         .edge(of: (model.preview?.song).flatMap(model.album) ?? model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+/// A colour as a picture. The system mixes plain fills into its glass, and then the list shows through; pictures it leaves alone.
+private struct Solid: View {
+    var color: Color
+    @Environment(\.self) private var environment
+    var body: some View {
+        let c = color.resolve(in: environment).cgColor
+        Image(size: CGSize(width: 2, height: 2), opaque: true) { $0.fill(Path(CGRect(x: 0, y: 0, width: 2, height: 2)), with: .color(Color(cgColor: c))) }.resizable()
     }
 }
 
