@@ -74,7 +74,7 @@ The Mac decodes Vorbis, though 3 ms go missing at the start of each song. iOS do
 
 release-please keeps a pull request open with the next version and the notes, made from the commit titles. Merging it tags the release; then `.github/workflows/release.yml` builds the disk image, signs and notarizes it, adds it to the release, and writes the cask into SpechtLabs/homebrew-tap. It works like Jacket's. The version stands in `App/Version.xcconfig`, also for TestFlight.
 
-Signing needs six secrets, listed at the top of the workflow. Without them the disk image is still published, macOS asks people to allow the app in System Settings, and the tap stays as it is. Starting the workflow by hand without a tag builds a disk image from main, installs it with Homebrew on GitHub's Mac, and publishes nothing.
+Signing needs six secrets, listed at the top of the workflow. Without them the disk image is still published, macOS asks people to allow the app in System Settings, and the tap stays as it is. The tests build a disk image too, install it with Homebrew on GitHub's Mac, and keep it for a week. They use one Mac job, because GitHub drops jobs that find no free Mac within 15 minutes.
 
 `scripts/package.sh` was tried here for nobody and with a development certificate, and the packaged app started both ways. With the certificate it only started under another bundle id, because this Mac's container belongs to the unsigned builds and macOS asks before another signature may use it. Notarizing and the tap haven't run yet.
 

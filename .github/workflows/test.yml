@@ -12,18 +12,34 @@ concurrency:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 jobs:
-  core:
+  # One job on purpose: Macs are scarce, and GitHub gives up on a job that finds
+  # none for a quarter of an hour. Three jobs fail three times as often.
+  mac:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the build number counts commits
           persist-credentials: false
       - run: swift test --skip PlayerTests
         working-directory: Core
       # Against a fast clock, so they run on their own.
       - run: swift test --skip-build --filter PlayerTests
         working-directory: Core
+      - name: Build the iPhone and iPad app
+        run: xcodebuild -project needle.xcodeproj -scheme needle -destination 'generic/platform=iOS Simulator' -quiet build ARCHS=arm64
+        working-directory: App
+      # As a release would make it, signed for nobody.
+      - name: Build the Mac app and its disk image
+        run: scripts/package.sh 0.0.0
+      - name: Install and remove it with Homebrew
+        run: scripts/cask-check.sh 0.0.0 dist/needle-0.0.0.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: needle
+          path: dist/*.dmg
+          retention-days: 7
   scripts:
     runs-on: ubuntu-latest
     steps:
@@ -36,16 +52,3 @@ jobs:
       - run: mise run lint
         env:
           MISE_TASK_RUN_AUTO_INSTALL: "false"
-  apps:
-    runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        destination: ["generic/platform=iOS Simulator", "platform=macOS,arch=arm64"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: xcodebuild -project needle.xcodeproj -scheme needle -destination '${{ matrix.destination }}' -quiet build ARCHS=arm64
-        working-directory: App
