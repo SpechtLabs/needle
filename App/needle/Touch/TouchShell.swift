@@ -26,7 +26,7 @@ struct Shell: View {
             // The whole window, also while the keyboard covers a part of it.
             .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 } }
             .onChange(of: isPhone, initial: true) { place.isPhone = isPhone }
-            .fullScreenCover(isPresented: $place.showsPlayer) { PlayerPage(isDark: scheme == .dark).navigationTransition(.zoom(sourceID: "sleeve", in: space)) }
+            .fullScreenCover(isPresented: $place.showsPlayer) { PlayerStack(isDark: scheme == .dark).navigationTransition(.zoom(sourceID: "sleeve", in: space)) }
             .sheet(isPresented: Binding { place.showsQueue && !place.showsPlayer } set: { place.showsQueue = $0 }) { QueueSheet() }
             .sheet(isPresented: $place.showsSettings) { NavigationStack { SettingsPage() }.presentationSizing(.form) }
     }
@@ -50,13 +50,40 @@ private struct PhoneShell: View {
             Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryPage(shelf: place.shelf) } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
-        .modifier(PlayerBar(space: space, isOn: !isOpen)).environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.never).environment(\.rowInset, 8)
+        .modifier(PlayerBar(space: space, isOn: !isOpen)).environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.never).environment(\.rowInset, 8).environment(\.isCovered, place.showsPlayer)
         .sheet(isPresented: Binding { place.isNaming } set: { if !$0, place.isNaming { place.name("") } }) { NewPlaylistPage().padding(.top, 32).presentationDetents([.height(300), .medium]).presentationBackground(Color.page).presentationDragIndicator(.visible) }
     }
     private func stack(_ t: Place.Tab, @ViewBuilder _ root: @escaping () -> some View) -> some View {
         NavigationStack(path: Binding { place.paths[t] ?? [] } set: { place.paths[t] = $0 }) { Measured { root() }.navigationDestination(for: Page.self) { p in Measured { PageView(page: p) } } }
             .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
     }
+}
+
+/// The player with the pages opened from it. An iPad shows those in its window, and its way back knows the player.
+private struct PlayerStack: View {
+    var isDark: Bool
+    @Environment(Place.self) private var place
+    @Namespace private var space
+    var body: some View {
+        @Bindable var place = place
+        if place.isPhone {
+            NavigationStack(path: $place.playerPath) {
+                PlayerPage(isDark: isDark).toolbarVisibility(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Page.self) { p in
+                        Measured { PageView(page: p) }.environment(\.rowInset, 8).environment(\.horizontalSizeClass, .compact)
+                            // What plays stays at hand, and a tap leads straight back to it.
+                            .safeAreaInset(edge: .bottom, spacing: 0) {
+                                VStack(spacing: 0) { Toast(); if !place.isTyping { MiniPlayer(space: space, scheme: isDark ? .dark : .light).frame(height: 48).padding(.horizontal, 21).padding(.bottom, 6) } }.animation(.easeOut(duration: 0.2), value: place.message)
+                            }
+                    }
+            }
+        } else { PlayerPage(isDark: isDark) }
+    }
+}
+
+extension EnvironmentValues {
+    /// The player lies over these pages. If one of them is open there as well, the keyboard belongs to that one.
+    @Entry var isCovered = false
 }
 
 /// The song that plays, above the tabs. With nothing playing there's no empty bar where the system allows that.
@@ -105,7 +132,7 @@ struct MiniPlayer: View {
     var body: some View {
         let known = edge ?? Grounds.of((model.preview?.song).flatMap(model.album) ?? model.currentAlbum), g = (known ?? .plain).fitting(isDark: scheme == .dark)
         HStack(spacing: 10) {
-            Button { place.showsPlayer = true } label: {
+            Button { place.playerPath = []; place.showsPlayer = true } label: {
                 HStack(spacing: 10) {
                     if let s = model.preview?.song ?? model.currentSong {
                         Cover(album: model.album(of: s)).frame(width: 34, height: 34).clipShape(.rect(cornerRadius: 4)).matchedTransitionSource(id: "sleeve", in: space)

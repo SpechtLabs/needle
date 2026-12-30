@@ -53,7 +53,7 @@ struct PlayerPage: View {
         .background { ground.color.ignoresSafeArea().movesWindow() }
         .environment(\.colorScheme, ground.isDark ? .dark : .light)
         #if os(iOS)
-        .preferredColorScheme(ground.isDark ? .dark : .light)
+        .preferredColorScheme((place.playerPath.isEmpty ? ground.isDark : isDark) ? .dark : .light)
         .sheet(isPresented: Binding { place.showsQueue } set: { place.showsQueue = $0 }) { QueueSheet().preferredColorScheme(isDark ? .dark : .light) }
         #else
         .ignoresSafeArea()

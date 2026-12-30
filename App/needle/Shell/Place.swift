@@ -19,7 +19,16 @@ enum Verb { case add, next, queue, play }
     @ObservationIgnored weak var model: AppModel?
     private(set) var page = Page.home
     /// The player fills the window or the screen, above every page.
-    var showsPlayer = false { didSet { if showsPlayer { endTyping() } } }
+    var showsPlayer = false {
+        didSet {
+            guard showsPlayer != oldValue else { return }
+            // Emptied when it opens and not when it closes, or the player would flash up on the way out.
+            if showsPlayer { endTyping(); playerPath = [] }
+            follow()
+        }
+    }
+    /// On a phone the player has pages of its own: an album opened from it lies on it, and the way back leads to it.
+    var playerPath: [Page] = [] { didSet { follow() } }
     /// The queue as a sheet, where there's no column for it.
     var showsQueue = false { didSet { if showsQueue != oldValue { clear() } } }
     var showsSettings = false
@@ -64,31 +73,43 @@ enum Verb { case add, next, queue, play }
         if p == .nowPlaying { showsPlayer = true; return }
         // Over the player if that's open, and closing it leads back there.
         if isPhone, p == .upNext { showsQueue = true; return }
-        showsPlayer = false
+        let wasInPlayer = showsPlayer
         if isPhone {
             showsQueue = false; isNaming = false
+            switch p {
+            case .album, .artist, .playlist, .favorites: if wasInPlayer { if p != playerPath.last { playerPath.append(p) }; return }
+            default: break
+            }
+            showsPlayer = false
             if [.songs, .albums, .artists].contains(p) { shelf = p; tab = .library; paths[.library] = []; return }
             if p == .home || p == .playlists { tab = p == .home ? .home : .playlists; paths[tab] = []; return }
             if p == .search { tab = .search; focus() } else if p != paths[tab]?.last { paths[tab, default: []].append(p) }
             return
         }
+        showsPlayer = false
+        // The way back leads to the player again, and closing that to the page below it.
+        if wasInPlayer { back += [page, .nowPlaying]; show(p); return }
         guard p != page || isNaming else { if p == .search { focus() }; return }
         if !isNaming { back.append(page); if back.count > 50 { back.removeFirst() } }
         show(p)
     }
     /// From the sidebar: a page of its own, with nothing to go back to.
     func go(to p: Page) { open(p); if !isPhone, p != .nowPlaying { back = [] } }
-    func goBack() { if isPhone { _ = paths[tab]?.popLast() } else if let p = back.popLast() { show(p) } }
+    func goBack() { if isPhone { _ = paths[tab]?.popLast() } else if let p = back.popLast() {
+        guard p == .nowPlaying else { show(p); return }
+        if let below = back.popLast() { show(below) }
+        showsPlayer = true
+    } }
     private func show(_ p: Page) { isNaming = false; page = p; clear(); if p == .search { focus() } }
     private func clear() { text = ""; endSuggesting(); message = nil; isTyping = false }
     func begin(_ p: Page) {
-        back = []
+        back = []; showsPlayer = false
         if isPhone { isNaming = false; paths = [:]; tab = .home; if p != .home { open(p) } } else { show(p) }
     }
     /// On a phone the page is whatever lies on top.
     private func follow() {
         guard isPhone else { return }
-        let p = paths[tab]?.last ?? (tab == .search ? .search : tab == .playlists ? .playlists : .home)
+        let p = (showsPlayer ? playerPath.last : nil) ?? paths[tab]?.last ?? (tab == .search ? .search : tab == .playlists ? .playlists : .home)
         if p != page { page = p; clear() }
     }
     /// An iPad's window can become as narrow as a phone and wide again.
@@ -99,7 +120,13 @@ enum Verb { case add, next, queue, play }
     func removeSelected() { removals += 1 }
     func focus() { focusCalls += 1 }
 
-    func newPlaylist() { text = ""; endSuggesting(); message = nil; isNaming = true }
+    func newPlaylist() {
+        text = ""; endSuggesting(); message = nil
+        guard showsPlayer else { isNaming = true; return }
+        // The page that asks for the name lies below the player, so that has to be gone first.
+        showsPlayer = false; showsQueue = false
+        Task { try? await Task.sleep(for: .milliseconds(600)); isNaming = true }
+    }
     func name(_ name: String) {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let model, !n.isEmpty else { isNaming = false; return }
