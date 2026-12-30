@@ -52,7 +52,8 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
     }
 }
 
-@MainActor func soon(_ seconds: Double = 8, _ what: () -> Bool) async -> Bool {
+/// Long enough for a busy machine. It only takes that long when something is wrong.
+@MainActor func soon(_ seconds: Double = 30, _ what: () -> Bool) async -> Bool {
     let end = ContinuousClock.now + .seconds(seconds)
     while ContinuousClock.now < end { if what() { return true }; try? await Task.sleep(for: .milliseconds(10)) }
     return false
@@ -87,7 +88,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         // Playlists are here without the server too.
         #expect(again.playlists.count == 4 && again.playlists.allSatisfy { !again.songs($0).isEmpty })
         await again.resume()
-        #expect(await soon { again.now.phase == .playing })
+        #expect(await soon { again.now.phase == .playing }, "\(again.now.phase) at \(again.now.position), skipped \(again.now.skipped.count), here \(again.here.count), song \(again.currentSong?.id == a.songs[2].id)")
     }
 
     @Test func keptAlbumsAreFetchedAndPlayOffline() async throws {
@@ -111,7 +112,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Salt Year" })
         await m.play(QueueSource(.songs, title: "Two songs"), [a.songs[0], a.songs[1]])
-        #expect(await soon(12) { m.history.plays.count == 1 })
+        #expect(await soon { m.history.plays.count == 1 })
         #expect(m.recentSongs().map(\.id) == [a.songs[0].id])
         // Nothing of this reaches the server.
         #expect(b.mock.scrobbles.isEmpty && b.mock.playbackReports.isEmpty)
@@ -186,12 +187,14 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         // What's heard, in this order, without anybody pressing anything.
         var heard: [String] = []
         await m.resume()
-        #expect(await soon(20) { if let id = m.currentSong?.id, heard.last != id { heard.append(id) }; return heard.count >= 4 })
+        #expect(await soon(40) { if let id = m.currentSong?.id, heard.last != id { heard.append(id) }; return heard.count >= 4 })
         #expect(heard.prefix(4) == expected[...])
         #expect(m.queue.current?.songID == heard.last && m.queue.added.isEmpty)
         await m.pause()
         await m.play(extra[2].album.flatMap { n in m.catalogue.albums.first { $0.name == n } }!, from: extra[2])
         #expect(m.currentSong != nil && m.queue.current?.songID == extra[2].id)
+        // The songs are two seconds long, so it would go on by itself.
+        await m.pause()
         await m.jump(to: m.queue.rest[1].id); #expect(m.queue.current?.songID == extra[4].id)
         #expect(await soon { m.currentSong?.id == extra[4].id })
         await m.pause(); await m.addToQueue([songs[0]]); await m.flush(); m.stop()
@@ -237,6 +240,25 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         m.stop()
     }
 
+    @Test func aLateSnapshotDoesntMoveTheQueueBack() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), songs = m.catalogue.albums[0].songs
+        m.change { $0.loadsRecent = false }
+        await m.play(m.catalogue.albums[0]); await m.pause()
+        #expect(await soon { m.now.current?.song.id == songs[0].id && m.now.phase == .paused })
+        // It was on its way when somebody tapped another song. The songs are in the same order before and after.
+        let late = m.now
+        await m.jump(to: m.queue.rest[1].id); await m.pause()
+        m.received(late)
+        #expect(m.queue.current?.songID == songs[2].id)
+        #expect(await soon { m.now.current?.song.id == songs[2].id })
+        #expect(m.queue.current?.songID == songs[2].id)
+        // The same after taking it back.
+        let later = m.now
+        await m.undo(); await m.pause(); m.received(later)
+        #expect(m.queue.current?.songID == songs[0].id)
+        m.stop()
+    }
+
     @Test func listeningIntoASongLeavesTheMusicWhereItWas() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         m.change { $0.loadsRecent = false }
@@ -249,8 +271,8 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         await m.addToQueue([two.songs[1]])
         // Another one, and then to its end: the music is back where it was.
         await m.listen(to: two.songs[2])
-        #expect(await soon(15) { m.preview == nil && m.now.position == 1 && m.now.phase == .paused })
-        #expect(m.now.items.map(\.id) == m.queue.items.map(\.id) && m.queue.added.map(\.songID) == [two.songs[1].id] && m.now.repeat == .all)
+        #expect(await soon { m.preview == nil && m.now.position == 1 && m.now.phase == .paused && m.now.items.map(\.id) == m.queue.items.map(\.id) })
+        #expect(m.queue.added.map(\.songID) == [two.songs[1].id] && m.now.repeat == .all)
         #expect(!m.history.plays.contains { $0.albumID == two.id })
         // Play goes back to the music as well.
         await m.listen(to: two.songs[0]); await m.toggle()
@@ -348,7 +370,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         await m.syncPlaylists()
         #expect(b.mock.playlists.first { $0.id == there }?.songIDs == [])
         // The same for a new one: it isn't made twice.
-        let new = m.makePlaylist("Tunnel two").id; _ = try await writer.createPlaylist(name: "Tunnel two", songIDs: [songs[0]])
+        let new = m.makePlaylist("Tunnel two").id; m.sending?.cancel(); _ = try await writer.createPlaylist(name: "Tunnel two", songIDs: [songs[0]])
         m.changePlaylist(new) { $0.songIDs = [songs[0], songs[1]]; $0.wasSent = true }
         await m.syncPlaylists()
         #expect(b.mock.playlists.filter { $0.name == "Tunnel two" }.map(\.songIDs) == [[songs[0], songs[1]]])

@@ -36,11 +36,13 @@ public actor Player {
         public var `repeat`: Repeat = .off
         /// Songs that were passed over because they aren't here and can't be fetched.
         public var skipped: Set<UUID> = []
+        /// The last `play` or `restore` with a number that this already knows about.
+        public var request = 0
         public init() {}
         public var current: QueueItem? { index.map { items[$0] } }
         public static func == (a: Self, b: Self) -> Bool {
             a.items == b.items && a.index == b.index && a.phase == b.phase && a.position == b.position && a.at == b.at && a.rendition == b.rendition
-                && a.format == b.format && a.isLevelled == b.isLevelled && a.repeat == b.repeat && a.skipped == b.skipped
+                && a.format == b.format && a.isLevelled == b.isLevelled && a.repeat == b.repeat && a.skipped == b.skipped && a.request == b.request
         }
     }
 
@@ -105,7 +107,7 @@ public actor Player {
         let g = heard
         s.items = items; s.index = current.flatMap(index(of:)); s.phase = phase; s.position = position; s.at = .now
         s.rendition = g?.file.rendition; s.format = g?.format; s.isLevelled = (g?.item.gain ?? 0) != 0
-        s.repeat = mode; s.skipped = skipped
+        s.repeat = mode; s.skipped = skipped; s.request = request
         return s
     }
 
@@ -133,14 +135,20 @@ public actor Player {
 
     // MARK: Transport
 
-    public func play(_ new: [QueueItem], at index: Int = 0, from seconds: Double = 0) async {
+    /// Whoever numbers requests can tell from a snapshot whether it's from before the last one.
+    private var request = 0
+    private func isLate(_ r: Int?) -> Bool { guard let r else { return false }; if r < request { return true }; request = r; return false }
+
+    public func play(_ new: [QueueItem], at index: Int = 0, from seconds: Double = 0, request r: Int? = nil) async {
+        if isLate(r) { return }
         items = new; skipped = []; lowered = [:]; failures = [:]
         guard new.indices.contains(index) else { return await stop() }
         await start(new[index].id, at: seconds, playing: true)
     }
 
     /// Brings back a queue without playing it.
-    public func restore(_ new: [QueueItem], at index: Int, position: Double) async {
+    public func restore(_ new: [QueueItem], at index: Int, position: Double, request r: Int? = nil) async {
+        if isLate(r) { return }
         items = new
         guard new.indices.contains(index) else { return }
         await start(new[index].id, at: position, playing: false)

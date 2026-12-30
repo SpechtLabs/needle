@@ -115,11 +115,17 @@ extension AppModel {
 
     // MARK: With the server
 
-    /// Sends what changed here and fetches what changed there. One run at a time; a change in the middle starts another.
+    /// Sends what changed here and fetches what changed there. One run at a time: whoever asks in the middle gets another
+    /// round and waits for it, so what was there when they asked is sent when this returns.
     func syncPlaylists() async {
-        if isSyncing { syncsAgain = true; return }
-        isSyncing = true
-        defer { isSyncing = false }
+        if let syncing { syncsAgain = true; await syncing.value; return }
+        let run = Task { await syncRounds() }
+        syncing = run
+        await run.value
+    }
+
+    private func syncRounds() async {
+        defer { syncing = nil }
         // The limit is for a server that never gives back what it was given.
         for _ in 0..<5 {
             syncsAgain = false

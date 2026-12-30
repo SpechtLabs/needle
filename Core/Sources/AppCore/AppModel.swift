@@ -80,7 +80,9 @@ import Storage
     @ObservationIgnored private let access: Client.Access
     /// For kept songs: transfers the system carries on without the app. Without them needle fetches them itself.
     @ObservationIgnored private let transfers: URLSessionConfiguration?
-    @ObservationIgnored var isSyncing = false
+    @ObservationIgnored var syncing: Task<Void, Never>?
+    /// Counts the times the queue was told to go somewhere. The player's snapshots say which one they know.
+    @ObservationIgnored private var requests = 0
     @ObservationIgnored var syncsAgain = false
     @ObservationIgnored var sending: Task<Void, Never>?
     @ObservationIgnored private let recentFile: Keeper<[QueueSource]>
@@ -91,7 +93,7 @@ import Storage
     @ObservationIgnored private var savingVolume: Task<Void, Never>?
 
     @ObservationIgnored private var interrupted: (position: Double, wasPlaying: Bool, mode: Player.Repeat)?
-    @ObservationIgnored private var previewed: UUID?
+    @ObservationIgnored private var previewed: Set<UUID> = []
 
     /// Read by the player from other threads.
     private final class Shared: @unchecked Sendable {
@@ -151,7 +153,7 @@ import Storage
         network.onChange { [weak self] in Task { @MainActor in self?.networkChanged() } }
         work.append(Task { [weak self, player] in for await s in await player!.snapshots() { guard let self else { return }; self.received(s) } })
         work.append(Task { [weak self, store] in for await c in await store!.changes() { guard let self else { return }; await self.received(c) } })
-        await player.setOnHeard { [weak self] item, seconds in Task { @MainActor in if let self, item.id != self.previewed { self.remember(item, seconds) } } }
+        await player.setOnHeard { [weak self] item, seconds in Task { @MainActor in if let self, !self.previewed.contains(item.id) { self.remember(item, seconds) } } }
         if let s = sessionFile.load() {
             queue = PlayQueue(s.queue) { catalogue.song($0) }
             if let c = queue.current { await player.setRepeat(s.mode); await player.restore(queue.items, at: queue.index, position: c.songID == s.queue.current?.song ? s.position : 0) }
@@ -328,9 +330,10 @@ import Storage
 
     private func begin() async {
         guard !queue.isEmpty else { return await player.stop() }
+        requests += 1; let mine = requests
         if let i = interrupted { interrupted = nil; preview = nil; await player.setRepeat(i.mode) }
         system?.activate()
-        await player.play(queue.items, at: queue.index)
+        await player.play(queue.items, at: queue.index, request: mine)
     }
     private func arrange() async { if preview == nil { await player.arrange(queue.items) } }
     func forget(_ playlist: String) {
@@ -366,7 +369,7 @@ import Storage
             if now.phase != .stopped { now.phase = .paused }
         }
         let item = QueueItem(song.ref)
-        preview = Preview(song: song, id: item.id); previewed = item.id
+        preview = Preview(song: song, id: item.id); previewed.insert(item.id)
         system?.activate()
         await player.setRepeat(.off)
         await player.play([item], from: (song.duration ?? 0) / 2)
@@ -407,10 +410,10 @@ import Storage
         case .playlist(let id, let before, let after): restore(id, before, after)
         case .queue(let old, let position, let wasPlaying, let isPlay):
             guard isPlay || old.isEmpty else { queue.bringBack(old); return await arrange() }
-            queue = old
+            queue = old; requests += 1; let mine = requests
             if let i = interrupted { interrupted = nil; preview = nil; await player.setRepeat(i.mode) }
             guard !old.isEmpty else { return await player.stop() }
-            await player.restore(old.items, at: old.index, position: position)
+            await player.restore(old.items, at: old.index, position: position, request: mine)
             if wasPlaying { await player.resume() }
         }
     }
@@ -418,7 +421,7 @@ import Storage
     /// Keeps the queue in step with the player when it goes on by itself.
     private func follow(_ s: Player.Snapshot) {
         // A snapshot from before the last change says nothing about the queue as it is now.
-        guard let c = s.current, c.id != queue.current?.id, s.items.map(\.id) == queue.items.map(\.id) else { return }
+        guard s.request == requests, let c = s.current, c.id != queue.current?.id, s.items.map(\.id) == queue.items.map(\.id) else { return }
         if s.repeat == .all, queue.upcoming.isEmpty, c.id == queue.played.first?.id { queue.startOver(at: c.id) } else { queue.go(to: c.id) }
         Task { await arrange() }
     }
@@ -433,13 +436,13 @@ import Storage
         }
     }
 
-    private func received(_ s: Player.Snapshot) {
+    func received(_ s: Player.Snapshot) {
         if let p = preview {
             if s.phase == .stopped, p.now.phase != .stopped { Task { await stopListening() } } else if s.current?.id == p.id { preview?.now = s }
             return
         }
         // Late news about a song that was only listened into.
-        if let id = previewed, s.items.contains(where: { $0.id == id }) { return }
+        if s.items.contains(where: { previewed.contains($0.id) }) { return }
         let old = now
         now = s
         follow(s)

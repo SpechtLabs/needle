@@ -159,19 +159,25 @@ func eventually(_ seconds: Double = 30, _ what: () async -> Bool) async -> Bool 
     }
 }
 
-final class Counter: @unchecked Sendable { private let lock = NSLock(); private var n = 0; func next() -> Int { lock.withLock { n += 1; return n - 1 } } 
+final class Counter: @unchecked Sendable { private let lock = NSLock(); private var n = 0; func next() -> Int { lock.withLock { n += 1; return n - 1 } }; var count: Int { lock.withLock { n } } 
     @Test func theCourierBringsKeptSongsAndOnlyThose() async throws {
-        let b = try await Bench { q, r in if q.path.contains("bad") { r.type = "application/json"; r.body = Data("{}".utf8) }; if q.path.contains("slow") { r.bytesPerSecond = 20_000 } }
+        let slow = Counter()
+        let b = try await Bench { q, r in if q.path.contains("bad") { r.type = "application/json"; r.body = Data("{}".utf8) }; if q.path.contains("slow") { _ = slow.next(); r.bytesPerSecond = 20_000 } }
         try await b.store.useCourier(.ephemeral)
         await b.store.bring(["a", "b", "bad", "slow"].map { (Bench.song($0), .original) })
         #expect(await eventually { let a = await b.store.available("a"), c = await b.store.available("b"); return a == .original && c == .original })
         let e = try #require(await b.store.entry("a")); #expect(e.isKept && e.size == 300_000)
         #expect(try await whole(try b.store.open(Bench.song("a"), as: .original)) == Bench.bytes("/a-original", 300_000))
         #expect(await b.store.entry("bad") == nil)
+        // Two at a time, so the last one may still be waiting for its turn.
+        #expect(await eventually { slow.count == 1 })
         // No longer wanted: the slow one ends, the others stay, and nothing that's here is fetched twice.
         await b.store.bring([(Bench.song("a"), .original), (Bench.song("b"), .original)])
+        // The server writes a request down once it's over.
+        #expect(await eventually { b.server.log.count == 4 })
         try await Task.sleep(for: .milliseconds(300))
         #expect(await b.store.entry("slow") == nil && b.server.log.count == 4)
+        #expect(b.server.log.allSatisfy { !$0.request.path.contains("slow") || $0.sent < 300_000 })
         let again = try await b.again(); #expect(await again.available("a") == .original); #expect(await again.sizes().kept == 600_000)
     }
 
