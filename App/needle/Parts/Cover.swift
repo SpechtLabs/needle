@@ -9,7 +9,8 @@ struct Cover: View {
     var album: Album?
     var size: CoverStore.Size = .small
     @Environment(AppModel.self) private var model
-    @State private var image: CGImage?
+    /// With the cover it belongs to: a view that gets another record must not go on showing the old one.
+    @State private var loaded: (id: String, image: CGImage)?
     @State private var isMissing = false
 
     var body: some View {
@@ -26,6 +27,9 @@ struct Cover: View {
         .accessibilityHidden(true)
     }
 
+    private var image: CGImage? { loaded.flatMap { $0.id == album?.coverArt ? $0.image : nil } ?? ready }
+    /// From memory, so that a page that comes up has its covers in the first frame.
+    private var ready: CGImage? { album?.coverArt.flatMap { Pictures.shared[$0, size] ?? Pictures.shared[$0, .small] } }
     private struct Key: Hashable { var id: String?; var size: CoverStore.Size }
 
     /// Without a cover the record shows its title, like a plain sleeve somebody wrote on.
@@ -40,14 +44,13 @@ struct Cover: View {
     }
 
     private func load() async {
-        guard let id = album?.coverArt else { image = nil; isMissing = true; return }
-        if let hit = Pictures.shared[id, size] { image = hit; isMissing = false; return }
-        if image != nil, size == .small { image = nil }
+        guard let id = album?.coverArt else { isMissing = true; return }
+        isMissing = false
+        if let hit = Pictures.shared[id, size] { loaded = (id, hit); return }
         // The small one is usually here already and stands in until the large one comes.
-        if size == .full, let small = Pictures.shared[id, .small] { image = small }
         let new = await model.picture(id, size)
         guard !Task.isCancelled else { return }
-        if let new { image = new }
+        if let new { loaded = (id, new) }
         isMissing = image == nil
     }
 }
