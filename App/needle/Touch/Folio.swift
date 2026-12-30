@@ -14,6 +14,8 @@ enum Folio {
     static func isNarrow(_ s: CGSize) -> Bool { s.width > 0 && s.width < 740 }
     /// Nothing that's touched lies closer to the hinge than this.
     static let gutter = 24.0
+    /// From the left edge of the safe area to the hinge.
+    static func hinge(_ g: GeometryProxy) -> Double { (g.size.width + g.safeAreaInsets.leading + g.safeAreaInsets.trailing) / 2 - g.safeAreaInsets.leading }
     static let motion = Animation.spring(duration: 0.75, bounce: 0.14)
     /// The unprinted inside of the sleeve, seen for the moment before the page lies on it.
     static let lining = Color(light: 0xDCD7CD, dark: 0x0B0A0A)
@@ -66,7 +68,8 @@ struct Gatefold<Page: View>: View {
 
     var body: some View {
         GeometryReader { g in
-            let half = g.size.width / 2
+            // The hinge is in the middle of the screen, not of what the status bar leaves of it.
+            let half = Folio.hinge(g), right = g.size.width - half
             HStack(spacing: 0) {
                 // The page on the left doesn't move. Everything on it stays under the thumb that was there.
                 page().frame(width: isOpen ? half : g.size.width).transaction { $0.animation = nil }.zIndex(1)
@@ -75,12 +78,12 @@ struct Gatefold<Page: View>: View {
                         if place.isTyping, place.playlist != nil { ResultsColumn().ground(.page, g.safeAreaInsets) }
                         else { RightPage(space: space, insets: g.safeAreaInsets, hidesSleeve: flight != nil) }
                     }
-                    .frame(width: half).transition(.unfold(isStill, g.safeAreaInsets))
+                    .frame(width: right).transition(.unfold(isStill, g.safeAreaInsets))
                 }
             }
             .frame(width: g.size.width, alignment: .leading)
-            .background(alignment: .trailing) { if isOpen { Color.clear.frame(width: half).ground(Folio.lining, g.safeAreaInsets).transition(.identity) } }
-            .overlay { if isOpen { Crease(isDark: scheme == .dark).transition(.asymmetric(insertion: .opacity, removal: .identity)) } }
+            .background(alignment: .trailing) { if isOpen { Color.clear.frame(width: right).ground(Folio.lining, g.safeAreaInsets).transition(.identity) } }
+            .overlay(alignment: .leading) { if isOpen { Crease(isDark: scheme == .dark).offset(x: half - 26).transition(.asymmetric(insertion: .opacity, removal: .identity)) } }
             .overlay(alignment: .topLeading) {
                 if let flight, model.currentSong != nil {
                     Flight(at: flight, from: CGRect(x: 26, y: g.size.height - 116, width: 34, height: 34), to: CGRect(x: half + Folio.gutter, y: RightPage.top, width: RightPage.side, height: RightPage.side)) { Cover(album: model.currentAlbum, size: .full) }

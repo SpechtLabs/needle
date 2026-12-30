@@ -11,6 +11,7 @@ import SwiftUI
 
 /// The head of a playlist, an album or an artist: a field in the colour of the sleeve, from the top of the screen to the first song.
 private struct Hero<Under: View>: View {
+    @Environment(\.sides) private var sides
     var albums: [Album]
     var title: String, meta: String
     var ground: Ground
@@ -42,7 +43,7 @@ private struct Hero<Under: View>: View {
             }
         }
         .padding(.bottom, 42).foregroundStyle(ground.ink).padding(.horizontal, Fit.side).padding(.top, 8).frame(maxWidth: .infinity)
-        .background { VStack(spacing: 0) { ground.color; LinearGradient(colors: [ground.color, .page], startPoint: .top, endPoint: .bottom).frame(height: 48) }.padding(.top, -600) }
+        .background { VStack(spacing: 0) { ground.color; LinearGradient(colors: [ground.color, .page], startPoint: .top, endPoint: .bottom).frame(height: 48) }.padding(.top, -600).padding(.leading, -sides.leading).padding(.trailing, -sides.trailing) }
     }
     private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle) }
     @ViewBuilder private func words(_ side: TextAlignment, _ size: Double) -> some View {

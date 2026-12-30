@@ -40,9 +40,9 @@ All three devices open on Home. "Picked for today" and "Hardly played yet" come 
 
 ### iPhone Duo
 
-The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/design.md`. This Mac's Xcode 26.2 has no simulator of the Duo, so it was built on a stage: a window with the sizes of both screens on `needle-Duo`, an iPad simulator (`-duo closed`, steps `unfold` and `fold`). The points are Apple's pixels divided by three. `testOpensLikeABook` opens and closes it. Still open, and all of it needs Xcode 27.1:
+The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/design.md`. This Mac's Xcode 26.2 has no simulator of the Duo, so it was built on a stage: a window with the sizes of both screens on `needle-Duo`, an iPad simulator (`-duo closed`, steps `unfold` and `fold`). The sizes and safe areas (466 × 678 and 951 × 669 points, the status bar at the right) are what others measured in Apple's simulator; Apple publishes no points. `testOpensLikeABook` opens and closes it. Still open, and all of it needs Xcode 27.1:
 
-- Built with the iOS 26 SDK, needle doesn't get the whole inner screen; Apple only gives that to apps built with 27.1.
+- Built with the iOS 26 SDK, needle stands at iPhone size in the middle of the open screen, with empty space around it. Only apps built with 27.1 get all of it. Its simulator needs macOS 26.6; this Mac has 26.2.
 - The page turns by itself when the window changes size. With `onHingeChange` it could follow the hinge.
 - Half opened, as on a table, there's no special layout.
 

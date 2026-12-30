@@ -56,13 +56,17 @@ extension AppModel {
 extension EnvironmentValues {
     /// The page is wide enough for a cover beside its title.
     @Entry var isBroad = false
+    /// What the system keeps for itself at the sides, so that colours can go on under it.
+    @Entry var sides = EdgeInsets()
 }
 
 /// Tells a page how wide it is.
 struct Measured<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @State private var width = 0.0
-    var body: some View { content().environment(\.isBroad, width > 540).environment(\.isWide, width > 700).onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 } }
+    @State private var sides = EdgeInsets()
+    var body: some View { content().environment(\.isBroad, width > 540).environment(\.isWide, width > 700).onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: EdgeInsets.self) { EdgeInsets(top: 0, leading: $0.safeAreaInsets.leading, bottom: 0, trailing: $0.safeAreaInsets.trailing) } action: { sides = $0 }.environment(\.sides, sides) }
 }
 
 func tiles(_ least: Double, _ gap: Double = 14) -> [GridItem] { [GridItem(.adaptive(minimum: least, maximum: least * 1.75), spacing: gap, alignment: .top)] }

@@ -31,7 +31,7 @@ struct PlayerPage: View {
             Group {
                 if let s = model.currentSong {
                     #if os(iOS)
-                    if isBook == true { book(s, size, g.safeAreaInsets) } else if Folio.isOpen(size) { Color.clear } else if size.width > 600, size.height > 600 { pad(s, size) } else if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
+                    if isBook == true { book(s, size, g.safeAreaInsets, Folio.hinge(g)) } else if Folio.isOpen(size) { Color.clear } else if size.width > 600, size.height > 600 { pad(s, size) } else if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
                     #else
                     if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
                     #endif
@@ -87,8 +87,8 @@ struct PlayerPage: View {
 
     #if os(iOS)
     /// Opened like a book: the sleeve on the left page, the song and what follows on the right one, nothing on the fold.
-    private func book(_ s: Song, _ size: CGSize, _ insets: EdgeInsets) -> some View {
-        let half = size.width / 2, side = min(half - Folio.gutter * 2, size.height - 120)
+    private func book(_ s: Song, _ size: CGSize, _ insets: EdgeInsets, _ half: Double) -> some View {
+        let side = min(half - Folio.gutter * 2, size.height - 120)
         return HStack(spacing: 0) {
             // It comes from where it lay on the closed phone.
             sleeve(side).scaleEffect(0.86 + 0.14 * turn).offset(y: -52 * (1 - turn)).frame(width: half).frame(maxHeight: .infinity).zIndex(1)
@@ -100,10 +100,10 @@ struct PlayerPage: View {
                 extras.padding(.top, 8)
                 TouchQueue(part: .column).environment(\.rowGround, .clear).padding(.horizontal, -18).padding(.top, 4)
             }
-            .padding(.horizontal, Folio.gutter).padding(.top, 14).frame(width: half).ground((edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).color, insets).modifier(Swing(open: turn, insets: insets))
+            .padding(.horizontal, Folio.gutter).padding(.top, 14).frame(width: size.width - half).ground((edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).color, insets).modifier(Swing(open: turn, insets: insets))
                 .background { Color.clear.ground((edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).color.mix(with: .black, by: 0.35), insets) }
         }
-        .overlay { Crease(isDark: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).isDark) }
+        .overlay(alignment: .leading) { Crease(isDark: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).isDark).offset(x: half - 26) }
     }
 
     /// An iPad has room for the song and for what comes next: side by side when it lies, one above the other when it stands.

@@ -11,16 +11,16 @@ enum Staging {
 
     #if os(iOS)
     /// The iPhone Duo's screens in points, on a simulator that's larger than both: `-duo closed`, `open` or `upright`, and the steps
-    /// `unfold` and `fold`. There's no simulator of the device for this Xcode.
+    /// `unfold` and `fold`. The status bar and the camera stand at the right, as there. There's no simulator of the device for this Xcode.
     static let isDuo = value("duo") != nil
     static func duo(_ how: String, animated: Bool = false) {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first, let w = scene.windows.first else { return }
-        let size = how == "open" ? CGSize(width: 890, height: 626) : how == "upright" ? CGSize(width: 626, height: 890) : CGSize(width: 466, height: 678), all = scene.screen.bounds.size
+        let size = how == "open" ? CGSize(width: 951, height: 669) : how == "upright" ? CGSize(width: 669, height: 951) : CGSize(width: 466, height: 678), all = scene.screen.bounds.size
         scene.windows.forEach { $0.superview?.backgroundColor = .darkGray }
         w.traitOverrides.horizontalSizeClass = how == "closed" ? .compact : .regular
         w.frame = CGRect(x: (all.width - size.width) / 2, y: (all.height - size.height) / 2, width: size.width, height: size.height)
         w.layer.cornerRadius = 38; w.layer.cornerCurve = .continuous; w.clipsToBounds = true
-        w.rootViewController?.additionalSafeAreaInsets = UIEdgeInsets(top: how == "closed" ? 44 : 24, left: 0, bottom: 20, right: 0)
+        w.rootViewController?.additionalSafeAreaInsets = how == "upright" ? UIEdgeInsets(top: 82, left: 0, bottom: 34, right: 0) : UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84)
     }
     #endif
 
