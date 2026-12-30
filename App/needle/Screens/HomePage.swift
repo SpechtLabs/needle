@@ -123,14 +123,15 @@ private struct ShelfWidth: ViewModifier {
 
 /// All playlists. A phone has them in a tab of their own, wider devices in the sidebar.
 struct PlaylistsPage: View {
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
+    @Environment(AppModel.self) fileprivate var model
+    @Environment(Place.self) fileprivate var place
     @Environment(\.isBroad) private var isBroad
     @State private var deleting: SavedPlaylist?
     var body: some View {
         ScrollView {
             if model.playlists.isEmpty { First() } else {
-                LazyVGrid(columns: tiles(isBroad ? 168 : 150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
+                LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
+                    if place.isPhone { favorites }
                     ForEach(model.playlists) { p in Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, delete: { deleting = p }) } }
                     Button { place.newPlaylist() } label: {
                         VStack(alignment: .leading, spacing: 8) {
@@ -148,6 +149,20 @@ struct PlaylistsPage: View {
         #if os(iOS)
         .navigationTitle(place.isPhone ? "Playlists" : "").pageBar(nil) { Button("New Playlist", systemImage: "plus") { place.newPlaylist() }; if place.isPhone { SettingsButton() } }
         #endif
+    }
+}
+
+extension PlaylistsPage {
+    /// Wider devices have them in the sidebar.
+    private var favorites: some View {
+        let songs = model.lovedSongs, s = model.sleeves(songs)
+        return Button { place.open(.favorites) } label: {
+            Tile("Favorites", songs.isEmpty ? "None yet" : Say.count(songs.count, "song"), plays: model.queue.source == HomePage.favorites) {
+                if s.isEmpty { Rectangle().fill(Color.fill).aspectRatio(1, contentMode: .fit).overlay { Image(systemName: "heart").font(.system(size: 34, weight: .medium)).foregroundStyle(.secondary) } }
+                else { Mosaic(albums: s).overlay(alignment: .bottomTrailing) { Image(systemName: "heart.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).frame(width: 34, height: 34).background(.black.opacity(0.65), in: .circle).padding(8) } }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

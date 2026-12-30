@@ -51,6 +51,8 @@ enum Verb { case add, next, queue, play }
     private(set) var message: Message? { didSet { fade() } }
     /// Rows that just arrived somewhere, for a moment.
     private(set) var fresh: Set<String> = []
+    /// Goes up when songs came into a playlist, which then shows them.
+    private(set) var arrivals = 0
     /// Goes up when the line should take the keyboard.
     private(set) var focusCalls = 0
     private(set) var isAskingWithoutModel = false
@@ -73,6 +75,8 @@ enum Verb { case add, next, queue, play }
         if !isNaming { back.append(page); if back.count > 50 { back.removeFirst() } }
         show(p)
     }
+    /// From the sidebar: a page of its own, with nothing to go back to.
+    func go(to p: Page) { open(p); if !isPhone, p != .nowPlaying { back = [] } }
     func goBack() { if isPhone { _ = paths[tab]?.popLast() } else if let p = back.popLast() { show(p) } }
     private func show(_ p: Page) { isNaming = false; page = p; clear(); if p == .search { focus() } }
     private func clear() { text = ""; endSuggesting(); message = nil; isTyping = false }
@@ -151,11 +155,11 @@ enum Verb { case add, next, queue, play }
             guard let p = playlist else { return }
             let new = evenIfIn ? songs : songs.filter { !p.songIDs.contains($0.id) }
             guard !new.isEmpty else {
-                fresh = Set(songs.map(\.id))
+                fresh = Set(songs.map(\.id)); arrivals += 1
                 message = Message(text: songs.count > 1 ? "All of them are in already" : "Already in, number \((p.songIDs.firstIndex(of: first.id) ?? 0) + 1)", again: songs)
                 return
             }
-            model.add(new, to: p.id); fresh = Set(new.map(\.id))
+            model.add(new, to: p.id); fresh = Set(new.map(\.id)); arrivals += 1
             message = Message(text: new.count == 1 ? "Added as number \(p.songIDs.count + 1)" : "Added \(new.count) songs\(new.count < songs.count ? ", the others were in" : "")", canUndo: true)
         case .next:
             fresh = Set(songs.map(\.id)); run { await model.playNext(songs) }
@@ -170,10 +174,10 @@ enum Verb { case add, next, queue, play }
         }
     }
     func add(_ songs: [Song], to p: SavedPlaylist, at i: Int? = nil) {
-        model?.add(songs, to: p.id, at: i); fresh = Set(songs.map(\.id))
+        model?.add(songs, to: p.id, at: i); fresh = Set(songs.map(\.id)); arrivals += 1
         message = Message(text: "Added \(Say.count(songs.count, "song")) to \(p.name)", canUndo: true)
     }
-    func undo() { guard let model, let s = model.steps.last else { return }; run { await model.undo() }; message = Message(text: "\(s.name) taken back") }
+    func undo() { guard let model, let s = model.steps.last else { return }; run { await model.undo() }; message = Message(text: "Undone: \(s.name.lowercased())") }
     func say(_ t: String, canUndo: Bool = false) { message = Message(text: t, canUndo: canUndo) }
 
     // MARK: Suggestions

@@ -57,7 +57,6 @@ private struct LineEnd: View {
             if m.canUndo { Button("Undo") { place.undo() }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }
             if !m.again.isEmpty { Button("Add Again") { place.perform(.add, m.again, evenIfIn: true) }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }
         } else if place.canSuggest, !place.isSuggesting {
-            if place.isSplit, !hasColumn { Text("\(place.found.count)").small().monospacedDigit() }
             Button("Suggest") { place.isTyping = hasColumn; place.suggest() }.buttonStyle(CapsuleButton())
         }
     }
@@ -65,6 +64,7 @@ private struct LineEnd: View {
 
 /// Found or suggested songs. In a playlist a tap puts one in; elsewhere the button says what it does and a tap plays.
 struct TouchResults: View {
+    @Environment(\.rowInset) private var inset
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {
@@ -75,7 +75,7 @@ struct TouchResults: View {
         else {
             ScrollViewReader { reader in
                 List {
-                    if place.page == .search, !place.showsQueue, !place.isSuggesting { Places(text: place.text).plainRow() }
+                    if place.page == .search, !place.showsQueue, !place.isSuggesting { VStack(spacing: 0) { Places(text: place.text) }.frame(maxWidth: .infinity, minHeight: 1, alignment: .leading).id("top").plainRow() }
                     ForEach(place.rows) { r in
                     TouchResult(row: r).id(r.id).plainRow().listRowBackground(GCKeyboard.coalesced != nil && r.id == place.selected && place.isTyping ? Color.chosen : Color.clear)
                         .swipeActions(edge: .leading) { SwipeCommands(songs: [r.song]) }
@@ -83,13 +83,13 @@ struct TouchResults: View {
                 }
                 .songList().scrollDismissesKeyboard(.interactively)
                 .onChange(of: place.selected) { _, id in if let id, GCKeyboard.coalesced != nil { reader.scrollTo(id) } }
-                .onChange(of: place.text) { if let id = place.rows.first?.id { reader.scrollTo(id, anchor: .top) } }
+                .onChange(of: place.text) { if place.page == .search, !place.showsQueue { reader.scrollTo("top", anchor: .top) } else if let id = place.rows.first?.id { reader.scrollTo(id, anchor: .top) } }
             }
         }
     }
     private func note(_ t: String, _ button: String? = nil, _ action: @escaping () -> Void = {}) -> some View {
         VStack(alignment: .leading, spacing: 14) { Text(t).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true); if let button { Button(button, action: action).buttonStyle(CapsuleButton()) } }
-            .padding(.top, 18).padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.top, 18).padding(.horizontal, 8 + inset).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -101,17 +101,18 @@ private struct TouchResult: View {
     var body: some View {
         let s = row.song, isHeard = model.preview?.song == s, list = place.playlist.flatMap { $0.isReadOnly ? nil : $0 }
         HStack(spacing: 12) {
-            Button { place.listen(s) } label: {
+            Button { if list == nil, !isHeard { place.perform(.play, [s]) } else { place.listen(s) } } label: {
                 Thumb(album: model.album(of: s))
+                    .overlay(alignment: .bottomTrailing) { if list != nil, !isHeard { Image(systemName: "play.fill").font(.system(size: 8)).foregroundStyle(.white).frame(width: 18, height: 18).background(.black.opacity(0.6), in: .circle).padding(3) } }
                     .overlay { if isHeard { Image(systemName: "stop.fill").foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.55), in: .rect(cornerRadius: 3)) } }
             }
-            .buttonStyle(.plain).accessibilityLabel(isHeard ? "Stop listening" : "Listen to \(s.title)")
+            .buttonStyle(.plain).accessibilityHidden(list == nil && !isHeard).accessibilityLabel(isHeard ? "Stop the preview" : "Preview \(s.title)")
             Button { place.perform(list == nil ? .play : .add, [s]) } label: {
-                Names(song: s, second: isHeard ? "Listening, your music waits" : "\(s.artist ?? "") · \(row.reason ?? s.album ?? "")", isNow: model.isNow(s)).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                Names(song: s, second: isHeard ? "Preview, your music waits" : "\(s.artist ?? "") · \(row.reason ?? s.album ?? "")", isNow: model.isNow(s)).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityHint(list == nil ? "Plays it now" : "Adds it")
             if let list {
-                if let n = list.songIDs.firstIndex(of: s.id) { Text("\(n + 1)").foregroundStyle(.secondary).monospacedDigit().frame(minWidth: 40).accessibilityLabel("Already in, number \(n + 1)") }
+                if let n = list.songIDs.firstIndex(of: s.id) { Image(systemName: "checkmark").font(.body.weight(.medium)).foregroundStyle(.secondary).frame(width: 44, height: 44).accessibilityLabel("Already in, number \(n + 1)") }
                 else { Button("Add \(s.title)", systemImage: "plus") { place.perform(.add, [s]) }.labelStyle(.iconOnly).font(.body.weight(.medium)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect) }
             } else if place.fresh.contains(s.id) { Text(place.primary == .queue ? "In queue" : "Next").small().fixedSize() }
             else { Button { place.perform(place.primary, [s]) } label: { if type.isAccessibilitySize { Image(systemName: "text.badge.plus") } else { Text(place.primary == .queue ? "Queue" : "Next") } }.buttonStyle(CapsuleButton()).fixedSize().accessibilityLabel(place.primary == .queue ? "Add to queue" : "Play next") }
@@ -163,7 +164,7 @@ struct VerbPicker: View {
 struct Said: View {
     @Environment(Place.self) private var place
     var body: some View {
-        if let m = place.message { HStack(spacing: 12) { Text(m.text).foregroundStyle(.secondary).lineLimit(1); if m.canUndo { Button("Undo") { place.undo() }.fontWeight(.semibold).buttonStyle(.plain) } }.font(.subheadline) }
+        if let m = place.message { HStack(spacing: 12) { Text(m.text).foregroundStyle(.secondary).lineLimit(2); if m.canUndo { Button("Undo") { place.undo() }.fontWeight(.semibold).buttonStyle(.plain) } }.font(.subheadline) }
     }
 }
 
@@ -210,11 +211,11 @@ struct TouchQueue: View {
                     .onChange(of: rows, initial: true) { shown = rows }
                     .onChange(of: place.fresh) { if let e = model.queue.added.last(where: { place.fresh.contains($0.songID) }) { Task { try? await Task.sleep(for: .milliseconds(200)); withAnimation { reader.scrollTo(e.id.uuidString) } } } }
                 }
-                .frame(height: splits ? (g.size.height - 54) * 0.42 : g.size.height)
-                if splits { TouchLine(prompt: "Add a song to the queue"); TouchResults() }
+                .frame(height: splits ? min(260, (g.size.height - 54) * 0.42) : g.size.height)
+                if splits { TouchLine(prompt: "Add a song to the queue", startsFocused: true); TouchResults() }
             }
         }
-        .padding(.horizontal, part == .column ? 18 : Fit.side).environment(\.rowInset, 0).frame(maxWidth: 860).frame(maxWidth: .infinity)
+        .padding(.horizontal, part == .column ? 18 : Fit.side).environment(\.rowInset, 0).frame(maxWidth: part == .column ? .infinity : 860).frame(maxWidth: .infinity)
         .modifier(PageOnly(isOn: part == .page, splits: splits))
     }
 
@@ -234,18 +235,21 @@ struct TouchQueue: View {
             // While typing, the line stands above the results instead.
             if !(place.isTyping || place.isSplit) || hasColumn { TouchLine(prompt: "Add a song to the queue") }
         case .entry(let e, let s):
-            Button { run { await model.jump(to: e.id) } } label: {
-                HStack(spacing: 12) { Thumb(album: model.album(of: s)); Names(song: s).frame(maxWidth: .infinity, alignment: .leading) }
-                    .padding(.horizontal, 8).frame(minHeight: Fit.row).background(e.isAdded && place.fresh.contains(s.id) ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
+            HStack(spacing: 0) {
+                Button { run { await model.jump(to: e.id) } } label: {
+                    HStack(spacing: 12) { Thumb(album: model.album(of: s)); Names(song: s).frame(maxWidth: .infinity, alignment: .leading) }.padding(.leading, 8).frame(minHeight: Fit.row).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                // Beside the handles iOS allows neither swipes nor long presses.
+                Menu {
+                    Button("Play") { run { await model.jump(to: e.id) } }
+                    Button("Move to Top of Queue") { run { await model.moveInQueue([e.id], toAdded: true, before: q.added.first { $0.id != e.id }?.id) } }
+                    Button("Preview") { place.listen(s) }
+                    Divider()
+                    Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(e) }
+                } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.borderless).tint(.primary).accessibilityLabel("More for \(s.title)")
             }
-            .buttonStyle(.plain).opacity(model.canPlay(s) ? 1 : 0.45)
-            .contextMenu {
-                Button("Play") { run { await model.jump(to: e.id) } }
-                Button("Move to Top of Queue") { run { await model.moveInQueue([e.id], toAdded: true, before: q.added.first { $0.id != e.id }?.id) } }
-                Button("Listen") { place.listen(s) }
-                Divider()
-                Button("Remove", systemImage: "minus.circle", role: .destructive) { remove(e) }
-            }
+            .background(e.isAdded && place.fresh.contains(s.id) ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).opacity(model.canPlay(s) ? 1 : 0.45)
             .accessibilityAction(named: "Remove") { remove(e) }
         }
     }
@@ -267,7 +271,7 @@ private struct SaveQueueButton: View {
     @State private var isSaving = false
     @State private var name = ""
     var body: some View {
-        Button("Save as Playlist") { name = ""; isSaving = true }.disabled(model.queue.isEmpty)
+        Button("Save…") { name = ""; isSaving = true }.accessibilityLabel("Save as Playlist").disabled(model.queue.isEmpty)
             .alert("Save the queue as a playlist", isPresented: $isSaving) {
                 TextField("Name", text: $name)
                 Button("Save") { if !name.isEmpty { let p = model.saveQueue(as: name); place.showsPlayer = false; place.open(.playlist(p.id)) } }

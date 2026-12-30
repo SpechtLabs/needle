@@ -103,7 +103,7 @@ struct QueueList: View {
                 if !e.isEmpty {
                     if e.count == 1 { Button("Play") { run { await model.jump(to: e[0].id) } } }
                     Button("Move to Top of Queue") { run { await model.moveInQueue(e.map(\.id), toAdded: true, before: q.added.first { !ids.contains($0.id) }?.id) } }
-                    if e.count == 1, let s = songs(e).first { Button("Listen") { place.listen(s) }; if let a = model.album(of: s) { Button("Go to Album") { place.open(.album(a.id)) } } }
+                    if e.count == 1, let s = songs(e).first { Button("Preview") { place.listen(s) }; if let a = model.album(of: s) { Button("Go to Album") { place.open(.album(a.id)) } } }
                     Divider()
                     Button("Remove") { remove(ids) }
                 }

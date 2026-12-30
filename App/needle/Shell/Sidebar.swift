@@ -7,12 +7,13 @@ import SwiftUI
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
+    @Environment(\.dynamicTypeSize) private var type
     @State private var renaming: SavedPlaylist?
     @State private var deleting: SavedPlaylist?
     @State private var name = ""
 
     var body: some View {
-        List(selection: Binding<Page?> { place.isNaming ? nil : place.showsPlayer ? .nowPlaying : place.page } set: { if let p = $0 { place.open(p) } }) {
+        List(selection: Binding<Page?> { place.isNaming ? nil : place.showsPlayer ? .nowPlaying : place.page } set: { if let p = $0 { Self.go(place, p) } }) {
             Label("Now Playing", systemImage: "play.square").tag(Page.nowPlaying)
             Label("Home", systemImage: "house").tag(Page.home)
             Label("Search", systemImage: "magnifyingglass").tag(Page.search)
@@ -26,7 +27,7 @@ struct Sidebar: View {
             Section("Playlists") {
                 ForEach(model.playlists) { p in
                     HStack {
-                        Text(p.name).lineLimit(1)
+                        Text(p.name).lineLimit(type.isAccessibilitySize ? 2 : 1)
                         Spacer(minLength: 4)
                         if model.queue.source == QueueSource(.playlist, id: p.id, title: p.name), !model.queue.isEmpty { Bars().foregroundStyle(.secondary) }
                     }
@@ -44,7 +45,7 @@ struct Sidebar: View {
                         if !p.isReadOnly { Button("Rename…") { name = p.name; renaming = p }; Divider(); Button("Delete…") { deleting = p } }
                     }
                 }
-                Button { place.newPlaylist() } label: { Label("New playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
         }
         .tint(.gray).foregroundStyle(.primary)
@@ -57,6 +58,13 @@ struct Sidebar: View {
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }) {
             Button("Delete Playlist", role: .destructive) { if let p = deleting { run { await model.deletePlaylist(p.id); if place.page == .playlist(p.id) { place.begin(.search) } } } }
         } message: { Text("It goes from the server and from your other devices as well. The songs stay in your library.") }
+    }
+    private static func go(_ place: Place, _ p: Page) {
+        #if os(iOS)
+        place.go(to: p)
+        #else
+        place.open(p)
+        #endif
     }
     private func drop(_ d: [Dragged], _ body: ([Song]) -> Void) -> Bool { let s = d.flatMap(model.songs); guard !s.isEmpty else { return false }; body(s); return true }
 }

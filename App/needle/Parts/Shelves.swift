@@ -16,7 +16,8 @@ private struct Edge: ViewModifier {
     @Binding var ground: Ground?
     @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
-        content.task(id: album?.coverArt) {
+        // Again when the server comes back: what it couldn't fetch before it can now.
+        content.task(id: [album?.coverArt, model.connection == .connected ? "in" : nil]) {
             guard let id = album?.coverArt else { ground = nil; return }
             if let g = Grounds.known[id] { ground = g; return }
             var i = Pictures.shared[id, .small] ?? Pictures.shared[id, .full]
@@ -129,12 +130,13 @@ struct Tile<Picture: View>: View {
     var title: String, second: String, third: String?
     var plays = false
     @ViewBuilder var picture: () -> Picture
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.isBroad) private var isBroad
     @ScaledMetric(relativeTo: .footnote) private var grown = 100.0
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             picture().padding(.bottom, 6)
-            HStack(spacing: 5) { if plays { Bars().foregroundStyle(Color.needle) }; Text(title).font(.subheadline.weight(.semibold)).lineLimit(1) }
+            HStack(spacing: 5) { if plays { Bars().foregroundStyle(Color.needle) }; Text(title).font(.subheadline.weight(.semibold)).lineLimit(type.isAccessibilitySize ? 2 : 1) }
             Text(second).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             if let third { Text(third).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
         }

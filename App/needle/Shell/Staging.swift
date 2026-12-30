@@ -66,6 +66,8 @@ enum Staging {
             default: place.begin(.search)
             }
         }
+        // The touch tests wait for this.
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("de.specht-labs.needle.staged" as CFString), nil, nil, true)
         for step in value("do")?.split(separator: ";") ?? [] {
             try? await Task.sleep(for: .milliseconds(400))
             let (what, with) = (step.prefix { $0 != ":" }, String(step.drop { $0 != ":" }.dropFirst()))

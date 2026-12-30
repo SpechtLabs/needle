@@ -28,7 +28,7 @@ struct Shell: View {
             .onChange(of: isPhone, initial: true) { place.isPhone = isPhone }
             .fullScreenCover(isPresented: $place.showsPlayer) { PlayerPage(isDark: scheme == .dark).navigationTransition(.zoom(sourceID: "sleeve", in: space)) }
             .sheet(isPresented: Binding { place.showsQueue && !place.showsPlayer } set: { place.showsQueue = $0 }) { QueueSheet() }
-            .sheet(isPresented: $place.showsSettings) { NavigationStack { SettingsPage() }.presentationSizing(.page) }
+            .sheet(isPresented: $place.showsSettings) { NavigationStack { SettingsPage() }.presentationSizing(.form) }
     }
 }
 
@@ -50,7 +50,7 @@ private struct PhoneShell: View {
             Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryPage(shelf: place.shelf) } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
-        .modifier(PlayerBar(space: space, isOn: !isOpen)).environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.onScrollDown).environment(\.rowInset, 8)
+        .modifier(PlayerBar(space: space, isOn: !isOpen)).environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.never).environment(\.rowInset, 8)
         .sheet(isPresented: Binding { place.isNaming } set: { if !$0, place.isNaming { place.name("") } }) { NewPlaylistPage().padding(.top, 32).presentationDetents([.height(300), .medium]).presentationBackground(Color.page).presentationDragIndicator(.visible) }
     }
     private func stack(_ t: Place.Tab, @ViewBuilder _ root: @escaping () -> some View) -> some View {
@@ -109,7 +109,7 @@ struct MiniPlayer: View {
                 HStack(spacing: 10) {
                     if let s = model.preview?.song ?? model.currentSong {
                         Cover(album: model.album(of: s)).frame(width: 34, height: 34).clipShape(.rect(cornerRadius: 4)).matchedTransitionSource(id: "sleeve", in: space)
-                        VStack(alignment: .leading, spacing: 0) { Text(s.title).font(.subheadline.weight(.semibold)); Text(model.preview == nil ? s.artist ?? "" : "Listening, your music waits").font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
+                        VStack(alignment: .leading, spacing: 0) { Text(s.title).font(.subheadline.weight(.semibold)); Text(model.preview == nil ? s.artist ?? "" : "Preview, your music waits").font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
                     } else { Text("Nothing is playing").foregroundStyle(.secondary) }
                     Spacer(minLength: 0)
                 }
@@ -141,6 +141,8 @@ private struct Solid: View {
 
 // MARK: iPad
 
+private struct OpenAbove: Shape { func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY - 200, width: r.width, height: r.height + 200)) } }
+
 private struct PadShell: View {
     var space: Namespace.ID
     @Environment(AppModel.self) private var model
@@ -157,7 +159,9 @@ private struct PadShell: View {
                 let hasColumn = window.size.width > 1080 && g.size.width > 680
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        Measured { page }.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                        Measured { page }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            // Shelves end at the column; the colour of a sleeve goes on under the status bar.
+                            .clipShape(OpenAbove())
                             .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
                         if !hasColumn, !place.isTyping { Dock(space: space, isLarge: g.size.width > 700 && !place.isNaming && place.page != .search && place.page != .upNext) }
                     }

@@ -169,7 +169,7 @@ struct LibraryPage: View {
     private var albumPage: some View {
         ScrollView {
             head.padding(.horizontal, Fit.side)
-            LazyVGrid(columns: tiles(isBroad ? 168 : 150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
+            LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
                 ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { Tile(a.name, a.artist ?? "") { Cover(album: a, size: .full) } }.buttonStyle(.plain).contextMenu { Button("Play") { run { await model.play(a) } }; SongMenu(songs: a.songs) } }
             }
             .padding(.horizontal, Fit.side).padding(.top, 12).padding(.bottom, 24)
@@ -211,6 +211,7 @@ struct TouchPlaylist: View {
     @State private var deleting: SavedPlaylist?
     @State private var isRenaming = false
     @State private var name = ""
+    @ScaledMetric(relativeTo: .body) private var row = Fit.row
 
     var body: some View {
         let isBusy = (place.isTyping || place.isSplit) && place.playlist?.id == playlist.id && !hasColumn
@@ -226,12 +227,14 @@ struct TouchPlaylist: View {
                              play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { EmptyView() }.padding(.bottom, 8)
                     }
                 }, ending: playlist.isReadOnly || isBusy || edit.isEditing ? nil : AnyView(ending))
-                .frame(height: isBusy ? (songs.isEmpty ? 0 : (g.size.height - 54) * 0.45) : nil)
+                // Grows with the first songs and then stays, so the field doesn't jump when the keyboard comes or goes.
+                .frame(height: isBusy ? min(Double(songs.count) * row, (place.isPhone ? 3.0 : 5.0) * row, (g.size.height - 54) * 0.45) : nil)
                 if isBusy { Group { TouchLine(prompt: songs.isEmpty ? "Type the first song" : "Add a song", startsFocused: true).padding(.horizontal, Fit.side - 8); TouchResults() } }
             }
             .animation(.easeOut(duration: 0.2), value: isBusy)
         }
         .environment(\.editMode, $edit).edge(of: albums.first, $edge)
+        .toolbarBackgroundVisibility(isBusy ? .visible : .automatic, for: .navigationBar).toolbarBackground(Color.page, for: .navigationBar)
         .modifier(HeroBar(title: playlist.name, ground: ground, isOn: hasHead) {
             if isBusy { Button("Done") { place.endTyping() } }
             else if edit.isEditing {
@@ -315,27 +318,31 @@ struct TouchFavorites: View {
 struct TouchArtist: View {
     var artist: Catalogue.ArtistEntry
     @Environment(\.isBroad) private var isBroad
+    @Environment(\.colorScheme) private var scheme
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
+    @State private var edge: Ground?
     var body: some View {
         let albums = model.catalogue.albums(by: artist), songs = albums.flatMap(\.songs), source = QueueSource(.artist, id: artist.id, title: artist.name)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(artist.name).headline((artist.name.count > 24 ? 36 : 46) + (isBroad ? 14 : 0)).lineLimit(3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
-                Text("\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))").small().monospacedDigit().padding(.top, 2).padding(.bottom, 18)
-                PlayButtons(play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }).frame(maxWidth: isBroad ? 340 : .infinity).padding(.bottom, 26)
-                LazyVGrid(columns: tiles(isBroad ? 200 : 150, isBroad ? 20 : 14), alignment: .leading, spacing: 22) {
-                    ForEach(albums) { a in
-                        Button { place.open(.album(a.id)) } label: {
-                            VStack(alignment: .leading, spacing: 2) { Cover(album: a, size: .full).padding(.bottom, 6); Text(a.name).font(.subheadline.weight(.semibold)).lineLimit(1); Text(a.year.map(String.init) ?? Say.count(a.songs.count, "song")).font(.footnote).foregroundStyle(.secondary) }.contentShape(.rect)
-                        }
-                        .buttonStyle(.plain).contextMenu { SongMenu(songs: a.songs) }
-                    }
+        let ground = (edge ?? .plain).fitting(isDark: scheme == .dark)
+        List {
+            Hero(albums: albums, title: artist.name, meta: "\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))", ground: ground, hasSongs: !songs.isEmpty,
+                 play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { EmptyView() }.edgeRow()
+            // One album is on the page already, as its songs.
+            if albums.count > 1 {
+                VStack(alignment: .leading, spacing: 0) {
+                    ShelfTitle(text: "Albums").padding(.top, -26)
+                    Shelf { ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { Tile(a.name, a.year.map(String.init) ?? Say.count(a.songs.count, "song")) { Cover(album: a, size: .full) }.onShelf(isBroad) }.buttonStyle(.plain).contextMenu { SongMenu(songs: a.songs) } } }
+                    ShelfTitle(text: "Songs")
                 }
+                .edgeRow()
             }
-            .padding(.horizontal, Fit.side).padding(.top, 4).padding(.bottom, 24)
+            ForEach(Array(songs.enumerated()), id: \.element.id) { i, s in
+                Button { run { await model.play(source, songs, at: i) } } label: { SongLine(song: s, isNow: model.isNow(s)) }.buttonStyle(.plain).plainRow()
+                    .swipeActions(edge: .leading) { SwipeCommands(songs: [s]) }.contextMenu { SongMenu(songs: [s]) }
+            }
         }
-        .background(Color.page).navigationBarTitleDisplayMode(.inline).pageBar(nil) { EmptyView() }
+        .songList().edge(of: albums.first, $edge).modifier(HeroBar(title: artist.name, ground: ground) { EmptyView() })
     }
 }
 
@@ -360,15 +367,15 @@ struct Dock: View {
                 if isLarge {
                     HStack(alignment: .top, spacing: 0) {
                         HStack(alignment: .center, spacing: 20) {
-                            sleeve(196)
+                            sleeve(148)
                             VStack(alignment: .leading, spacing: 0) {
-                                names(s, 26); Spacer(minLength: 8)
-                                SeekBar(height: 5, isStacked: true); Transport(size: 26, gap: 30).frame(maxWidth: .infinity).padding(.top, 6)
+                                names(s, 24); Spacer(minLength: 4)
+                                SeekBar(height: 5, isStacked: true); Transport(size: 26, gap: 30).frame(maxWidth: .infinity)
                             }
-                            .frame(height: 196)
+                            .frame(height: 148)
                         }
-                        .padding(20).frame(maxWidth: .infinity)
-                        Upcoming().frame(width: 260, height: 200, alignment: .top).padding(.vertical, 18).padding(.trailing, 18)
+                        .padding(16).frame(maxWidth: .infinity)
+                        Upcoming().frame(width: 260, height: 154, alignment: .top).padding(.vertical, 13).padding(.trailing, 18)
                     }
                 } else {
                     HStack(spacing: 16) {
@@ -381,7 +388,7 @@ struct Dock: View {
                     .padding(14)
                 }
             }
-            .foregroundStyle(g.ink, g.ink.opacity(0.75), g.ink.opacity(0.3)).background(g.color, in: .rect(cornerRadius: 24)).environment(\.colorScheme, g.isDark ? .dark : .light)
+            .foregroundStyle(g.ink, g.ink.opacity(0.75), g.ink.opacity(0.3)).background(g.color, in: .rect(cornerRadius: 24)).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(g.ink.opacity(g.isDark ? 0.12 : 0.06)) }.environment(\.colorScheme, g.isDark ? .dark : .light)
             .padding(.horizontal, 14).padding(.bottom, 10).edge(of: model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         }
     }
@@ -400,7 +407,7 @@ struct Dock: View {
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
                 Button { place.open(.upNext) } label: { HStack { Text("Up next").fontWeight(.semibold); Spacer(); Text("Queue").foregroundStyle(.secondary); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary) }.contentShape(.rect) }.buttonStyle(.plain).padding(.bottom, 8)
-                ForEach(model.queue.upcoming.prefix(4)) { e in
+                ForEach(model.queue.upcoming.prefix(3)) { e in
                     if let s = model.catalogue.song(e.songID) {
                         Button { run { await model.jump(to: e.id) } } label: {
                             HStack(spacing: 10) { Cover(album: model.album(of: s)).frame(width: 36, height: 36); VStack(alignment: .leading, spacing: 0) { Text(s.title).font(.subheadline.weight(.medium)); Text(s.artist ?? "").font(.footnote).foregroundStyle(.secondary) }.lineLimit(1); Spacer(minLength: 0) }.frame(height: 43).contentShape(.rect)

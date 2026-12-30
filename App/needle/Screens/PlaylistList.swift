@@ -61,7 +61,8 @@ struct PlaylistList<Header: View>: View {
             .onChange(of: place.removals) { removeSelected() }
             .onChange(of: selection) { place.selectedCount = selection.count }
             #endif
-            .onChange(of: place.fresh) { _, f in
+            .onChange(of: place.arrivals) {
+                let f = place.fresh
                 if let i = model.playlists.first(where: { $0.id == playlist.id })?.songIDs.lastIndex(where: f.contains) { go(to: i, reader) }
             }
             .onChange(of: place.isSplit || place.isTyping) { _, on in if on, !playlist.songIDs.isEmpty { go(to: playlist.songIDs.count - 1, reader) } }

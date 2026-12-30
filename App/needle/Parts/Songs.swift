@@ -38,9 +38,8 @@ struct Names: View {
                 if isNow { Bars().foregroundStyle(Color.needle) }
                 Text(song.title).fontWeight(.medium).foregroundStyle(isNow ? AnyShapeStyle(Color.needle) : AnyShapeStyle(.primary)).lineLimit(type.isAccessibilitySize ? 2 : 1).minimumScaleFactor(type.isAccessibilitySize ? 0.8 : 1)
             }
-            if second != "" { Text(second ?? song.artist ?? "").small() }
-        }
-        .lineLimit(1).truncationMode(.tail)
+            if second != "" { Text(second ?? song.artist ?? "").small().lineLimit(type.isAccessibilitySize ? 2 : 1) }
+        }.truncationMode(.tail)
     }
 }
 
@@ -128,14 +127,18 @@ private struct Reach: ViewModifier {
 /// Everything that can be done with songs in a list, for its menu.
 struct SongMenu: View {
     var songs: [Song]
+    /// In the player, for the song that's on already.
+    var isOn = false
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {
-        Button("Play Next") { place.perform(.next, songs) }
-        Button("Add to Queue") { place.perform(.queue, songs) }
+        if !isOn {
+            Button("Play Next") { place.perform(.next, songs) }
+            Button("Add to Queue") { place.perform(.queue, songs) }
+        }
         let loved = songs.allSatisfy(model.isLoved)
         Button(loved ? "Remove from Favorites" : "Add to Favorites") { model.love(songs, !loved); place.say(loved ? "Removed from Favorites" : "Added to Favorites") }
-        if songs.count == 1 { Button(model.preview?.song == songs[0] ? "Stop Listening" : "Listen") { place.listen(songs[0]) } }
+        if songs.count == 1, !isOn { Button(model.preview?.song == songs[0] ? "Stop Preview" : "Preview") { place.listen(songs[0]) } }
         Divider()
         Menu("Add to Playlist") {
             ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add(songs, to: p) } }

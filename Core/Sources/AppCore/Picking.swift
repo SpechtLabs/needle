@@ -16,7 +16,7 @@ public struct Hearts: Codable, Sendable, Equatable {
     }
 }
 
-/// What the picks were made for. They change with the day and with what's known, not while somebody looks at them.
+/// What the picks were made for: the day and the library. While little is known yet, each bit more counts as well.
 struct PickedFor: Equatable { var day: Int, library: Date?, plays: Int, hearts: Int, lists: Int }
 
 extension AppModel {
@@ -38,7 +38,7 @@ extension AppModel {
 
     /// Works out what to propose. Costs nothing if nothing changed since the last time.
     public func pick(now: Date = .now) async {
-        let f = PickedFor(day: Int(now.timeIntervalSince1970 / 86400), library: catalogue.fetched, plays: history.plays.count / 10, hearts: hearts.ids.count, lists: playlists.reduce(0) { $0 + $1.songIDs.count } / 10)
+        let f = PickedFor(day: Int(now.timeIntervalSince1970 / 86400), library: catalogue.fetched, plays: min(5, history.plays.count / 10), hearts: min(3, hearts.ids.count), lists: min(5, playlists.reduce(0) { $0 + $1.songIDs.count } / 10))
         guard f != picked, !catalogue.isEmpty else { return }
         picked = f
         let e = Taste.Evidence(catalogue: catalogue, history: history, playlists: playlists.map(\.songIDs), loved: Set(hearts.ids), now: now)

@@ -122,7 +122,7 @@ struct PlayerPage: View {
                             Transport(size: 36, gap: 56).frame(maxWidth: .infinity).padding(.top, 10)
                             extras.padding(.top, 14)
                         }
-                        .frame(width: max(side, 460))
+                        .frame(width: max(side, 400))
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity)
@@ -216,7 +216,7 @@ struct PlayerPage: View {
     }
 
     @ViewBuilder private var from: some View {
-        if model.preview != nil { Text("Paused while you listen").foregroundStyle(.secondary) } else if let q = model.queue.source {
+        if model.preview != nil { Text("Paused for the preview").foregroundStyle(.secondary) } else if let q = model.queue.source {
             Button { place.open(q.page) } label: {
                 VStack(alignment: isTall ? .center : .leading, spacing: 1) { Text(model.queue.current?.isAdded == true ? "From your queue, then back to" : "Playing from").opacity(0.8); Text(q.title).fontWeight(.semibold) }.contentShape(.rect)
             }
@@ -254,7 +254,7 @@ struct PlayerPage: View {
 
     private func more(_ s: Song) -> some View {
         Menu {
-            SongMenu(songs: [s])
+            SongMenu(songs: [s], isOn: true)
             Divider()
             Toggle("Shuffle", isOn: Binding { model.queue.isShuffled } set: { on in run { await model.setShuffled(on) } })
             Picker("Repeat", selection: Binding { model.now.repeat } set: { m in run { await model.setRepeat(m) } }) { Text("Off").tag(Player.Repeat.off); Text("Playlist or Album").tag(Player.Repeat.all); Text("One Song").tag(Player.Repeat.one) }.pickerStyle(.menu)
@@ -327,7 +327,7 @@ private struct Switched: ViewModifier {
     var isOn: Bool
     func body(content: Content) -> some View {
         content.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect)
-            .opacity(isOn ? 1 : 0.6).overlay(alignment: .bottom) { if isOn { Circle().frame(width: 4, height: 4).padding(.bottom, 4) } }.accessibilityAddTraits(isOn ? .isSelected : [])
+            .opacity(isOn ? 1 : 0.6).background { if isOn { Circle().fill(.primary.opacity(0.2)).padding(3) } }.accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 private struct CornerButton: ButtonStyle {

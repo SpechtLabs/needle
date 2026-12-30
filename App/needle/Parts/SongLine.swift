@@ -34,13 +34,13 @@ struct SongLine: View {
             // On a phone the commands are worth more than the length.
             if !place.isPhone { length }
             if hasMenu {
-                Menu { SongMenu(songs: [song]) } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.borderless).tint(.primary).padding(.trailing, -8 + clear).accessibilityHidden(true)
+                Menu { SongMenu(songs: [song]); if let remove { Divider(); Button("Remove from Playlist", systemImage: "minus.circle", role: .destructive, action: remove) } } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.borderless).tint(.primary).padding(.trailing, -8 + clear).accessibilityHidden(true)
             }
             #else
             length
             #endif
         }
-        .padding(.horizontal, 8).frame(height: height).background(isFresh ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
+        .padding(.horizontal, 8).frame(minHeight: height, maxHeight: type.isAccessibilitySize ? nil : height).background(isFresh ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
         .opacity(model.canPlay(song) ? 1 : 0.45).onHover { isHovered = $0 }.help(song.title.count > 60 ? song.title : "")
         .accessibilityElement(children: .combine)
     }

@@ -23,14 +23,14 @@ struct Cover: View {
         .aspectRatio(image.map { Double($0.width) / Double($0.height) } ?? 1, contentMode: .fit)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .aspectRatio(1, contentMode: .fit)
-        .task(id: Key(id: album?.coverArt, size: size)) { await load() }
+        .task(id: Key(id: album?.coverArt, size: size, isIn: model.connection == .connected)) { await load() }
         .accessibilityHidden(true)
     }
 
     private var image: CGImage? { loaded.flatMap { $0.id == album?.coverArt ? $0.image : nil } ?? ready }
     /// From memory, so that a page that comes up has its covers in the first frame.
     private var ready: CGImage? { album?.coverArt.flatMap { Pictures.shared[$0, size] ?? Pictures.shared[$0, .small] } }
-    private struct Key: Hashable { var id: String?; var size: CoverStore.Size }
+    private struct Key: Hashable { var id: String?; var size: CoverStore.Size; var isIn: Bool }
 
     /// Without a cover the record shows its title, like a plain sleeve somebody wrote on.
     private struct Plain: View {

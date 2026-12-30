@@ -121,7 +121,7 @@ private struct ResultRow: View {
         let s = row.song, isChosen = place.selected == s.id, isHeard = model.preview?.song == s, songs = place.songs(for: s.id), can = model.canPlay(s)
         HStack(spacing: 12) {
             Cover(album: model.album(of: s)).frame(width: 32, height: 32).clipShape(.rect(cornerRadius: 3))
-                .overlay { if isHovered || isHeard { Button(isHeard ? "Stop Listening" : "Listen", systemImage: isHeard ? "stop.fill" : "play.fill") { place.listen(s) }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.white).font(.system(size: 12)).frame(width: 32, height: 32).background(.black.opacity(0.5), in: .rect(cornerRadius: 3)).help(isHeard ? "Back to the music" : "Listen without changing what plays (⌥Space)") } }
+                .overlay { if isHovered || isHeard { Button(isHeard ? "Stop Preview" : "Preview", systemImage: isHeard ? "stop.fill" : "play.fill") { place.listen(s) }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.white).font(.system(size: 12)).frame(width: 32, height: 32).background(.black.opacity(0.5), in: .rect(cornerRadius: 3)).help(isHeard ? "Back to the music" : "Listen without changing what plays (⌥Space)") } }
             Names(song: s, second: "\(s.artist ?? "") · \(row.reason ?? s.album ?? "")", isNow: model.isNow(s)).opacity(can ? 1 : 0.45).layoutPriority(1)
             Spacer(minLength: 0)
             if isHeard { Listening() } else if isChosen || isHovered {
@@ -165,7 +165,7 @@ private struct Listening: View {
         if let p = model.preview {
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                 let c = (ContinuousClock.now - p.now.at).components, at = p.now.position + (p.now.phase == .playing ? Double(c.seconds) : 0)
-                Text(p.now.phase == .playing ? "Listening, \(Say.clock(at))" : "Listening").small().monospacedDigit()
+                Text(p.now.phase == .playing ? "Preview, \(Say.clock(at))" : "Preview").small().monospacedDigit()
             }
             Button { run { await model.stopListening() } } label: { Keyed("Stop", "esc") }
         }
