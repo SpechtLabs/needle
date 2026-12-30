@@ -49,11 +49,12 @@ struct TouchLine: View {
 }
 
 private struct LineEnd: View {
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.hasColumn) private var hasColumn
     @Environment(Place.self) private var place
     var body: some View {
         if let m = place.message {
-            Text(m.text).small().lineLimit(2).minimumScaleFactor(0.8)
+            Text(m.text).small().lineLimit(type.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8).layoutPriority(1)
             if m.canUndo { Button("Undo") { place.undo() }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }
             if !m.again.isEmpty { Button("Add Again") { place.perform(.add, m.again, evenIfIn: true) }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }
         } else if place.canSuggest, !place.isSuggesting {
@@ -224,13 +225,14 @@ struct TouchQueue: View {
         switch r {
         case .title(let t):
             HStack(spacing: 10) {
-                Text(t == "Queue" && part != .column ? "Added by you" : t).fontWeight(.semibold).lineLimit(1); Spacer(minLength: 4)
+                Text(t == "Queue" && part != .column ? "Added by you" : t).fontWeight(.semibold).lineLimit(type.isAccessibilitySize ? 2 : 1); Spacer(minLength: 4)
                 if !type.isAccessibilitySize { Text(t == "Queue" ? (q.added.isEmpty ? "" : AppModel.sum(songs(q.added))) : Say.count(q.rest.count, "song")).small().monospacedDigit() }
                 if t == "Queue", !q.added.isEmpty { Button("Clear") { run { await model.clearAdded() }; place.say("Queue cleared", canUndo: true) }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).foregroundStyle(.secondary).frame(minHeight: 44).contentShape(.rect) }
             }
             .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
         case .none: Text("Nothing queued. Play Next and Add to Queue put songs here.").small().padding(.horizontal, 8).padding(.vertical, 8)
-        case .now(let s): SongLine(song: s, isNow: true, showsAlbum: false)
+        // Its dots stand above the others, which have a handle beside them.
+        case .now(let s): SongLine(song: s, isNow: true, showsAlbum: false).environment(\.rowEnd, 40)
         case .line:
             // While typing, the line stands above the results instead.
             if !(place.isTyping || place.isSplit) || hasColumn { TouchLine(prompt: "Add a song to the queue") }
@@ -249,6 +251,7 @@ struct TouchQueue: View {
                     Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(e) }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.borderless).tint(.primary).accessibilityLabel("More for \(s.title)")
             }
+            .padding(.vertical, type.isAccessibilitySize ? 6 : 0).modifier(SwipedAway { remove(e) })
             .background(e.isAdded && place.fresh.contains(s.id) ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).opacity(model.canPlay(s) ? 1 : 0.45)
             .accessibilityAction(named: "Remove") { remove(e) }
         }
@@ -265,6 +268,44 @@ struct TouchQueue: View {
         model.moveInQueueNow(ids, toAdded: toAdded, before: before)
     }
 }
+
+/// Beside the handles iOS has no swipes of its own, and a finger that slides over a row would count as a tap on it. To the left
+/// takes the song out, to the right does nothing.
+private struct SwipedAway: ViewModifier {
+    var remove: () -> Void
+    @State private var x = 0.0
+    private static let far = 90.0
+    func body(content: Content) -> some View {
+        content.offset(x: x)
+            .background(alignment: .trailing) {
+                if x < 0 { Text("Remove").font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1).fixedSize().frame(width: max(0, -x - 6)).frame(maxHeight: .infinity).background(x < -Self.far ? Color.red : .gray, in: .rect(cornerRadius: 10)).clipped().padding(.vertical, 6) }
+            }
+            .gesture(Sideways { x = min(0, $0) } ended: { distance, speed in
+                if distance < -Self.far || (distance < -40 && speed < -900) { x = 0; remove() } else { withAnimation(.easeOut(duration: 0.2)) { x = 0 } }
+            })
+    }
+}
+/// A finger that moves sideways. Up and down belongs to the list.
+private struct Sideways: UIGestureRecognizerRepresentable {
+    var moved: (Double) -> Void, ended: (Double, Double) -> Void
+    final class Judge: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let v = (g as? UIPanGestureRecognizer)?.velocity(in: g.view) else { return false }
+            return abs(v.x) > abs(v.y) * 1.5
+        }
+    }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Judge { Judge() }
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer { let g = UIPanGestureRecognizer(); g.delegate = context.coordinator; g.maximumNumberOfTouches = 1; return g }
+    func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
+        let d = g.translation(in: g.view).x
+        switch g.state {
+        case .began, .changed: moved(d)
+        case .ended: ended(d, g.velocity(in: g.view).x)
+        default: ended(0, 0)
+        }
+    }
+}
+
 private struct SaveQueueButton: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
@@ -291,7 +332,7 @@ struct QueueSheet: View {
     @Environment(Place.self) private var place
     var body: some View {
         NavigationStack {
-            TouchQueue(part: .sheet).background(Color.page).navigationTitle("Queue").navigationBarTitleDisplayMode(.inline)
+            TouchQueue(part: .sheet).scrollEdgeEffectStyle(.hard, for: .top).background(Color.page).navigationTitle("Queue").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "chevron.down") { place.showsQueue = false } }
                     ToolbarItem(placement: .topBarTrailing) { if place.isTyping || place.isSplit { Button("Done") { place.endTyping() } } else { SaveQueueButton() } }

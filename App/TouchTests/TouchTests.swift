@@ -104,6 +104,18 @@ import XCTest
         see("4 songs"); picture("queue-moved")
     }
 
+    /// A finger that slides over a song must never play it.
+    func testSwipeInQueue() {
+        launch("-open", "queue")
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Canal Lights'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 8))
+        func swipe(_ by: Double) { let f = rows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)); f.press(forDuration: 0.02, thenDragTo: f.withOffset(CGVector(dx: by, dy: 0)), withVelocity: 500, thenHoldForDuration: 0.1) }
+        swipe(60); swipe(-40); sleep(1)
+        XCTAssertTrue(rows.firstMatch.exists); XCTAssertFalse(text("Removed 1 song").exists); XCTAssertTrue(text("Voicemail").exists)
+        swipe(-150); see("Removed 1 song"); XCTAssertTrue(wait { !rows.firstMatch.exists }); picture("queue-swiped")
+        tap("Undo"); XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 4)); see("Salt Year")
+    }
+
     func testPlayer() {
         launch("-open", "playlist:Sunday")
         see("8 songs"); see("Salt Year")
@@ -123,7 +135,7 @@ import XCTest
         tap("Play next")
         see("Plays next"); picture("search")
         tap("Add to Queue"); tap("Add to queue")
-        see("Added to the queue, after 4 songs")
+        see("Queued after 4 songs")
     }
 
     func testSearchFindsArtists() {
@@ -143,7 +155,7 @@ import XCTest
         app.textFields["line"].firstMatch.tap(); keyboard()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4)); sleep(1)
         app.textFields["line"].firstMatch.typeText("salt bin")
-        tap("Add to queue"); see("Added to the queue"); picture("queue-typing")
+        tap("Add to queue"); see("Queued after"); picture("queue-typing")
     }
 
     func testRemoveFromMenus() {
@@ -263,10 +275,11 @@ import XCTest
         XCTAssertTrue(app.buttons["Next Song"].firstMatch.isHittable)
     }
 
-    /// Lets go past the middle of the other row; on the middle, above and below are equally right.
+    /// Lets go past the middle of the other row; on the middle, above and below are equally right. Rests there first, as a finger
+    /// does: the list follows a little later.
     private func drag(_ handles: XCUIElementQuery, _ from: Int, to: Int) {
         let end = handles.element(boundBy: to).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from > to ? 0.1 : 0.9))
-        handles.element(boundBy: from).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: end)
+        handles.element(boundBy: from).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.3)
     }
     private func wait(_ what: @escaping () -> Bool) -> Bool {
         let end = Date.now + 5

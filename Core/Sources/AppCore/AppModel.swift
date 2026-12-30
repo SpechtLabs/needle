@@ -162,6 +162,7 @@ import Storage
         }
         isRestored = true
         await connect()
+        await pick()
     }
 
     public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); device?.restore() }
@@ -205,6 +206,7 @@ import Storage
             }
         }
         isOffline = network.state.kind == .none
+        await pick()
     }
 
     private static func sentence(_ e: Error) -> String { (e as? ClientError)?.sentence ?? e.localizedDescription }

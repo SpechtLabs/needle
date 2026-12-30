@@ -34,7 +34,7 @@ Staging for pictures: `needle -demo YES -open "playlist:Sunday" -do "type:salt;e
 
 `mise run test:touch` runs `App/TouchTests` on `needle-iPhone` and `needle-iPad`, with real touches in the demo: adding a song and taking it back, removing by swipe, moving songs in a playlist and in the queue, the player, search, a new playlist, the iPad on its side, and accessibility text size. All passed on 2026-12-30, spread over iPhone 17 Pro, 17 Pro Max, both iPad sizes and the Duo's stage. More than three simulators at once overload this Mac and make tests fail for no reason.
 
-Two reviewers who hadn't seen the app before went through it that night. What they found is fixed, except what's meant to be so: sleeves keep their shape and their square corners. Tapping "Add a song to the queue" on an iPhone used to lose the keyboard, and search hid artists and albums above the first row.
+Two reviewers who hadn't seen the app before went through it that night, the second one in four rounds. Its last scores out of ten, for ease and beauty: iPhone 8 and 8, iPad on its side 8 and 8, iPad upright 7.5 and 7.5. Most of what it found after that is fixed too. Left as it is: sleeves keep their shape and their square corners, and Search says "Next" on its buttons, because a song there can also go to the end of the queue. A finger that slid over a song in the queue used to play it; now that takes the song out, and `testSwipeInQueue` watches over it. Tapping "Add a song to the queue" on an iPhone used to lose the keyboard, and search hid artists and albums above the first row.
 
 ### Home, picks and favorites
 
@@ -74,6 +74,8 @@ The first build, 0.1.0 (1), went to App Store Connect on 2026-12-30, from this M
 
 Build 0.1.0 (2) was uploaded the same night, with the rebuilt iPhone and iPad pages, Home and the iPhone Duo layout. Apple was still processing it at the last look.
 
+Build 0.1.0 (3) has what the last review rounds found, and four fixes in the core: a late update from the player could move the queue back for a moment, two previews in a row could leave one in the history, a sync said it was done while another was still running, and "Picked for today" changed during the day.
+
 For the next one, archive with `-allowProvisioningUpdates` and export with the method `app-store-connect` and the destination `upload`. From April 2027 Apple only takes builds made with Xcode 27.
 
 `.github/workflows/test.yml` runs the core tests and builds both apps. It needs no secrets, and GitHub's Mac runners are free for public repositories. Xcode Cloud isn't set up yet. It's meant to build and sign for TestFlight; 25 hours a month come with the developer membership. The touch tests run on this Mac only.
@@ -84,6 +86,10 @@ For the next one, archive with `-allowProvisioningUpdates` and export with the m
 - `App/TouchTests/Drive.swift` lets somebody use the app through commands in a file, also while the Mac is locked: `TEST_RUNNER_DRIVE=<folder>`.
 - The real server is read only: no scrobbles, stars, ratings or play reports. The app may write the playlists somebody makes in it; tests never write there.
 - The code is public on GitHub since 2026-12-30.
+
+## Seen once, not explained
+
+With the tests slowed down, `theQueueComesBackAfterARestartWithoutAServer` failed once because nothing played after the restart. It passed in the ten slowed-down runs after that. The test now says what the player was doing.
 
 ## Untested
 

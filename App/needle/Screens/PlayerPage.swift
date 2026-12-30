@@ -325,8 +325,9 @@ struct PlayerPage: View {
 
 struct Switched: ViewModifier {
     var isOn: Bool
+    @ScaledMetric(relativeTo: .body) private var size = 17.0
     func body(content: Content) -> some View {
-        content.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect)
+        content.labelStyle(.iconOnly).font(.system(size: min(26, size), weight: .semibold)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect)
             .opacity(isOn ? 1 : 0.6).background { if isOn { Circle().fill(.primary.opacity(0.2)).padding(3) } }.accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

@@ -21,14 +21,17 @@ private struct Hero<Under: View>: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.isBroad) private var isBroad
     @Environment(\.isWide) private var isWide
+    /// A phone on its side has room for the head or for the bars, unless the head is small.
+    @Environment(\.verticalSizeClass) private var tall
     var body: some View {
+        let side = tall == .compact ? 132.0 : isWide ? 232 : 196
         Group {
             if isBroad {
                 HStack(alignment: .bottom, spacing: 28) {
-                    Mosaic(albums: albums).frame(width: isWide ? 232 : 196, height: isWide ? 232 : 196)
+                    Mosaic(albums: albums).frame(width: side, height: side)
                     VStack(alignment: .leading, spacing: 0) {
-                        words(.leading, title.count > 30 ? 34 : isWide ? 52 : 40)
-                        if hasSongs { buttons.frame(maxWidth: 340).padding(.top, 20) }
+                        words(.leading, tall == .compact ? 32 : title.count > 30 ? 34 : isWide ? 52 : 40)
+                        if hasSongs { buttons.frame(maxWidth: 340).padding(.top, tall == .compact ? 10 : 20) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -68,7 +71,7 @@ private struct HeroBar<Buttons: View>: ViewModifier {
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > (isBroad ? 200 : 270) } action: { _, p in withAnimation(.easeOut(duration: 0.15)) { isPast = p } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(isOver ? (ground.isDark ? .dark : .light) : scheme, for: .navigationBar)
-            .pageBar(isOver ? nil : (title, ""), scheme: isOver ? (ground.isDark ? .dark : .light) : scheme, buttons)
+            .pageBar(isOver ? nil : (title, ""), scheme: isOver ? (ground.isDark ? .dark : .light) : scheme, isColoured: isOver, buttons)
             .background(Color.page)
     }
 }
@@ -77,12 +80,13 @@ private struct HeroBar<Buttons: View>: ViewModifier {
 struct Toast: View {
     @Environment(Place.self) private var place
     var body: some View {
-        if let m = place.message, !(place.isTyping || place.isSplit) {
+        // The queue's sheet says it itself.
+        if let m = place.message, !(place.isTyping || place.isSplit || place.showsQueue) {
             HStack(spacing: 14) {
                 Text(m.text).font(.subheadline.weight(.medium)).lineLimit(2)
                 if m.canUndo { Button("Undo") { place.undo() }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
             }
-            .padding(.horizontal, Fit.side).frame(minHeight: 46).glassEffect(.regular.interactive(), in: .capsule).padding(.horizontal, 24).padding(.bottom, 10)
+            .padding(.horizontal, Fit.side).frame(minHeight: 46).background { Capsule().fill(Color.page).stroke(Color.hair).shadow(color: .black.opacity(0.18), radius: 14, y: 4) }.padding(.horizontal, 24).padding(.bottom, 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

@@ -225,6 +225,8 @@ private struct PageBar<Buttons: View>: ViewModifier {
     var title: (String, String)?
     /// Over a colour the buttons take the ink that can be read there.
     var scheme: ColorScheme?
+    /// Nothing but the colour of a sleeve is behind the buttons.
+    var isColoured = false
     @Environment(\.colorScheme) private var outside
     @ViewBuilder var buttons: () -> Buttons
     @Environment(Place.self) private var place
@@ -234,6 +236,7 @@ private struct PageBar<Buttons: View>: ViewModifier {
                 if let title { ToolbarItem(placement: .principal) { words(title) } }
                 ToolbarItemGroup(placement: .topBarTrailing) { buttons() }
             }
+            .scrollEdgeEffectStyle(isColoured ? .automatic : .hard, for: .top)
         } else {
             content.safeAreaBar(edge: .top) {
                 HStack(spacing: 10) {
@@ -252,7 +255,7 @@ private struct PageBar<Buttons: View>: ViewModifier {
     private func words(_ t: (String, String)) -> some View { VStack(spacing: 0) { Text(t.0).headline(18).lineLimit(1); if !t.1.isEmpty { Text(t.1).font(.caption).foregroundStyle(.secondary) } } }
 }
 extension View {
-    func pageBar(_ title: (String, String)?, scheme: ColorScheme? = nil, @ViewBuilder _ buttons: @escaping () -> some View) -> some View { modifier(PageBar(title: title, scheme: scheme, buttons: buttons)) }
+    func pageBar(_ title: (String, String)?, scheme: ColorScheme? = nil, isColoured: Bool = false, @ViewBuilder _ buttons: @escaping () -> some View) -> some View { modifier(PageBar(title: title, scheme: scheme, isColoured: isColoured, buttons: buttons)) }
 }
 
 struct RoundButton: ButtonStyle {

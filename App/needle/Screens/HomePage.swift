@@ -178,13 +178,16 @@ private struct Feature: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isBroad) private var isBroad
     @Environment(\.isWide) private var isWide
+    @Environment(\.verticalSizeClass) private var tall
     @State private var edge: Ground?
     var body: some View {
         let songs = model.songs(playlist), albums = model.sleeves(songs), source = QueueSource(.playlist, id: playlist.id, title: playlist.name)
         let g = (edge ?? .plain).fitting(isDark: scheme == .dark), plays = model.queue.source == source && model.isPlaying
+        // A phone on its side is wide and low.
+        let side = tall == .compact ? 150.0 : isWide ? 250 : 200
         Button { place.open(.playlist(playlist.id)) } label: {
             Group {
-                if isBroad { HStack(spacing: 0) { Mosaic(albums: albums).frame(width: isWide ? 250 : 200, height: isWide ? 250 : 200); words(songs, g, isWide ? 44 : 30).padding(10) } }
+                if isBroad { HStack(spacing: 0) { Mosaic(albums: albums).frame(width: side, height: side); words(songs, g, isWide ? 44 : 30).padding(10) } }
                 else {
                     VStack(alignment: .leading, spacing: 0) {
                         // A row of sleeves, as they stand in the list.

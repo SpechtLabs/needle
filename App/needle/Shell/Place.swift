@@ -167,7 +167,7 @@ enum Verb { case add, next, queue, play }
         case .queue:
             let n = model.queue.added.count
             fresh = Set(songs.map(\.id)); run { await model.addToQueue(songs) }
-            message = Message(text: n == 0 ? "Added to the queue" : "Added to the queue, after \(Say.count(n, "song"))", canUndo: true)
+            message = Message(text: n == 0 ? "Added to the queue" : "Queued after \(Say.count(n, "song"))", canUndo: true)
         case .play:
             run { await model.playNow(first) }
             message = Message(text: model.queue.source.map { "Playing now, then back to \($0.title)" } ?? "Playing now", canUndo: true)

@@ -109,13 +109,13 @@ struct PlaylistList<Header: View>: View {
         let p = ids.sorted(), s = songs(p)
         if !p.isEmpty {
             if p.count == 1 { Button("Play from Here") { play(ids, source) } }
+            if !playlist.isReadOnly { Button(p.count == 1 ? "Remove from Playlist" : "Remove \(p.count) Songs from Playlist") { model.removeSongs(at: IndexSet(p), from: playlist.id); selection = []; place.say("Removed \(Say.count(p.count, "song"))", canUndo: true) } }
+            Divider()
             SongMenu(songs: s)
             if !playlist.isReadOnly {
                 Divider()
                 Button("Move to Top") { model.moveSongs(at: IndexSet(p), to: 0, in: playlist.id) }
                 Button("Move to Bottom") { model.moveSongs(at: IndexSet(p), to: playlist.songIDs.count, in: playlist.id) }
-                Divider()
-                Button(p.count == 1 ? "Remove from Playlist" : "Remove \(p.count) Songs from Playlist") { model.removeSongs(at: IndexSet(p), from: playlist.id); selection = []; place.say("Removed \(Say.count(p.count, "song"))", canUndo: true) }
             }
         }
     }

@@ -40,6 +40,8 @@ extension AppModel {
 
     /// Works out what to propose. Costs nothing if nothing changed since the last time.
     public func pick(now: Date = .now) async {
+        // The stars and the playlists come first, or the picks would change under somebody's eyes a moment later.
+        guard isRestored, connection != .connecting else { return }
         let f = PickedFor(day: Calendar.current.startOfDay(for: now), library: catalogue.albums.reduce(0) { $0 + $1.songs.count }, added: catalogue.albums.compactMap(\.created).max(), plays: min(5, history.plays.count / 10), hearts: min(3, hearts.ids.count), lists: min(5, playlists.reduce(0) { $0 + $1.songIDs.count } / 10))
         guard f != picked, !catalogue.isEmpty else { return }
         picked = f

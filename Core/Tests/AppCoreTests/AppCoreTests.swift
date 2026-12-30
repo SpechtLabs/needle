@@ -435,7 +435,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
     }
 
     @Test func picksAreMadeOnceADay() async throws {
-        let b = try await Bench(), m = try await b.signedIn(), day = Date(timeIntervalSince1970: 1_800_000_000)
+        let b = try await Bench(), m = try await b.signedIn(), day = Calendar.current.startOfDay(for: .now) + 43_200
         await m.pick(now: day)
         let first = m.picks
         #expect(!m.pickedSongs.isEmpty && !first.albums.isEmpty)
