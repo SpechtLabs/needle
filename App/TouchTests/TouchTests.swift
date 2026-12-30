@@ -157,6 +157,20 @@ import XCTest
         picture("home-lower"); tap("Favorites"); see("4 songs"); see(title); picture("favorites")
     }
 
+    /// The two screens of an iPhone Duo, as sizes on an iPad.
+    func testOpensLikeABook() throws {
+        guard isPad else { throw XCTSkip("the stage needs an iPad's room") }
+        launch("-duo", "closed", "-open", "playlist:Sunday", "-do", "wait:4;unfold;wait:14;fold")
+        see("8 songs"); XCTAssertTrue(app.buttons["mini"].waitForExistence(timeout: 4), "closed, the small player is there")
+        see("Clear", 10); see("8 songs")
+        XCTAssertFalse(app.buttons["mini"].exists, "open, what plays has its own page")
+        let title = text("Sunday Morning, Slowly").frame, queue = app.buttons["Clear"].firstMatch.frame, window = app.windows.firstMatch.frame
+        XCTAssertLessThan(title.maxX, window.midX); XCTAssertGreaterThan(queue.minX, window.midX); picture("duo-open")
+        app.buttons["Add Songs"].firstMatch.tap(); XCTAssertTrue(app.textFields["line"].waitForExistence(timeout: 4)); keyboard()
+        XCTAssertGreaterThan(app.textFields["line"].frame.minX, window.midX, "the results take the right page"); tap("Done")
+        XCTAssertTrue(app.buttons["mini"].waitForExistence(timeout: 20), "closed again"); see("8 songs"); picture("duo-closed")
+    }
+
     func testPagesAcross() throws {
         if !isPad || ProcessInfo.processInfo.environment["PICTURES"] == nil { throw XCTSkip("makes pictures of the iPad") }
         XCUIDevice.shared.orientation = .landscapeLeft
