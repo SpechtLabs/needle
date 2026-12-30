@@ -371,6 +371,8 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(await soon { told.last??.isPlaying == false }); #expect(told.count == 7)
         motion = .playing; r.changed(); motion = .paused; r.changed(); #expect(told.last??.isPlaying == false)
         let n = told.count; r.changed(); try await Task.sleep(for: .seconds(0.5)); #expect(told.count == n)
+        // Paused, the smallest jump counts.
+        place = 50.1; r.changed(); #expect(told.count == n + 1 && told.last??.position == 50.1)
     }
 
     @Test func theSystemHearsOfSeeksAndOfGoingBack() async throws {

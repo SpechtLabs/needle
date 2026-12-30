@@ -46,7 +46,8 @@ import Foundation
         if !always, let s = sent {
             var expected = s.info
             if expected.isPlaying { expected.position += Self.seconds(now - s.at) }
-            let isOff = abs(expected.position - info.position) > timing.slack
+            // Only a running clock can be a little off. Paused, every difference is a jump.
+            let isOff = abs(expected.position - info.position) > (expected.isPlaying ? timing.slack : 0.001)
             expected.position = info.position
             if expected == info, !isOff { return false }
         }
