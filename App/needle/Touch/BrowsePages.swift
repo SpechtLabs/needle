@@ -16,6 +16,8 @@ private struct Hero<Under: View>: View {
     var title: String, meta: String
     var ground: Ground
     var hasSongs = true
+    /// How far its download is, under the rest.
+    var standing: String?
     var play: () -> Void, shuffle: () -> Void
     @ViewBuilder var under: () -> Under
     @Environment(\.dynamicTypeSize) private var type
@@ -52,7 +54,7 @@ private struct Hero<Under: View>: View {
     @ViewBuilder private func words(_ side: TextAlignment, _ size: Double) -> some View {
         Text(title).headline(size).multilineTextAlignment(side).lineLimit(3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
         under().padding(.top, 2)
-        Text(meta).font(.subheadline).opacity(0.75).monospacedDigit().multilineTextAlignment(side).padding(.top, 4)
+        Text([meta, standing].compactMap(\.self).joined(separator: " · ")).font(.subheadline).opacity(0.75).monospacedDigit().multilineTextAlignment(side).padding(.top, 4).contentTransition(.numericText()).animation(.easeOut(duration: 0.2), value: standing)
     }
 }
 
@@ -179,7 +181,7 @@ struct LibraryPage: View {
         ScrollView {
             head.padding(.horizontal, Fit.side)
             LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
-                ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { Tile(a.name, a.artist ?? "") { Cover(album: a, size: .full) } }.buttonStyle(.plain).contextMenu { Button("Play") { run { await model.play(a) } }; SongMenu(songs: a.songs) } }
+                ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { Tile(a.name, a.artist ?? "", mark: model.mark(.init(.album, id: a.id, title: ""))) { Cover(album: a, size: .full) } }.buttonStyle(.plain).contextMenu { Button("Play") { run { await model.play(a) } }; SongMenu(songs: a.songs) } }
             }
             .padding(.horizontal, Fit.side).padding(.top, 12).padding(.bottom, 24)
         }
@@ -215,6 +217,7 @@ struct TouchPlaylist: View {
     @Environment(Place.self) private var place
     @Environment(\.colorScheme) private var scheme
     @Environment(\.hasColumn) private var hasColumn
+    @Environment(\.isCovered) private var isCovered
     @State private var edge: Ground?
     @State private var edit = EditMode.inactive
     @State private var deleting: SavedPlaylist?
@@ -222,7 +225,7 @@ struct TouchPlaylist: View {
     @ScaledMetric(relativeTo: .body) private var row = Fit.row
 
     var body: some View {
-        let isBusy = (place.isTyping || place.isSplit) && place.playlist?.id == playlist.id && !hasColumn
+        let isBusy = (place.isTyping || place.isSplit) && place.playlist?.id == playlist.id && !hasColumn && !isCovered
         // Whoever moves songs wants to see songs.
         let hasHead = !isBusy && !(edit.isEditing && place.isPhone)
         let songs = model.songs(playlist), albums = model.sleeves(songs), source = QueueSource(.playlist, id: playlist.id, title: playlist.name)
@@ -231,7 +234,7 @@ struct TouchPlaylist: View {
             VStack(spacing: 0) {
                 PlaylistList(playlist: playlist, header: {
                     if hasHead {
-                        Hero(albums: albums, title: playlist.name, meta: AppModel.sum(songs) + (playlist.isReadOnly ? " · Can't be changed here" : ""), ground: ground, hasSongs: !songs.isEmpty,
+                        Hero(albums: albums, title: playlist.name, meta: AppModel.sum(songs) + (playlist.isReadOnly ? " · Can't be changed here" : ""), ground: ground, hasSongs: !songs.isEmpty, standing: model.standing(source),
                              play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { EmptyView() }.padding(.bottom, 8)
                     }
                 }, ending: playlist.isReadOnly || isBusy || edit.isEditing ? nil : AnyView(ending))
@@ -249,6 +252,7 @@ struct TouchPlaylist: View {
                 if place.selectedCount > 0 { Button("Remove \(place.selectedCount)") { place.removeSelected() } }
                 Button("Done") { edit = .inactive }
             } else {
+                if !songs.isEmpty { DownloadButton(source: source) }
                 if !playlist.isReadOnly { Button("Add Songs", systemImage: "plus") { type() } }
                 Menu("More", systemImage: "ellipsis") {
                     if !playlist.isReadOnly { Button("Edit Songs", systemImage: "line.3.horizontal") { edit = .active }; Divider() }
@@ -280,7 +284,7 @@ struct TouchAlbum: View {
     var body: some View {
         let source = QueueSource(.album, id: album.id, title: album.name), ground = (edge ?? .plain).fitting(isDark: scheme == .dark)
         List {
-            Hero(albums: [album], title: album.name, meta: "\(album.year.map { "\($0) · " } ?? "")\(AppModel.sum(album.songs))", ground: ground, play: { run { await model.play(album) } }, shuffle: { run { await model.shuffle(source, album.songs) } }) {
+            Hero(albums: [album], title: album.name, meta: "\(album.year.map { "\($0) · " } ?? "")\(AppModel.sum(album.songs))", ground: ground, standing: model.standing(source), play: { run { await model.play(album) } }, shuffle: { run { await model.shuffle(source, album.songs) } }) {
                 Button(album.artist ?? "") { if let s = album.songs.first, let id = model.artistID(s) { place.open(.artist(id)) } }.font(.title3.weight(.medium)).buttonStyle(.plain)
             }
             .edgeRow()
@@ -290,10 +294,9 @@ struct TouchAlbum: View {
             }
         }
         .songList().edge(of: album, $edge).modifier(HeroBar(title: album.name, ground: ground) {
+            DownloadButton(source: source)
             Menu("More", systemImage: "ellipsis") {
                 SongMenu(songs: album.songs)
-                Divider()
-                Button(model.isKept(source) ? "Don't Keep on This \(Say.device)" : "Keep on This \(Say.device)", systemImage: "arrow.down.circle") { run { if model.isKept(source) { await model.release(source) } else { await model.keep(source) } } }
             }
         })
     }
@@ -307,14 +310,14 @@ struct TouchFavorites: View {
     var body: some View {
         let songs = model.lovedSongs, albums = model.sleeves(songs), ground = (edge ?? .plain).fitting(isDark: scheme == .dark)
         List {
-            Hero(albums: albums, title: "Favorites", meta: songs.isEmpty ? "Tap a heart in the player to keep a song here" : AppModel.sum(songs), ground: ground, hasSongs: !songs.isEmpty, play: { run { await model.play(HomePage.favorites, songs) } }, shuffle: { run { await model.shuffle(HomePage.favorites, songs) } }) { EmptyView() }.edgeRow()
+            Hero(albums: albums, title: "Favorites", meta: songs.isEmpty ? "Tap a heart in the player to keep a song here" : AppModel.sum(songs), ground: ground, hasSongs: !songs.isEmpty, standing: model.standing(HomePage.favorites), play: { run { await model.play(HomePage.favorites, songs) } }, shuffle: { run { await model.shuffle(HomePage.favorites, songs) } }) { EmptyView() }.edgeRow()
             ForEach(Array(songs.enumerated()), id: \.element.id) { i, s in
                 Button { run { await model.play(HomePage.favorites, songs, at: i) } } label: { SongLine(song: s, isNow: model.isNow(s)) }.buttonStyle(.plain).plainRow()
                     .swipeActions(edge: .leading) { SwipeCommands(songs: [s]) }
                     .swipeActions(edge: .trailing) { Button("Remove", systemImage: "heart.slash", role: .destructive) { model.love([s], false) }.labelStyle(.iconOnly).tint(.red) }.contextMenu { SongMenu(songs: [s]) }
             }
         }
-        .songList().edge(of: albums.first, $edge).modifier(HeroBar(title: "Favorites", ground: ground) { EmptyView() })
+        .songList().edge(of: albums.first, $edge).modifier(HeroBar(title: "Favorites", ground: ground) { if !songs.isEmpty { DownloadButton(source: HomePage.favorites) } })
     }
 }
 
@@ -335,7 +338,7 @@ struct TouchArtist: View {
             if albums.count > 1 {
                 VStack(alignment: .leading, spacing: 0) {
                     ShelfTitle(text: "Albums").padding(.top, -26)
-                    Shelf { ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { Tile(a.name, a.year.map(String.init) ?? Say.count(a.songs.count, "song")) { Cover(album: a, size: .full) }.onShelf(isBroad) }.buttonStyle(.plain).contextMenu { SongMenu(songs: a.songs) } } }
+                    Shelf { ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { Tile(a.name, a.year.map(String.init) ?? Say.count(a.songs.count, "song"), mark: model.mark(.init(.album, id: a.id, title: ""))) { Cover(album: a, size: .full) }.onShelf(isBroad) }.buttonStyle(.plain).contextMenu { SongMenu(songs: a.songs) } } }
                     ShelfTitle(text: "Songs")
                 }
                 .edgeRow()

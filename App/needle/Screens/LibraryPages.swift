@@ -47,9 +47,10 @@ struct FavoritesPage: View {
     var body: some View {
         let songs = model.lovedSongs
         VStack(alignment: .leading, spacing: 0) {
-            Head(title: "Favorites", meta: AppModel.sum(songs)) {
+            Head(title: "Favorites", meta: AppModel.sum(songs) + model.waits(HomePage.favorites)) {
                 Button("Play") { run { await model.play(HomePage.favorites, songs) } }.disabled(songs.isEmpty)
                 Button("Shuffle") { run { await model.shuffle(HomePage.favorites, songs) } }.disabled(songs.isEmpty)
+                if !songs.isEmpty { DownloadButton(source: HomePage.favorites) }
             }
             if songs.isEmpty { Text("Give a song a heart and it stands here. ⇧⌘L does it for the one that plays.").foregroundStyle(.secondary).padding(.top, 8); Spacer() } else { SongTable(songs: songs, source: HomePage.favorites) }
         }
@@ -73,7 +74,7 @@ private struct AlbumGrid: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Cover(album: a).padding(.bottom, 6)
                         Text(a.name).fontWeight(.medium).lineLimit(2)
-                        Text([a.artist, a.year.map(String.init)].compactMap(\.self).joined(separator: " · ")).small().lineLimit(1)
+                        HStack(spacing: 4) { DownloadMark(state: model.mark(.init(.album, id: a.id, title: ""))); Text([a.artist, a.year.map(String.init)].compactMap(\.self).joined(separator: " · ")).small().lineLimit(1) }
                     }
                     .multilineTextAlignment(.leading).contentShape(.rect)
                 }
@@ -129,9 +130,10 @@ struct AlbumPage: View {
             HStack(alignment: .bottom, spacing: 20) {
                 Cover(album: album, size: .full).frame(width: 150, height: 150).clipShape(.rect(cornerRadius: 5)).padding(.top, 40).padding(.bottom, 12)
                 VStack(alignment: .leading, spacing: 0) {
-                    Head(title: album.name, meta: "\(album.year.map { "\($0) · " } ?? "")\(AppModel.sum(album.songs))") {
+                    Head(title: album.name, meta: "\(album.year.map { "\($0) · " } ?? "")\(AppModel.sum(album.songs))\(model.waits(source))") {
                         Button("Play") { run { await model.play(album) } }
                         Menu("Add…") { Button("Play Next") { place.perform(.next, album.songs) }; Button("Add to Queue") { place.perform(.queue, album.songs) }; Divider(); ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add(album.songs, to: p) } } }.menuStyle(.button).menuIndicator(.hidden).fixedSize()
+                        DownloadButton(source: source)
                     }
                     Button(album.artist ?? "") { if let s = album.songs.first, let id = model.artistID(s) { place.open(.artist(id)) } }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.bottom, 14)
                 }

@@ -129,6 +129,7 @@ private struct ResultRow: View {
                 Button { place.perform(.next, songs) } label: { Keyed("Play Next", main == .next ? "↩" : "⌘↩") }.fixedSize()
                 Button { place.perform(.queue, songs) } label: { Keyed("Add to Queue", main == .queue ? "↩" : "⇧↩") }.fixedSize()
             } else if let i = model.queue.added.firstIndex(where: { $0.songID == s.id }) { Text(i == 0 ? "Next" : "In queue").small().fixedSize() }
+            DownloadMark(state: model.presence(s))
             Text(Say.clock(s.duration ?? 0)).small().monospacedDigit().frame(width: 40, alignment: .trailing)
             if let p = place.playlist, !p.isReadOnly {
                 if let n = p.songIDs.firstIndex(of: s.id) { Text("\(n + 1)").small().monospacedDigit().frame(width: 24).help("Already in, number \(n + 1)") }

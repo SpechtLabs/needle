@@ -95,6 +95,8 @@ needle checks every answer. A song that isn't in the library, is already in the 
 
 ## Offline
 
+A button on every playlist, album and Favorites downloads it, and a song's menu does the same for one song. A small arrow marks what's downloaded, on songs, playlists and albums; a ring fills while it's on its way, and dots mean that it waits for Wi-Fi or the server. What only came with playing has no mark, because it may be gone again when somebody counts on it on a plane. A download follows its playlist: songs that are added come along, songs that are taken out are let go. Removing one asks first.
+
 There's no Downloads place, because it would be a second, poorer library (P13). The whole library is there to browse. What isn't on the device is pale, and the foot of the sidebar says that the server can't be reached. Playlists can be changed all the same; they're sent when the server is back.
 
 ## Sound

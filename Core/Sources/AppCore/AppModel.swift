@@ -16,14 +16,15 @@ import Storage
     }
 
     /// What a song or album looks like in a list.
-    public enum Presence: Equatable, Sendable { case away, arriving(Double), here, kept }
+    /// `here` came with playing and may leave again; `kept` was asked for and stays. `waiting` was asked for and isn't on its way yet.
+    public enum Presence: Equatable, Sendable { case away, waiting, arriving(Double), here, kept }
 
     /// What survives a restart of the app.
     struct Session: Codable, Sendable { var queue: PlayQueue.Saved; var position: Double; var mode: Player.Repeat }
 
     public private(set) var settings: Settings
     public private(set) var connection: Connection = .noServer
-    public private(set) var catalogue = Catalogue()
+    public private(set) var catalogue = Catalogue() { didSet { findKept() } }
     public private(set) var progress: (done: Int, of: Int)?
     public private(set) var history: History
     public private(set) var now = Player.Snapshot()
@@ -32,7 +33,7 @@ import Storage
     /// Playlists and albums that were put on, last one first.
     public private(set) var recent: [QueueSource] = []
     /// Favorites. They are the server's stars; a change shows at once and is sent when the server can be reached.
-    public internal(set) var hearts = Hearts()
+    public internal(set) var hearts = Hearts() { didSet { if hearts != oldValue { findKept() } } }
     /// What somebody might want to hear next, worked out on this device.
     public internal(set) var picks = Taste.Picks()
     @ObservationIgnored var picked: PickedFor?
@@ -46,7 +47,12 @@ import Storage
     @ObservationIgnored let picksFile: Keeper<Picked?>
     public private(set) var output: OutputInfo?
     /// What stays on this device: "album:…", "playlist:…" and "songs:…".
-    public private(set) var kept: Set<String>
+    public private(set) var kept: Set<String> { didSet { findKept() } }
+    /// The songs that makes, whether they've arrived or not.
+    public private(set) var keptSongs: Set<String> = []
+    @ObservationIgnored private var lettingGo: Task<Void, Never>?
+    /// Whether the network costs nothing. Downloads wait for one that does.
+    public private(set) var isFree = true
     /// Copies on this device, by song.
     public private(set) var here: [String: Rendition] = [:]
     public private(set) var arriving: [String: Double] = [:]
@@ -61,12 +67,12 @@ import Storage
     /// What can be taken back, the last change at the end.
     public internal(set) var steps: [Step] = []
     /// All of them, also deleted ones the server hasn't heard of yet.
-    var allPlaylists: [SavedPlaylist] = []
+    var allPlaylists: [SavedPlaylist] = [] { didSet { findKept() } }
 
     public let covers: CoverStore
     public let network: NetworkWatch
     @ObservationIgnored public private(set) var client: Client?
-    @ObservationIgnored private var store: MusicStore!
+    @ObservationIgnored private(set) var store: MusicStore!
     @ObservationIgnored private var player: Player!
     @ObservationIgnored private var system: SystemPlayer?
     @ObservationIgnored private let source: Source
@@ -443,7 +449,7 @@ import Storage
         case .playlist: playlists.first { $0.id == s.id }.map(songs) ?? []
         case .album: catalogue.album(s.id)?.songs ?? []
         case .artist: catalogue.artists.first { $0.id == s.id }.map { catalogue.albums(by: $0).flatMap(\.songs) } ?? []
-        case .songs: catalogue.song(s.id).map { [$0] } ?? []
+        case .songs: s.id == "favorites" ? lovedSongs : catalogue.song(s.id).map { [$0] } ?? []
         }
     }
 
@@ -506,14 +512,21 @@ import Storage
     }
     public func isKept(_ s: QueueSource) -> Bool { kept.contains(Self.key(s)) }
 
-    public func presence(_ s: Song) -> Presence { arriving[s.id].map { .arriving($0) } ?? (here[s.id] != nil ? .here : .away) }
+    public func presence(_ s: Song) -> Presence {
+        let isWanted = keptSongs.contains(s.id)
+        if here[s.id] != nil { return isWanted ? .kept : .here }
+        return arriving[s.id].map { .arriving($0) } ?? (isWanted ? .waiting : .away)
+    }
 
     public func presence(_ s: QueueSource) -> Presence {
         let songs = songs(s), n = songs.count { here[$0.id] != nil }
         if n == songs.count, n > 0 { return isKept(s) ? .kept : .here }
-        if isKept(s) { return .arriving((Double(n) + songs.reduce(0) { $0 + (arriving[$1.id] ?? 0) }) / Double(max(1, songs.count))) }
-        return .away
+        guard isKept(s) else { return .away }
+        let part = songs.reduce(Double(n)) { $0 + (here[$1.id] == nil ? arriving[$1.id] ?? 0 : 0) }
+        return isFree && !songs.isEmpty ? .arriving(part / Double(songs.count)) : .waiting
     }
+    /// How many of its songs are here.
+    public func arrived(_ s: QueueSource) -> (here: Int, of: Int) { let all = songs(s); return (all.count { here[$0.id] != nil }, all.count) }
 
     /// Whether it would make a sound now.
     public func canPlay(_ s: Song) -> Bool { !isOffline || here[s.id] != nil }
@@ -521,11 +534,31 @@ import Storage
     public func keep(_ s: QueueSource) async { kept.insert(Self.key(s)); await saveKept(); await loadByItself() }
     public func release(_ s: QueueSource) async {
         guard kept.remove(Self.key(s)) != nil else { return }
-        await saveKept()
-        // A song can be kept by something else as well.
-        let still = Set(kept.compactMap(source).flatMap(songs).map(\.id))
-        for x in songs(s) where !still.contains(x.id) { await store.release(x.id) }
-        await countHere()
+        await saveKept(); await lettingGo?.value; await loadByItself(); await countHere()
+    }
+    /// Songs by themselves, without their playlist or album.
+    public func keep(_ songs: [Song]) async { kept.formUnion(songs.map { Self.key(.init(.songs, id: $0.id, title: "")) }); await saveKept(); await loadByItself() }
+    public func release(_ songs: [Song]) async { kept.subtract(songs.map { Self.key(.init(.songs, id: $0.id, title: "")) }); await saveKept(); await lettingGo?.value; await loadByItself(); await countHere() }
+    public func isKeptByItself(_ s: Song) -> Bool { isKept(.init(.songs, id: s.id, title: "")) }
+    /// What a song was kept with.
+    public func keeper(of s: Song) -> QueueSource? {
+        for k in kept.sorted() {
+            guard var q = source(k), q.kind != .songs || q.id == "favorites", songs(q).contains(where: { $0.id == s.id }) else { continue }
+            q.title = switch q.kind { case .playlist: playlists.first { $0.id == q.id }?.name ?? ""; case .album: catalogue.album(q.id)?.name ?? ""; default: "Favorites" }
+            return q
+        }
+        return nil
+    }
+
+    /// Works out the kept songs again. One that was taken out of everything that's kept becomes an ordinary copy; one that's
+    /// missing from the library stays, because the library may only be away for a while.
+    private func findKept() {
+        let all = kept.isEmpty ? [] : Set(kept.compactMap(source).flatMap(songs).map(\.id))
+        guard all != keptSongs else { return }
+        let gone = keptSongs.subtracting(all).filter { catalogue.song($0) != nil }
+        keptSongs = all
+        guard !gone.isEmpty else { return }
+        lettingGo = Task { [lettingGo, store] in await lettingGo?.value; for id in gone where !keptSongs.contains(id) { await store?.release(id) } }
     }
     private func saveKept() async { await keptFile.save(kept.sorted()) }
 
@@ -540,7 +573,7 @@ import Storage
     private func received(_ c: MusicStore.Change) async {
         switch c {
         case .progress(let id, let f): arriving[id] = f < 1 ? f : nil
-        case .changed(let id): arriving[id] = nil; here[id] = await store.available(id); space = await store.sizes()
+        case .changed(let id): let there = await store.available(id); arriving[id] = nil; here[id] = there; space = await store.sizes()
         case .waiting: break
         }
     }
@@ -548,11 +581,14 @@ import Storage
     /// Fetches what's kept and, on a network that costs nothing, the playlists and albums put on last. One song after
     /// the other, so the song that plays has the line to itself.
     func loadByItself() async {
-        loading?.cancel()
-        guard network.state.kind == .open, !catalogue.isEmpty else { return }
+        loading?.cancel(); isFree = network.state.kind == .open
+        guard isFree, !catalogue.isEmpty else { return }
+        await lettingGo?.value
         let plan = LoadPlan(kept: kept.sorted().compactMap(source).flatMap(songs), keepAs: settings.keepsOriginals ? .original : .transcoded(settings.quality.codec, kbps: 192),
                             recent: settings.loadsRecent ? recent.map(songs) : [], here: here, room: settings.cacheLimit / 2)
         loading = Task { [store, transfers] in
+            // What's here already is safe at once, however long the line is.
+            for w in plan.songs where w.isKept && here[w.song.id] == w.rendition { try? await store!.keep(w.song, as: w.rendition) }
             if transfers != nil { await store!.bring(plan.songs.filter(\.isKept).map { ($0.song, $0.rendition) }) }
             for w in plan.songs where transfers == nil || !w.isKept {
                 if Task.isCancelled { return }

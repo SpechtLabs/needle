@@ -22,12 +22,13 @@ struct SettingsPage: View {
                 Picker("On mobile data", selection: bind(\.quality.metered)) { choices }
             } header: { Text("Sound") } footer: { Text("“Best that fits” plays the file as it is while the connection can carry it, and a smaller copy otherwise. MP3 files are never encoded again.") }
             Section {
-                Picker("Room for music", selection: bind(\.cacheLimit)) { ForEach([5, 10, 20, 50, 100, 200], id: \.self) { Text("\($0) GB").tag($0 << 30) } }
-                LabeledContent("In use", value: size(model.space.cached) + (model.space.kept > 0 ? ", and \(size(model.space.kept)) you keep" : ""))
-                Toggle("Keep the file as it is", isOn: bind(\.keepsOriginals)).tint(.green)
+                Picker("Room for music saved while playing", selection: bind(\.cacheLimit)) { ForEach([5, 10, 20, 50, 100, 200], id: \.self) { Text("\($0) GB").tag($0 << 30) } }
+                LabeledContent("Downloaded", value: model.space.kept > 0 ? size(model.space.kept) : "Nothing")
+                LabeledContent("Saved while playing", value: model.space.cached > 0 ? size(model.space.cached) : "Nothing")
+                Toggle("Download the file as it is", isOn: bind(\.keepsOriginals)).tint(.green)
                 Toggle("Fetch playlists and albums you played lately", isOn: bind(\.loadsRecent)).tint(.green)
-                Button("Remove What You Didn't Keep…") { isClearing = true }
-            } header: { Text("On this \(Say.device)") } footer: { Text("What you keep doesn't count towards the room and never leaves by itself.") }
+                Button("Remove What Was Saved While Playing…") { isClearing = true }
+            } header: { Text("On this \(Say.device)") } footer: { Text("Downloads don't count towards the room, stay until you remove them, and wait for Wi-Fi. Songs with \(Image(systemName: "arrow.down.circle.fill")) play without a connection.") }
             SuggestionSettings()
             #if os(macOS)
             Section("Playing") {
@@ -36,7 +37,7 @@ struct SettingsPage: View {
             #endif
         }
         .formStyle(.grouped).navigationTitle("Settings").tint(.primary)
-        .confirmationDialog("Remove \(size(model.space.cached)) of music from this \(Say.device)?", isPresented: $isClearing) { Button("Remove", role: .destructive) { run { await model.clearCache() } } } message: { Text("What you keep stays. The rest is fetched again when you play it.") }
+        .confirmationDialog("Remove \(size(model.space.cached)) of music from this \(Say.device)?", isPresented: $isClearing) { Button("Remove", role: .destructive) { run { await model.clearCache() } } } message: { Text("Your downloads stay. The rest is fetched again when you play it.") }
         .sheet(isPresented: $isConnecting) { Connect(done: { isConnecting = false }).frame(minWidth: 380, minHeight: 480).overlay(alignment: .topTrailing) { Button("Cancel") { isConnecting = false }.padding() } }
         #if os(iOS)
         .toolbar { Button("Done") { dismiss() } }

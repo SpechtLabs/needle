@@ -148,6 +148,7 @@ struct SongMenu: View {
             .pickerStyle(.inline).labelsHidden()
         }
         if songs.count == 1, !isOn { Button(model.preview?.song == songs[0] ? "Stop Preview" : "Preview") { place.listen(songs[0]) } }
+        SongDownloadItem(songs: songs)
         Divider()
         Menu("Add to Playlist") {
             ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add(songs, to: p) } }

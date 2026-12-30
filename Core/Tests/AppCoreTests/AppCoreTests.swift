@@ -108,6 +108,46 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(m.presence(album) == .here)
     }
 
+    @Test func downloadsFollowWhatTheyBelongTo() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), s = m.catalogue.albums[0].songs, favorites = QueueSource(.songs, id: "favorites", title: "Favorites")
+        func isStored(_ s: Song) async -> Bool { await m.store.all.contains { $0.song.id == s.id && $0.isKept && $0.isComplete } }
+        // One song by itself.
+        await m.keep([s[0]])
+        #expect(await soon { m.presence(s[0]) == .kept }); #expect(m.isKeptByItself(s[0]) && m.keeper(of: s[0]) == nil && m.presence(s[1]) == .away)
+        // A playlist: a song that's added comes along, one that's taken out is let go.
+        let p = m.makePlaylist("Plane", [s[0], s[1]]), list = QueueSource(.playlist, id: p.id, title: "")
+        await m.keep(list)
+        #expect(await soon { m.presence(list) == .kept }); #expect(m.arrived(list) == (2, 2) && m.keeper(of: s[1])?.title == "Plane")
+        m.add([s[2]], to: p.id); #expect(m.presence(s[2]) == .waiting)
+        #expect(await soon { m.presence(s[2]) == .kept })
+        m.removeSongs(at: [0, 1], from: p.id); #expect(m.presence(s[1]) == .here && m.presence(s[0]) == .kept)
+        await m.loadByItself(); #expect(await !isStored(s[1])); #expect(await isStored(s[0]))
+        await m.undo(); #expect(await soon { m.presence(list) == .kept && m.arrived(list) == (3, 3) })
+        for _ in 0..<100 where await !isStored(s[1]) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await isStored(s[1]))
+        // Favorites, with every heart.
+        m.love([s[3]], true); await m.keep(favorites); m.love([s[4]], true)
+        #expect(await soon { m.presence(s[3]) == .kept && m.presence(s[4]) == .kept })
+        m.love([s[3]], false); #expect(m.presence(s[3]) == .here)
+        // Where the network costs money they wait and say so.
+        b.network.set(kind: .metered); await m.keep([s[5]])
+        #expect(m.presence(s[5]) == .waiting && !m.isFree)
+        await m.release([s[0], s[5]]); #expect(m.presence(s[5]) == .away && m.presence(s[0]) == .kept, "the playlist still has it")
+        await m.flush(); m.stop()
+        let again = try await b.open(); #expect(again.keptSongs == Set(again.lovedSongs.map(\.id) + s[0...2].map(\.id)) && again.keptSongs.contains(s[4].id)); again.stop()
+    }
+
+    /// Three at once, while music plays, each asking for the whole line again.
+    @Test func severalDownloadsAllArrive() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), albums = Array(m.catalogue.albums.sorted { $0.songs.count < $1.songs.count }.prefix(3))
+        await m.play(m.catalogue.albums.max { $0.songs.count < $1.songs.count }!)
+        #expect(await soon { m.now.phase == .playing }); await m.pause()
+        for a in albums { await m.keep(QueueSource(.album, id: a.id, title: a.name)) }
+        let all = albums.flatMap(\.songs)
+        #expect(await soon(30) { all.allSatisfy { m.presence($0) == .kept } }, "\(all.count { m.presence($0) == .kept }) of \(all.count), on the way: \(m.arriving)")
+        m.stop()
+    }
+
     @Test func whatWasHeardIsRemembered() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Salt Year" })

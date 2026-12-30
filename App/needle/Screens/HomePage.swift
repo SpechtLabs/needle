@@ -100,7 +100,7 @@ struct HomePage: View {
     }
 
     private func album(_ a: Album, _ note: String? = nil) -> some View {
-        Button { place.open(.album(a.id)) } label: { Tile(a.name, a.artist ?? "", note, plays: model.queue.source?.kind == .album && model.queue.source?.id == a.id) { Cover(album: a, size: .full) }.onShelf(isBroad) }
+        Button { place.open(.album(a.id)) } label: { Tile(a.name, a.artist ?? "", note, plays: model.queue.source?.kind == .album && model.queue.source?.id == a.id, mark: model.mark(.init(.album, id: a.id, title: ""))) { Cover(album: a, size: .full) }.onShelf(isBroad) }
             .buttonStyle(.plain).draggable(Dragged(songs: a.songs.map(\.id))).contextMenu { Button("Play") { run { await model.play(a) } }; SongMenu(songs: a.songs) }
     }
 }
@@ -112,7 +112,7 @@ struct PlaylistTile: View {
     var body: some View { tile }
     private var tile: Tile<Mosaic> {
         let songs = model.songs(playlist)
-        return Tile(playlist.name, says ?? Say.count(songs.count, "song"), plays: model.queue.source?.kind == .playlist && model.queue.source?.id == playlist.id) { Mosaic(albums: model.sleeves(songs)) }
+        return Tile(playlist.name, says ?? Say.count(songs.count, "song"), plays: model.queue.source?.kind == .playlist && model.queue.source?.id == playlist.id, mark: model.mark(.init(.playlist, id: playlist.id, title: ""))) { Mosaic(albums: model.sleeves(songs)) }
     }
     func onShelf(_ isBroad: Bool) -> some View { modifier(ShelfWidth(isBroad: isBroad)) }
 }
@@ -159,7 +159,7 @@ extension PlaylistsPage {
     private var favorites: some View {
         let songs = model.lovedSongs, s = model.sleeves(songs)
         return Button { place.open(.favorites) } label: {
-            Tile("Favorites", songs.isEmpty ? "None yet" : Say.count(songs.count, "song"), plays: model.queue.source == HomePage.favorites) {
+            Tile("Favorites", songs.isEmpty ? "None yet" : Say.count(songs.count, "song"), plays: model.queue.source == HomePage.favorites, mark: model.mark(HomePage.favorites)) {
                 if s.isEmpty { Rectangle().fill(Color.fill).aspectRatio(1, contentMode: .fit).overlay { Image(systemName: "heart").font(.system(size: 34, weight: .medium)).foregroundStyle(.secondary) } }
                 else { Mosaic(albums: s).overlay(alignment: .bottomTrailing) { Image(systemName: "heart.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).frame(width: 34, height: 34).background(.black.opacity(0.65), in: .circle).padding(8) } }
             }

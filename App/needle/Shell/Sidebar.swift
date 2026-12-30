@@ -18,7 +18,7 @@ struct Sidebar: View {
             Label("Search", systemImage: "magnifyingglass").tag(Page.search)
             Label("Queue", systemImage: "list.bullet").badge(model.queue.added.count).tag(Page.upNext)
                 .dropDestination(for: Dragged.self) { d, _ in drop(d) { place.perform(.queue, $0) } }
-            Label("Favorites", systemImage: "heart").tag(Page.favorites)
+            HStack { Label("Favorites", systemImage: "heart"); Spacer(minLength: 4); DownloadMark(state: model.mark(HomePage.favorites)) }.tag(Page.favorites)
                 .dropDestination(for: Dragged.self) { d, _ in drop(d) { model.love($0, true); place.say("Added \(Say.count($0.count, "song")) to Favorites") } }
             Label("Songs", systemImage: "music.note").tag(Page.songs)
             Label("Albums", systemImage: "square.stack").tag(Page.albums)
@@ -29,6 +29,7 @@ struct Sidebar: View {
                         Text(p.name).lineLimit(type.isAccessibilitySize ? 2 : 1)
                         Spacer(minLength: 4)
                         if model.queue.source == QueueSource(.playlist, id: p.id, title: p.name), !model.queue.isEmpty { Bars().foregroundStyle(.secondary) }
+                        DownloadMark(state: model.mark(.init(.playlist, id: p.id, title: "")))
                     }
                     .tag(Page.playlist(p.id))
                     .dropDestination(for: Dragged.self) { d, _ in !p.isReadOnly && d.first?.playlist != p.id && drop(d) { place.add($0, to: p) } }

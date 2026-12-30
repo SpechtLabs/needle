@@ -112,6 +112,7 @@ private struct TouchResult: View {
                 Names(song: s, second: isHeard ? "Preview, your music waits" : "\(s.artist ?? "") · \(row.reason ?? s.album ?? "")", isNow: model.isNow(s)).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityHint(list == nil ? "Plays it now" : "Adds it")
+            DownloadMark(state: model.presence(s))
             if let list {
                 if let n = list.songIDs.firstIndex(of: s.id) { Image(systemName: "checkmark").font(.body.weight(.medium)).foregroundStyle(.secondary).frame(width: 44, height: 44).accessibilityLabel("Already in, number \(n + 1)") }
                 else { Button("Add \(s.title)", systemImage: "plus") { place.perform(.add, [s]) }.labelStyle(.iconOnly).font(.body.weight(.medium)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect) }
@@ -239,7 +240,7 @@ struct TouchQueue: View {
         case .entry(let e, let s):
             HStack(spacing: 0) {
                 Button { run { await model.jump(to: e.id) } } label: {
-                    HStack(spacing: 12) { Thumb(album: model.album(of: s)); Names(song: s).frame(maxWidth: .infinity, alignment: .leading) }.padding(.leading, 8).frame(minHeight: Fit.row).contentShape(.rect)
+                    HStack(spacing: 12) { Thumb(album: model.album(of: s)); Names(song: s).frame(maxWidth: .infinity, alignment: .leading); DownloadMark(state: model.presence(s)) }.padding(.leading, 8).frame(minHeight: Fit.row).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 // Beside the handles iOS allows neither swipes nor long presses.

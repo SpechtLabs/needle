@@ -129,6 +129,7 @@ struct Shelf<Tiles: View>: View {
 struct Tile<Picture: View>: View {
     var title: String, second: String, third: String?
     var plays = false
+    var mark = AppModel.Presence.away
     @ViewBuilder var picture: () -> Picture
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.isBroad) private var isBroad
@@ -137,14 +138,14 @@ struct Tile<Picture: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             picture().padding(.bottom, 6)
             HStack(spacing: 5) { if plays { Bars().foregroundStyle(Color.needle) }; Text(title).font(.subheadline.weight(.semibold)).lineLimit(type.isAccessibilitySize ? 2 : 1) }
-            Text(second).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: 4) { DownloadMark(state: mark); Text(second).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             if let third { Text(third).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
         }
         .multilineTextAlignment(.leading).contentShape(.rect).accessibilityElement(children: .combine)
     }
 }
 extension Tile {
-    init(_ title: String, _ second: String, _ third: String? = nil, plays: Bool = false, @ViewBuilder picture: @escaping () -> Picture) { self.init(title: title, second: second, third: third, plays: plays, picture: picture) }
+    init(_ title: String, _ second: String, _ third: String? = nil, plays: Bool = false, mark: AppModel.Presence = .away, @ViewBuilder picture: @escaping () -> Picture) { self.init(title: title, second: second, third: third, plays: plays, mark: mark, picture: picture) }
     /// As wide as it is on a shelf.
     func onShelf(_ isBroad: Bool) -> some View { frame(width: (isBroad ? 172 : 148) * min(1.4, max(1, grown / 100))) }
 }
@@ -213,7 +214,7 @@ struct PlaylistMenu: View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { place.perform(.next, songs) }.disabled(songs.isEmpty)
         Button("Add to Queue", systemImage: "text.append") { place.perform(.queue, songs) }.disabled(songs.isEmpty)
         Divider()
-        Button(model.isKept(source) ? "Don't Keep on This \(Say.device)" : "Keep on This \(Say.device)", systemImage: "arrow.down.circle") { run { if model.isKept(source) { await model.release(source) } else { await model.keep(source) } } }
+        DownloadItem(source: source)
         Button("Duplicate", systemImage: "plus.square.on.square") { place.open(.playlist(model.makePlaylist(playlist.name + " copy", songs).id)); place.say("This is the copy") }
         if !playlist.isReadOnly { Button("Rename…", systemImage: "pencil", action: rename); Divider(); Button("Delete…", systemImage: "trash", role: .destructive, action: delete) }
     }

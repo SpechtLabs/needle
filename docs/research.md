@@ -328,7 +328,7 @@ When a write fails for a reason other than the network, needle names the reason 
 ### What a screen may show
 
 - A song row at rest shows the cover, the title, the artists, the length, and at most one control. On an album page the song's number stands in for the cover. The album's name appears where two rows would otherwise look alike, and as a column on the Mac.
-- A row carries a mark only when the mark is true and isn't the normal case: this song is playing; it's already in the target or the queue; it can't be played right now; it's missing on the server. Never more than two marks on one row. There's no mark for "downloaded", "in step with the server" or "lossless".
+- A row carries a mark only when the mark is true and isn't the normal case: this song is playing; it's already in the target or the queue; it can't be played right now; it's missing on the server. Never more than two marks on one row. There's no mark for "in step with the server" or "lossless". "Downloaded" had none either until the owner asked for one, to see before a flight what will play.
 - Every control that's always visible on a screen serves one of the 12 tasks. Take a screenshot, list the controls, name the task for each; what has no task moves into a menu.
 - Nothing stands on a screen for a feature needle doesn't have: no stars, ratings, sharing, radio, store or lyrics, and no empty place where one of them would go.
 - The top level has no more places than the owner has kinds of things: the library with its playlists, search, and what's playing.

@@ -147,6 +147,27 @@ import XCTest
         see("4 songs"); XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4)); picture("queue-saved")
     }
 
+    /// An artist or album opened from the player leads back to the player, and that to the page it was opened on.
+    func testPlayerLeadsBack() {
+        launch("-open", "playlist:Sunday")
+        see("8 songs"); if isPad { tap("Now Playing") } else { app.buttons["mini"].firstMatch.tap() }
+        see("Playing from"); let back = app.buttons[isPad ? "Back" : "BackButton"].firstMatch
+        for (name, there) in [("Vesper Lanes", "2 albums"), ("Playing from", "66 songs")] {
+            sleep(1); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.tap()
+            see(there); sleep(1); picture("from-player-\(there.prefix(2))")
+            XCTAssertTrue(back.waitForExistence(timeout: 4), "no way back"); back.tap(); see("Playing from")
+        }
+        sleep(1); XCTAssertTrue(text("Playing from").isHittable)
+        if !isPad {
+            // Two pages deep, one swipe at a time, and straight back by the bar that says what plays.
+            app.buttons["Vesper Lanes"].firstMatch.tap(); see("2 albums"); sleep(1)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Salt Year, 2'")).firstMatch.tap(); XCTAssertTrue(app.buttons["Download"].firstMatch.waitForExistence(timeout: 5)); sleep(1); picture("from-player-album")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+            see("2 albums"); sleep(1); app.buttons["mini"].firstMatch.tap(); see("Playing from"); sleep(1)
+        }
+        tap("Close"); XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4)); see("8 songs"); picture("from-player-closed")
+    }
+
     func testSearchPlaysNext() {
         launch("-open", "search")
         startTyping(); app.textFields["line"].typeText("okafor")
@@ -174,6 +195,15 @@ import XCTest
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4)); sleep(1)
         app.textFields["line"].firstMatch.typeText("salt bin")
         tap("Add to queue"); see("Queued after"); picture("queue-typing")
+    }
+
+    func testDownload() {
+        launch("-open", "playlist:Sunday")
+        see("8 songs"); picture("download-before"); tap("Download")
+        XCTAssertTrue(app.buttons["Downloaded"].firstMatch.waitForExistence(timeout: 30)); picture("download-done")
+        // It asks before it takes the download away.
+        tap("Downloaded"); XCTAssertTrue(app.buttons["Remove Download"].waitForExistence(timeout: 4)); picture("download-asks"); tap("Remove Download")
+        XCTAssertTrue(app.buttons["Download"].firstMatch.waitForExistence(timeout: 5)); see("Download removed")
     }
 
     func testRating() {

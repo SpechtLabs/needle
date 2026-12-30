@@ -56,6 +56,7 @@ extension AppModel {
     public var lovedSongs: [Song] { hearts.ids.compactMap { catalogue.song($0) } }
     public func love(_ songs: [Song], _ on: Bool) {
         for s in songs { hearts.set(on, s.id, .now) }
+        if kept.contains("songs:favorites") { Task { await loadByItself() } }
         Task { await heartsFile.save(hearts) }
         sendMarks()
     }

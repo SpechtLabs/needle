@@ -150,6 +150,7 @@ private struct SmallLine: View {
         HStack(spacing: 10) {
             Cover(album: model.album(of: song)).frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 3))
             Names(song: song).frame(maxWidth: .infinity, alignment: .leading)
+            DownloadMark(state: model.presence(song))
             if isHovered { Button("Remove", systemImage: "xmark", action: remove).labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).frame(width: 40, alignment: .trailing) } else { Text(Say.clock(song.duration ?? 0)).small().monospacedDigit().frame(width: 40, alignment: .trailing) }
         }
         .padding(.horizontal, 8).frame(height: 46).background(isFresh ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)

@@ -30,6 +30,8 @@ struct SongLine: View {
             // An album says once whose it is; only guests are named again.
             Names(song: song, second: !showsCover && song.artist == model.album(of: song)?.artist ? "" : nil, isNow: isNow).frame(maxWidth: .infinity, alignment: .leading)
             if showsAlbum, isWide { Text(song.album ?? "").foregroundStyle(.secondary).lineLimit(1).frame(width: 200, alignment: .leading) }
+            // Where there are columns it has one too, or they'd jump from row to row.
+            DownloadMark(state: model.presence(song)).frame(minWidth: place.isPhone ? 0 : 15)
             #if os(iOS)
             // On a phone the commands are worth more than the length.
             if !place.isPhone { length }

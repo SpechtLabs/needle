@@ -44,6 +44,13 @@ enum Staging {
             await m.pause(); await m.seek(to: 72)
             await m.addToQueue(["赤いポスト", "Canal Lights", "Voicemail From a Tunnel"].compactMap { song($0) })
         }
+        if value("situation") == "downloads" {
+            for p in m.playlists where p.name.hasPrefix("Sunday") { await m.keep(QueueSource(.playlist, id: p.id, title: p.name)) }
+            for a in m.catalogue.albums.prefix(1) { await m.keep(QueueSource(.album, id: a.id, title: a.name)) }
+            await wait(20) { m.keptSongs.allSatisfy { m.here[$0] != nil } }
+        }
+        // Everything asked for on a network that costs money.
+        if value("situation") == "waiting" { m.network.set(kind: .metered); for p in m.playlists where p.name.hasPrefix("Sunday") { await m.keep(QueueSource(.playlist, id: p.id, title: p.name)) } }
         if value("situation") == "empty" { for p in m.playlists { await m.deletePlaylist(p.id) } }
         if value("situation") == "offline" { mock.setReachable(false); await m.refresh(force: true) }
         if let o = value("open") {
