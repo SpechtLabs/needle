@@ -278,8 +278,13 @@ private struct SwipedAway: ViewModifier {
     func body(content: Content) -> some View {
         content.offset(x: x)
             .background(alignment: .trailing) {
-                if x < 0 { Text("Remove").font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1).fixedSize().frame(width: max(0, -x - 6)).frame(maxHeight: .infinity).background(x < -Self.far ? Color.red : .gray, in: .rect(cornerRadius: 10)).clipped().padding(.vertical, 6) }
+                // Looks like the system's own, and turns red once letting go removes the song.
+                if x < 0 {
+                    Image(systemName: "minus").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white).frame(width: 50, height: 50)
+                        .background(x < -Self.far ? Color.red : Color(light: 0x6E6B66, dark: 0x55534F), in: .circle).scaleEffect(min(1, -x / 70)).frame(width: -x).accessibilityHidden(true)
+                }
             }
+            .sensoryFeedback(.impact(weight: .light), trigger: x < -Self.far) { _, isFar in isFar }
             .gesture(Sideways { x = min(0, $0) } ended: { distance, speed in
                 if distance < -Self.far || (distance < -40 && speed < -900) { x = 0; remove() } else { withAnimation(.easeOut(duration: 0.2)) { x = 0 } }
             })

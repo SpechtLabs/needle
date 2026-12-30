@@ -273,8 +273,9 @@ struct SwipeCommands: View {
     var songs: [Song]
     @Environment(Place.self) private var place
     var body: some View {
-        Button("Play Next") { place.perform(.next, songs) }.tint(Color(light: 0x1C1B1A, dark: 0x55534F))
-        Button("Add to Queue") { place.perform(.queue, songs) }.tint(.gray)
+        // The first one is also what a long swipe does, so it has the colour.
+        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { place.perform(.next, songs) }.labelStyle(.iconOnly).tint(.needle)
+        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { place.perform(.queue, songs) }.labelStyle(.iconOnly).tint(Color(light: 0x6E6B66, dark: 0x55534F))
     }
 }
 #endif

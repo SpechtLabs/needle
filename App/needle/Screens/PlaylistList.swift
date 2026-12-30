@@ -44,7 +44,7 @@ struct PlaylistList<Header: View>: View {
                     .plainRow().tag(i)
                     #if os(iOS)
                     .swipeActions(edge: .leading) { if let s { SwipeCommands(songs: [s]) } }
-                    .swipeActions(edge: .trailing) { if !playlist.isReadOnly { Button("Remove", systemImage: "minus.circle", role: .destructive) { remove(i) } } }
+                    .swipeActions(edge: .trailing) { if !playlist.isReadOnly { Button("Remove", systemImage: "minus", role: .destructive) { remove(i) }.labelStyle(.iconOnly).tint(.red) } }
                     #endif
                 }
                 #if os(iOS)

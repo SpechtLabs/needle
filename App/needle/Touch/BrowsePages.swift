@@ -311,7 +311,7 @@ struct TouchFavorites: View {
             ForEach(Array(songs.enumerated()), id: \.element.id) { i, s in
                 Button { run { await model.play(HomePage.favorites, songs, at: i) } } label: { SongLine(song: s, isNow: model.isNow(s)) }.buttonStyle(.plain).plainRow()
                     .swipeActions(edge: .leading) { SwipeCommands(songs: [s]) }
-                    .swipeActions(edge: .trailing) { Button("Remove", systemImage: "heart.slash", role: .destructive) { model.love([s], false) } }.contextMenu { SongMenu(songs: [s]) }
+                    .swipeActions(edge: .trailing) { Button("Remove", systemImage: "heart.slash", role: .destructive) { model.love([s], false) }.labelStyle(.iconOnly).tint(.red) }.contextMenu { SongMenu(songs: [s]) }
             }
         }
         .songList().edge(of: albums.first, $edge).modifier(HeroBar(title: "Favorites", ground: ground) { EmptyView() })
