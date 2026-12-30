@@ -9,9 +9,9 @@ import AppKit
 
 /// Lock screen, Control Center, media keys, headphones: what the system shows and what it asks for.
 @MainActor final class SystemPlayer {
-    struct Info: Equatable { var title, artist, album: String; var duration, position: Double; var isPlaying: Bool; var index, count: Int; var artworkID: String? }
+    typealias Info = SystemReport.Info
 
-    private var shown: Info?, artwork: (id: String, art: MPMediaItemArtwork)?
+    private var artwork: (id: String, art: MPMediaItemArtwork)?
     private var tokens: [NSObjectProtocol] = []
     unowned let model: AppModel
 
@@ -68,20 +68,23 @@ import AppKit
         #endif
     }
 
-    func show(_ new: Info?, cover: Data?) {
+    /// The picture for an album. A bigger one takes the place of a smaller one.
+    func setCover(_ data: Data, for id: String) { if let a = Self.art(data) { artwork = (id, a) } }
+    func hasCover(for id: String) -> Bool { artwork?.id == id }
+
+    func show(_ new: Info?) {
         let center = MPNowPlayingInfoCenter.default()
-        guard let new else { center.nowPlayingInfo = nil; center.playbackState = .stopped; shown = nil; return }
-        if let id = new.artworkID, artwork?.id != id, let cover { artwork = Self.art(cover).map { (id, $0) } }
+        guard let new else { center.nowPlayingInfo = nil; center.playbackState = .stopped; return }
         var d: [String: Any] = [
             MPMediaItemPropertyTitle: new.title, MPMediaItemPropertyArtist: new.artist, MPMediaItemPropertyAlbumTitle: new.album,
             MPMediaItemPropertyPlaybackDuration: new.duration, MPNowPlayingInfoPropertyElapsedPlaybackTime: new.position,
-            MPNowPlayingInfoPropertyPlaybackRate: new.isPlaying ? 1.0 : 0.0, MPNowPlayingInfoPropertyPlaybackQueueIndex: new.index, MPNowPlayingInfoPropertyPlaybackQueueCount: new.count,
+            MPNowPlayingInfoPropertyPlaybackRate: new.isPlaying ? 1.0 : 0.0, MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyPlaybackQueueIndex: new.index, MPNowPlayingInfoPropertyPlaybackQueueCount: new.count,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if let a = artwork, a.id == new.artworkID { d[MPMediaItemPropertyArtwork] = a.art }
         center.nowPlayingInfo = d
         center.playbackState = new.isPlaying ? .playing : .paused
-        shown = new
     }
 
     /// The system asks for the picture on a thread of its own, so the closure mustn't belong to the main actor.

@@ -76,6 +76,7 @@ import Storage
     @ObservationIgnored private(set) var store: MusicStore!
     @ObservationIgnored private var player: Player!
     @ObservationIgnored private var system: SystemPlayer?
+    @ObservationIgnored var report: SystemReport?
     @ObservationIgnored private let source: Source
     @ObservationIgnored private let device: OutputDevice?
     @ObservationIgnored private let sound: AudioOutput
@@ -156,7 +157,7 @@ import Storage
         store = music
         let shared = shared
         player = Player(store: music, output: output, policy: .init(quality: { shared.quality }, network: { network.state }))
-        if wantsSystem { system = SystemPlayer(self) }
+        if wantsSystem { system = SystemPlayer(self); report = SystemReport(read: { [weak self] in self?.forSystem }) { [weak self] in self?.system?.show($0) } }
     }
 
     /// The queue is back from disk, so a press on play means something. The server may still be on its way.
@@ -513,15 +514,22 @@ import Storage
         if s.phase == .stopped { device?.restore() }
         let session = Session(queue: queue.saved, position: s.position, mode: s.repeat)
         Task { await sessionFile.save(session) }
-        guard let system else { return }
-        guard let song = currentSong, let album = currentAlbum, s.phase != .stopped else { return system.show(nil, cover: nil) }
-        let info = SystemPlayer.Info(title: song.title, artist: song.artist ?? album.artist ?? "", album: album.name, duration: song.duration ?? 0, position: s.position,
-                                     isPlaying: s.phase == .playing, index: s.index ?? 0, count: s.items.count, artworkID: album.coverArt)
-        let small = album.coverArt.flatMap { covers.onDisk($0, .small) }
-        system.show(info, cover: small)
-        if old.current != s.current, let id = album.coverArt {
-            Task { if let big = await covers.cover(id, .full, from: client), currentAlbum?.coverArt == id { system.show(info, cover: big) } }
+        if let system, let id = currentAlbum?.coverArt, s.phase != .stopped {
+            if !system.hasCover(for: id), let small = covers.onDisk(id, .small) { system.setCover(small, for: id) }
+            if old.current != s.current {
+                Task { if let big = await covers.cover(id, .full, from: client), currentAlbum?.coverArt == id { system.setCover(big, for: id); if preview == nil { report?.again() } } }
+            }
         }
+        report?.changed()
+    }
+
+    /// What the lock screen, a car or headphones should show at this moment.
+    var forSystem: (SystemReport.Info, SystemReport.Motion)? {
+        let s = now
+        guard let song = currentSong, let album = currentAlbum, s.phase != .stopped else { return nil }
+        let info = SystemReport.Info(title: song.title, artist: song.artist ?? album.artist ?? "", album: album.name, duration: song.duration ?? 0, position: position(),
+                                     isPlaying: isPlaying, index: s.index ?? 0, count: s.items.count, artworkID: album.coverArt)
+        return (info, s.phase == .playing ? .playing : s.phase == .waiting ? .waiting : .paused)
     }
 
     /// Writes a song into the history once half of it or four minutes were heard. Skipping past one doesn't count.

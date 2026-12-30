@@ -350,6 +350,43 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         m.stop()
     }
 
+    /// A car only knows what it's told, so what it's told is what counts here.
+    @Test func aJumpIsToldOnceAndWithoutAPause() async throws {
+        var place = 60.0, motion = SystemReport.Motion.playing, told: [SystemReport.Info?] = []
+        let r = SystemReport(timing: .init(check: 0.3)) {
+            (.init(title: "a", artist: "b", album: "c", duration: 200, position: place, isPlaying: false, index: 0, count: 1), motion)
+        } write: { told.append($0) }
+        r.changed(); #expect(told.map(\.?.position) == [60] && told[0]?.isPlaying == true)
+        // Back to the start: the player waits for sound, says so twice, then plays.
+        place = 0; motion = .waiting; r.changed(); r.changed(); motion = .playing; r.changed()
+        #expect(told.map(\.?.position) == [60, 0] && told[1]?.isPlaying == true)
+        // The sound came back later than the system counts: that's put right, once.
+        try await Task.sleep(for: .seconds(0.6)); #expect(told.count == 3 && told[2]?.position == 0)
+        // A wait that lasts is a pause after all.
+        place = 50; motion = .waiting; r.changed(); #expect(told.last??.isPlaying == true && told.count == 4)
+        #expect(await soon { told.last??.isPlaying == false }); #expect(told.count == 5)
+        motion = .playing; r.changed(); #expect(told.last??.isPlaying == true)
+        // The same without a jump, when the network runs dry in the middle.
+        motion = .waiting; r.changed(); #expect(told.count == 6)
+        #expect(await soon { told.last??.isPlaying == false }); #expect(told.count == 7)
+        motion = .playing; r.changed(); motion = .paused; r.changed(); #expect(told.last??.isPlaying == false)
+        let n = told.count; r.changed(); try await Task.sleep(for: .seconds(0.5)); #expect(told.count == n)
+    }
+
+    @Test func theSystemHearsOfSeeksAndOfGoingBack() async throws {
+        let b = try await Bench(), m = try await b.signedIn()
+        m.change { $0.loadsRecent = false }
+        var told: [SystemReport.Info] = []
+        m.report = SystemReport(read: { [weak m] in m?.forSystem }) { if let i = $0 { told.append(i) } }
+        let one = m.catalogue.albums[0]
+        await m.play(one); #expect(await soon { m.now.phase == .playing })
+        await m.pause(); #expect(await soon { told.last?.isPlaying == false })
+        await m.seek(to: 1); #expect(await soon { told.last?.position == 1 })
+        #expect(told.last?.title == one.songs[0].title)
+        await m.previous(); #expect(await soon { told.last?.position == 0 && told.last?.index == 0 })
+        m.stop()
+    }
+
     @Test func listeningIntoASongLeavesTheMusicWhereItWas() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         m.change { $0.loadsRecent = false }
