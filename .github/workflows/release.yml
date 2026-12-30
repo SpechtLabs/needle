@@ -53,6 +53,12 @@ jobs:
     steps:
       # A pull request opened with GITHUB_TOKEN has to be approved before its
       # tests run. RELEASE_PLEASE_TOKEN, a personal access token, avoids that.
+      #
+      # GITHUB_TOKEN also can't tag a commit once the workflow files on main have
+      # changed after it. So push no change to .github/workflows between merging
+      # a release and its tag. If it happened: create the release by hand on the
+      # merged commit, label the pull request "autorelease: tagged", and start
+      # this workflow with the tag.
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
