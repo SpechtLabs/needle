@@ -105,11 +105,23 @@ struct Transport: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         HStack(spacing: gap) {
-            Button("Previous Song", systemImage: "backward.fill") { run { await model.previous() } }.font(.system(size: size * 0.85))
-            Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") { run { await model.toggle() } }.font(.system(size: size * 1.35)).frame(width: size * 1.6)
-            Button("Next Song", systemImage: "forward.fill") { run { await model.next() } }.font(.system(size: size * 0.85))
+            Button("Previous Song", systemImage: "backward.fill") { run { await model.previous() } }.font(.system(size: size * 0.85)).modifier(Reach(size: size))
+            Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") { run { await model.toggle() } }.font(.system(size: size * 1.35)).frame(width: size * 1.6).modifier(Reach(size: size))
+            Button("Next Song", systemImage: "forward.fill") { run { await model.next() } }.font(.system(size: size * 0.85)).modifier(Reach(size: size))
         }
         .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.queue.isEmpty)
+    }
+}
+
+/// A finger needs more than the drawing.
+private struct Reach: ViewModifier {
+    var size: Double
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.contentShape(.rect.inset(by: -max(0, (48 - size) / 2)))
+        #else
+        content
+        #endif
     }
 }
 

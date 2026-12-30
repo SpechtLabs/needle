@@ -12,6 +12,7 @@ struct PlayerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @Environment(\.accessibilityReduceMotion) private var isStill
+    @Environment(\.dynamicTypeSize) private var type
     @State private var edge: Ground?
     @State private var isIdle = false
     @State private var pointer = 0
@@ -22,7 +23,13 @@ struct PlayerPage: View {
         GeometryReader { g in
             let size = g.size
             Group {
-                if let s = model.currentSong { if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) } } else { nothing }
+                if let s = model.currentSong {
+                    #if os(iOS)
+                    if size.width > 600, size.height > 600 { pad(s, size) } else if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
+                    #else
+                    if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
+                    #endif
+                } else { nothing }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -65,9 +72,85 @@ struct PlayerPage: View {
         .padding(.horizontal, margin)
     }
 
+    #if os(iOS)
+    /// An iPad has room for the song and for what comes next: side by side when it lies, one above the other when it stands.
+    private func pad(_ s: Song, _ size: CGSize) -> some View {
+        let lies = size.width > size.height, margin = max(36, size.width * 0.045)
+        return Group {
+            if lies {
+                let list = min(460, size.width * 0.36), side = min(size.height - 390, size.width - list - margin * 3)
+                HStack(alignment: .top, spacing: margin) {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        sleeve(side).frame(maxWidth: .infinity)
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(alignment: .top) { title(s, 38, lines: 2); more(s) }.padding(.top, 26)
+                            SeekBar(height: 7, isStacked: true).padding(.top, 14)
+                            Transport(size: 36, gap: 56).frame(maxWidth: .infinity).padding(.top, 10)
+                            extras.padding(.top, 14)
+                        }
+                        .frame(width: max(side, 460))
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 0) { from.padding(.leading, 26).frame(minHeight: 48); TouchQueue(part: .column).environment(\.rowGround, .clear) }.frame(width: list).padding(.top, 14)
+                }
+                .padding(.leading, margin).padding(.trailing, margin - 18)
+            } else {
+                let side = size.width * 0.46
+                VStack(spacing: 0) {
+                    from.multilineTextAlignment(.center).frame(minHeight: 48).padding(.top, 10)
+                    HStack(alignment: .top, spacing: margin) {
+                        sleeve(side)
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(alignment: .top) { title(s, 44, lines: 3); more(s) }
+                            Spacer(minLength: 8)
+                            SeekBar(height: 7, isStacked: true)
+                            Transport(size: 32, gap: 40).frame(maxWidth: .infinity).padding(.top, 10)
+                            extras.padding(.top, 14)
+                        }
+                        .frame(height: side)
+                    }
+                    .padding(.horizontal, margin).padding(.top, 14)
+                    TouchQueue(part: .column).environment(\.rowGround, .clear).padding(.horizontal, margin - 26).padding(.top, 18)
+                }
+            }
+        }
+    }
+    #endif
+
+    /// Shuffle, repeat and where the sound goes, and what it is.
+    private var extras: some View {
+        HStack(spacing: 0) {
+            SoundLine().font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Shuffle", systemImage: "shuffle") { run { await model.setShuffled(!model.queue.isShuffled) } }.modifier(Switched(isOn: model.queue.isShuffled))
+            Button("Repeat", systemImage: model.now.repeat == .one ? "repeat.1" : "repeat") { run { await model.setRepeat(model.now.repeat == .off ? .all : model.now.repeat == .all ? .one : .off) } }.modifier(Switched(isOn: model.now.repeat != .off))
+            OutputPicker(ink: (edge ?? .plain).fitting(isDark: isDark).ink, side: 44)
+        }
+        .frame(minHeight: 44)
+    }
+
+    /// The song after this one. Opens the queue.
+    private var nextUp: some View {
+        Button { place.open(.upNext) } label: {
+            HStack(spacing: 12) {
+                if let e = model.queue.upcoming.first, let n = model.catalogue.song(e.songID) {
+                    Thumb(album: model.album(of: n))
+                    VStack(alignment: .leading, spacing: 1) { Text("Next").font(.footnote).foregroundStyle(.secondary); Text(n.title).font(.subheadline.weight(.semibold)).lineLimit(1) }
+                } else { Text("Nothing after this").font(.subheadline).padding(.leading, 6) }
+                Spacer(minLength: 0)
+                if !model.queue.added.isEmpty, !type.isAccessibilitySize { Text("\(model.queue.added.count) queued").font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                Image(systemName: "list.bullet").font(.system(size: 17, weight: .medium)).frame(width: 32)
+            }
+            .padding(8).frame(minHeight: 62).background((edge ?? .plain).fitting(isDark: isDark).ink.opacity(0.1), in: .rect(cornerRadius: 11)).contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.queue.upcoming.first.flatMap { model.catalogue.song($0.songID) }.map { "Next: \($0.title)" } ?? "Nothing after this").accessibilityHint("Opens the queue").accessibilityAddTraits(.isButton)
+    }
+
     /// For one hand: the sleeve as wide as it goes, and what the thumb needs in the lower half, in the middle.
     private func tall(_ s: Song, _ size: CGSize) -> some View {
-        let isBig = size.width > 600, margin = isBig ? max(48, size.width * 0.1) : 24.0, side = min(size.width - margin * 2, size.height * (isBig ? 0.6 : 0.5)), ink = (edge ?? .plain).fitting(isDark: isDark).ink
+        let isBig = size.width > 600, margin = isBig ? max(48, size.width * 0.1) : 24.0, side = min(size.width - margin * 2, size.height * (isBig ? 0.6 : 0.5))
         return VStack(spacing: 0) {
             from.font(.subheadline).multilineTextAlignment(.center).lineLimit(1).frame(maxWidth: .infinity, minHeight: 44).padding(.top, 10).padding(.horizontal, 48)
             Spacer(minLength: 10)
@@ -79,11 +162,11 @@ struct PlayerPage: View {
             Spacer(minLength: 12)
             Transport(size: isBig ? 46 : 34, gap: isBig ? 72 : 48).frame(maxWidth: .infinity)
             Spacer(minLength: 16)
-            HStack(spacing: 12) { next.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading); SoundControls(ink: ink, width: 0) }.frame(minHeight: 44)
-            SoundLine().font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            nextUp
+            extras.padding(.top, 4)
         }
         .padding(.horizontal, margin).padding(.bottom, isBig ? 28 : 10)
-        .overlay(alignment: .topTrailing) { more(s).padding(12) }
+        .overlay(alignment: .topTrailing) { more(s).padding(12) }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func sleeve(_ side: Double) -> some View {
@@ -106,10 +189,10 @@ struct PlayerPage: View {
 
     private func title(_ s: Song, _ size: Double, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: size * 0.12) {
-            Text(s.title).font(.system(size: size, weight: .bold).width(.condensed)).lineLimit(lines).minimumScaleFactor(0.45).lineSpacing(-size * 0.06).accessibilityAddTraits(.isHeader)
-            Button(s.artist ?? "") { if let id = model.artistID(s) { place.open(.artist(id)) } }.font(.system(size: max(17, size * 0.34))).lineLimit(2)
+            Text(s.title).headline(size).lineLimit(lines).minimumScaleFactor(0.45).lineSpacing(-size * 0.06).accessibilityAddTraits(.isHeader)
+            Button(s.artist ?? "") { if let id = model.artistID(s) { place.open(.artist(id)) } }.font(size < 50 ? .title3 : .system(size: size * 0.34)).lineLimit(2)
             if let a = model.currentAlbum, a.name != s.title {
-                Button(a.name + (a.year.map { ", \($0)" } ?? "")) { place.open(.album(a.id)) }.font(.system(size: max(15, size * 0.24))).foregroundStyle(.secondary).lineLimit(1)
+                Button(a.name + (a.year.map { ", \($0)" } ?? "")) { place.open(.album(a.id)) }.font(size < 50 ? .subheadline : .system(size: size * 0.24)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .buttonStyle(.plain).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -202,6 +285,13 @@ struct PlayerPage: View {
     }
 }
 
+private struct Switched: ViewModifier {
+    var isOn: Bool
+    func body(content: Content) -> some View {
+        content.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect)
+            .opacity(isOn ? 1 : 0.6).overlay(alignment: .bottom) { if isOn { Circle().frame(width: 4, height: 4).padding(.bottom, 4) } }.accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
 private struct CornerButton: ButtonStyle {
     func makeBody(configuration c: Configuration) -> some View { c.label.font(.system(size: 15, weight: .semibold)).frame(width: 40, height: 40).contentShape(.rect).opacity(c.isPressed ? 0.5 : 0.8) }
 }

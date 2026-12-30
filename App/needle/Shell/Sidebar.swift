@@ -15,7 +15,7 @@ struct Sidebar: View {
         List(selection: Binding<Page?> { place.isNaming ? nil : place.showsPlayer ? .nowPlaying : place.page } set: { if let p = $0 { place.open(p) } }) {
             Label("Now Playing", systemImage: "play.square").tag(Page.nowPlaying)
             #if os(iOS)
-            Label("Playlists", systemImage: "square.grid.2x2").tag(Page.home)
+            Label("Home", systemImage: "house").tag(Page.home)
             #endif
             Label("Search", systemImage: "magnifyingglass").tag(Page.search)
             Label("Queue", systemImage: "list.bullet").badge(model.queue.added.count).tag(Page.upNext)

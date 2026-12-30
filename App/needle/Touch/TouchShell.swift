@@ -24,7 +24,7 @@ struct Shell: View {
             .onChange(of: width, initial: true) { place.isPhone = width == .compact }
             .fullScreenCover(isPresented: $place.showsPlayer) { PlayerPage(isDark: scheme == .dark).navigationTransition(.zoom(sourceID: "sleeve", in: space)) }
             .sheet(isPresented: Binding { place.showsQueue && !place.showsPlayer } set: { place.showsQueue = $0 }) { QueueSheet() }
-            .sheet(isPresented: $place.showsSettings) { NavigationStack { SettingsPage() } }
+            .sheet(isPresented: $place.showsSettings) { NavigationStack { SettingsPage() }.presentationSizing(.page) }
     }
 }
 
@@ -85,7 +85,10 @@ struct MiniPlayer: View {
     var space: Namespace.ID
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
+    @Environment(\.colorScheme) private var scheme
+    @State private var edge: Ground?
     var body: some View {
+        let g = (edge ?? .plain).fitting(isDark: scheme == .dark)
         HStack(spacing: 10) {
             Button { place.showsPlayer = true } label: {
                 HStack(spacing: 10) {
@@ -103,7 +106,10 @@ struct MiniPlayer: View {
                 Button("Next Song", systemImage: "forward.fill") { run { await model.next() } }.frame(width: 40, height: 40).contentShape(.rect)
             }
         }
-        .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil).padding(.horizontal, 14)
+        .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil).padding(.leading, 12).padding(.trailing, 8)
+        // In the colour of the sleeve and solid: through glass the list behind would mix with the names.
+        .foregroundStyle(edge == nil ? Color.primary : g.ink, (edge == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background(edge == nil ? Color.side : g.color, in: .capsule)
+        .edge(of: (model.preview?.song).flatMap(model.album) ?? model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
@@ -114,11 +120,12 @@ private struct PadShell: View {
     var space: Namespace.ID
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         GeometryReader { window in
         NavigationSplitView(columnVisibility: Binding { place.showsSidebar ? .all : .detailOnly } set: { place.showsSidebar = $0 != .detailOnly }) {
-            Sidebar().toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }.navigationSplitViewColumnWidth(260)
+            Sidebar().toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }.navigationSplitViewColumnWidth(type.isAccessibilitySize ? 350 : 260)
         } detail: {
             GeometryReader { g in
                 // Upright, even the largest iPad has one column. The keyboard takes height, so only the width counts.
@@ -127,7 +134,7 @@ private struct PadShell: View {
                     VStack(spacing: 0) {
                         Measured { page }.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
                             .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
-                        if !hasColumn, !place.isTyping { Dock(space: space, isLarge: g.size.width > 700) }
+                        if !hasColumn, !place.isTyping { Dock(space: space, isLarge: g.size.width > 700 && !place.isNaming && place.page != .search && place.page != .upNext) }
                     }
                     .environment(\.rowInset, Fit.side - 8)
                     if hasColumn {

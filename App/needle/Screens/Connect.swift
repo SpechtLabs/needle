@@ -22,7 +22,7 @@ struct Connect: View {
                 Text("needle plays from your own Navidrome or another OpenSubsonic server.").foregroundStyle(.secondary).padding(.bottom, 28)
                 field("Address") { TextField("Address", text: $address, prompt: Text(verbatim: "https://music.example")).focused($focus, equals: .address).submitLabel(.next).onSubmit { focus = .user }.plainAddress() }
                 if let problem { Text(problem).font(.subheadline).foregroundStyle(.red).padding(.bottom, 16).accessibilityLabel("Problem: \(problem)") }
-                field("Name") { TextField("Name", text: $user, prompt: Text("Leave empty if the server knows you")).focused($focus, equals: .user).submitLabel(.next).onSubmit { focus = .password }.plainName() }
+                field("Username") { TextField("Username", text: $user, prompt: Text("Leave empty if the server knows you")).focused($focus, equals: .user).submitLabel(.next).onSubmit { focus = .password }.plainName() }
                 field("Password") { SecureField("Password", text: $password, prompt: Text("")).focused($focus, equals: .password).submitLabel(.go).onSubmit(connect).textContentType(.password) }
                 Text("needle writes the playlists you make to the server. It changes nothing else there.").small()
                 #if os(iOS)

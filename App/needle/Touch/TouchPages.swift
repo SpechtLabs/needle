@@ -74,9 +74,12 @@ struct TouchResults: View {
         else if place.isSplit, place.rows.isEmpty { note("No song, artist or album matches “\(place.text)”.") }
         else {
             ScrollViewReader { reader in
-                List(place.rows) { r in
+                List {
+                    if place.page == .search, !place.showsQueue, !place.isSuggesting { Places(text: place.text).plainRow() }
+                    ForEach(place.rows) { r in
                     TouchResult(row: r).id(r.id).plainRow().listRowBackground(GCKeyboard.coalesced != nil && r.id == place.selected && place.isTyping ? Color.chosen : Color.clear)
                         .swipeActions(edge: .leading) { SwipeCommands(songs: [r.song]) }
+                    }
                 }
                 .songList().scrollDismissesKeyboard(.interactively)
                 .onChange(of: place.selected) { _, id in if let id, GCKeyboard.coalesced != nil { reader.scrollTo(id) } }
@@ -99,8 +102,8 @@ private struct TouchResult: View {
         let s = row.song, isHeard = model.preview?.song == s, list = place.playlist.flatMap { $0.isReadOnly ? nil : $0 }
         HStack(spacing: 12) {
             Button { place.listen(s) } label: {
-                Cover(album: model.album(of: s)).frame(width: Fit.cover, height: Fit.cover).clipShape(.rect(cornerRadius: 3))
-                    .overlay { if isHeard { Image(systemName: "stop.fill").foregroundStyle(.white).frame(width: Fit.cover, height: Fit.cover).background(.black.opacity(0.55), in: .rect(cornerRadius: 3)) } }
+                Thumb(album: model.album(of: s))
+                    .overlay { if isHeard { Image(systemName: "stop.fill").foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.55), in: .rect(cornerRadius: 3)) } }
             }
             .buttonStyle(.plain).accessibilityLabel(isHeard ? "Stop listening" : "Listen to \(s.title)")
             Button { place.perform(list == nil ? .play : .add, [s]) } label: {
@@ -116,6 +119,35 @@ private struct TouchResult: View {
         .padding(.horizontal, 8).frame(minHeight: Fit.row).opacity(model.canPlay(s) ? 1 : 0.45)
         .contextMenu { Button("Play") { place.perform(.play, [s]) }; SongMenu(songs: [s]) }
     }
+}
+
+/// Artists and albums with that name, above the songs.
+private struct Places: View {
+    var text: String
+    @Environment(AppModel.self) private var model
+    @Environment(Place.self) private var place
+    var body: some View {
+        let words = Self.plain(text).split(separator: " "), fits = { (s: String) in let p = Self.plain(s).split(separator: " "); return !words.isEmpty && words.allSatisfy { w in p.contains { $0.hasPrefix(w) } } }
+        let artists = model.catalogue.artists.filter { fits($0.name) }.prefix(6), albums = model.catalogue.albums.filter { fits($0.name) || fits($0.name + " " + ($0.artist ?? "")) }.prefix(12)
+        if !artists.isEmpty || !albums.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(artists) { a in card(model.catalogue.albums(by: a).first, a.name, "Artist", .artist(a.id)) }
+                    ForEach(albums) { a in card(a, a.name, "Album · \(a.artist ?? "")", .album(a.id)) }
+                }
+                .padding(.horizontal, 8)
+            }
+            .scrollIndicators(.hidden).padding(.top, 4).padding(.bottom, 10)
+        }
+    }
+    private func card(_ cover: Album?, _ name: String, _ kind: String, _ page: Page) -> some View {
+        Button { place.open(page) } label: {
+            HStack(spacing: 10) { Thumb(album: cover); VStack(alignment: .leading, spacing: 1) { Text(name).font(.subheadline.weight(.semibold)); Text(kind).font(.footnote).foregroundStyle(.secondary) }.lineLimit(1).frame(maxWidth: 170, alignment: .leading) }
+                .padding(7).padding(.trailing, 7).background(Color.fill, in: .rect(cornerRadius: 9)).contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .combine)
+    }
+    private static func plain(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
 }
 
 /// Which of the two the buttons in the results do.
@@ -142,6 +174,7 @@ struct TouchQueue: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @Environment(\.hasColumn) private var hasColumn
+    @Environment(\.dynamicTypeSize) private var type
 
     /// What the list shows. It changes in `onMove` itself, see `Placed`.
     @State private var shown: [Row] = []
@@ -191,8 +224,8 @@ struct TouchQueue: View {
         case .title(let t):
             HStack(spacing: 10) {
                 Text(t == "Queue" && part != .column ? "Added by you" : t).fontWeight(.semibold).lineLimit(1); Spacer(minLength: 4)
-                Text(t == "Queue" ? (q.added.isEmpty ? "" : AppModel.sum(songs(q.added))) : Say.count(q.rest.count, "song")).small().monospacedDigit()
-                if t == "Queue", !q.added.isEmpty { Button("Clear") { run { await model.clearAdded() }; place.say("Queue cleared", canUndo: true) }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(minHeight: 36) }
+                if !type.isAccessibilitySize { Text(t == "Queue" ? (q.added.isEmpty ? "" : AppModel.sum(songs(q.added))) : Say.count(q.rest.count, "song")).small().monospacedDigit() }
+                if t == "Queue", !q.added.isEmpty { Button("Clear") { run { await model.clearAdded() }; place.say("Queue cleared", canUndo: true) }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).foregroundStyle(.secondary).frame(minHeight: 44).contentShape(.rect) }
             }
             .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
         case .none: Text("Nothing queued. Play Next and Add to Queue put songs here.").small().padding(.horizontal, 8).padding(.vertical, 8)
@@ -202,7 +235,7 @@ struct TouchQueue: View {
             if !(place.isTyping || place.isSplit) || hasColumn { TouchLine(prompt: "Add a song to the queue") }
         case .entry(let e, let s):
             Button { run { await model.jump(to: e.id) } } label: {
-                HStack(spacing: 12) { Cover(album: model.album(of: s)).frame(width: Fit.cover, height: Fit.cover).clipShape(.rect(cornerRadius: 3)); Names(song: s).frame(maxWidth: .infinity, alignment: .leading) }
+                HStack(spacing: 12) { Thumb(album: model.album(of: s)); Names(song: s).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(.horizontal, 8).frame(minHeight: Fit.row).background(e.isAdded && place.fresh.contains(s.id) ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
             }
             .buttonStyle(.plain).opacity(model.canPlay(s) ? 1 : 0.45)
@@ -282,10 +315,10 @@ struct PhoneSearch: View {
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 10) {
                 VerbPicker()
-                HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); LineField(prompt: "Find a song", startsFocused: true); ClearButton() }
+                HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); LineField(prompt: "Songs, albums, artists", startsFocused: true); ClearButton() }
                     .padding(.horizontal, 14).frame(minHeight: 48).glassEffect(.regular.interactive(), in: .capsule)
             }
-            .padding(.horizontal, Fit.margin).padding(.bottom, 10)
+            .padding(.horizontal, Fit.side).padding(.top, 10).padding(.bottom, 10).background { Color.page.padding(.bottom, -400) }
         }
     }
 }
@@ -301,7 +334,7 @@ struct TouchSearch: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Search").headline(44).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); LineField(prompt: "Find a song", startsFocused: true); ClearButton() }
+            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); LineField(prompt: "Songs, albums, artists", startsFocused: true); ClearButton() }
                 .padding(.horizontal, 14).frame(minHeight: 48).background(Color.fill, in: .capsule)
             HStack { VerbPicker().frame(maxWidth: 300); Spacer(); if place.message != nil { Said() } else if place.isSplit { Text(Say.count(place.found.count, "song")).small() } }.padding(.vertical, 12)
             Group { if place.isSplit { TouchResults() } else { Unasked() } }.environment(\.rowInset, 0)

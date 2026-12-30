@@ -20,11 +20,13 @@ struct SongLine: View {
     @Environment(\.isWide) private var isWide
     @Environment(Place.self) private var place
     @Environment(\.dynamicTypeSize) private var type
+    /// Room at the end of the row, where the list has its letters.
+    @Environment(\.rowEnd) private var clear
     @State private var isHovered = false
     var body: some View {
         HStack(spacing: 12) {
             if let number, !type.isAccessibilitySize { Text("\(number)").font(.callout).monospacedDigit().foregroundStyle(.tertiary).lineLimit(1).frame(width: numbers, alignment: .trailing) }
-            if showsCover { Cover(album: model.album(of: song)).frame(width: Fit.cover, height: Fit.cover).clipShape(.rect(cornerRadius: 3)) }
+            if showsCover { Thumb(album: model.album(of: song)) }
             // An album says once whose it is; only guests are named again.
             Names(song: song, second: !showsCover && song.artist == model.album(of: song)?.artist ? "" : nil, isNow: isNow).frame(maxWidth: .infinity, alignment: .leading)
             if showsAlbum, isWide { Text(song.album ?? "").foregroundStyle(.secondary).lineLimit(1).frame(width: 200, alignment: .leading) }
@@ -32,7 +34,7 @@ struct SongLine: View {
             // On a phone the commands are worth more than the length.
             if !place.isPhone { length }
             if hasMenu {
-                Menu { SongMenu(songs: [song]) } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.borderless).tint(.primary).padding(.trailing, -8).accessibilityHidden(true)
+                Menu { SongMenu(songs: [song]) } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.borderless).tint(.primary).padding(.trailing, -8 + clear).accessibilityHidden(true)
             }
             #else
             length
@@ -66,16 +68,20 @@ extension EnvironmentValues {
     @Entry var isWide = true
     /// On a phone lists go from edge to edge, so that a head can fill the width; the rows keep this distance themselves.
     @Entry var rowInset = 0.0
+    @Entry var rowEnd = 0.0
+    /// What lies behind the rows, where it isn't the page.
+    @Entry var rowGround = Color.page
 }
 
 private struct PlainRow: ViewModifier {
     @Environment(\.rowInset) private var inset
+    @Environment(\.rowGround) private var ground
     func body(content: Content) -> some View {
         #if os(macOS)
         content.listRowSeparator(.hidden).listRowInsets(EdgeInsets())
         #else
         // Without a colour of its own a row is pure black in dark appearance.
-        content.listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)).listRowBackground(Color.page)
+        content.listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)).listRowBackground(ground)
         #endif
     }
 }

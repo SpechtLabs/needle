@@ -54,13 +54,15 @@ On the Mac, Shift-Command-F gives it the whole screen, the controls fade while t
 
 ## iPad
 
-Lying, it has the Mac's page and right column, with the sidebar behind a button. While somebody types, the results take the right column, so the playlist stays exactly where it was. Upright there's one column: the results come under the line, and a small bar shows what plays.
+On its side, the iPad has three parts: the sidebar, the page, and at the right what plays with the queue under it. Upright there's no room for the third part. What plays and the next songs then lie under the page, and next to an open sidebar on the smaller iPad they shrink to one bar.
+
+Pages ask how wide they are, not which device they're on. A wide page puts the cover beside the title and shows albums and artists in several columns. While somebody adds songs to a playlist on its side, the results take the place of the queue and the list doesn't move.
 
 ## iPhone
 
-Three tabs: playlists, library, search. The line stands above the bar with the playing song, and with the keyboard up the results come under it. Search has its field and a switch between Play Next and Add to Queue at the bottom, where the thumb is.
+Three tabs: Playlists, Library, and Search at the thumb. The start page opens with the playlist that played last, then the others as covers. A playlist or album takes its colour from the edge of its cover. The line to add songs lies under the last song, and "+" in the bar goes there too. While somebody types, the list keeps the upper part and the results get the rest.
 
-On both, a swipe removes a song or puts it into the queue, and handles move songs. In Queue the handles are always there, since moving is what that page is for.
+The player has one large cover, large controls in the middle, and one line for what comes next.
 
 ## Suggestions
 

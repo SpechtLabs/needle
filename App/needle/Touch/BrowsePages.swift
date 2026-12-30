@@ -29,7 +29,7 @@ private struct Edge: ViewModifier {
         }
     }
 }
-extension View { fileprivate func edge(of a: Album?, _ g: Binding<Ground?>) -> some View { modifier(Edge(album: a, ground: g)) } }
+extension View { func edge(of a: Album?, _ g: Binding<Ground?>) -> some View { modifier(Edge(album: a, ground: g)) } }
 
 /// Four sleeves as one square, or one if the songs come from fewer albums. None of them is cropped.
 struct Mosaic: View {
@@ -77,15 +77,16 @@ struct BigButton: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 8)
-            .foregroundStyle(isPrimary ? ground : ink).background(isPrimary ? ink : ink.opacity(0.14), in: .capsule)
-            .opacity(!isEnabled ? 0.4 : c.isPressed ? 0.7 : 1).contentShape(.capsule)
+            .foregroundStyle(isPrimary && isEnabled ? ground : ink.opacity(isEnabled ? 1 : 0.4)).background(isPrimary && isEnabled ? ink : ink.opacity(0.12), in: .capsule)
+            .opacity(c.isPressed ? 0.7 : 1).contentShape(.capsule)
     }
 }
 private struct PlayButtons: View {
     var ink = Color.primary, ground = Color.page
     var play: () -> Void, shuffle: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        HStack(spacing: 12) {
+        (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
             Button("Play", systemImage: "play.fill", action: play).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: true))
             Button("Shuffle", systemImage: "shuffle", action: shuffle).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false))
         }
@@ -114,20 +115,20 @@ private struct Hero<Under: View>: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.bottom, 28)
+                .padding(.bottom, 14)
             } else {
                 VStack(spacing: 0) {
                     Mosaic(albums: albums).frame(width: type.isAccessibilitySize ? 150 : 236, height: type.isAccessibilitySize ? 150 : 236).padding(.bottom, 20)
                     words(.center, title.count > 26 ? 30 : 38)
                     if hasSongs { buttons.padding(.top, 18) }
                 }
-                .padding(.bottom, 22)
+                .padding(.bottom, 10)
             }
         }
-        .foregroundStyle(ground.ink).padding(.horizontal, Fit.side).padding(.top, 8).frame(maxWidth: .infinity)
-        .background { ground.color.padding(.top, -600) }
+        .padding(.bottom, 42).foregroundStyle(ground.ink).padding(.horizontal, Fit.side).padding(.top, 8).frame(maxWidth: .infinity)
+        .background { VStack(spacing: 0) { ground.color; LinearGradient(colors: [ground.color, .page], startPoint: .top, endPoint: .bottom).frame(height: 48) }.padding(.top, -600) }
     }
-    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.color, play: play, shuffle: shuffle) }
+    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle) }
     @ViewBuilder private func words(_ side: TextAlignment, _ size: Double) -> some View {
         Text(title).headline(size).multilineTextAlignment(side).lineLimit(3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
         under().padding(.top, 2)
@@ -219,13 +220,14 @@ struct HomePage: View {
         let others = model.playlists.filter { $0.id != top?.id }, heard = model.recentSongs(6)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if !place.isPhone { Text("Playlists").headline(44).padding(.horizontal, Fit.side).padding(.bottom, 10).accessibilityAddTraits(.isHeader) }
+                if !place.isPhone { Text("Home").headline(44).padding(.horizontal, Fit.side).padding(.bottom, 10).accessibilityAddTraits(.isHeader) }
+                if place.isPhone { Standing().padding(.horizontal, Fit.side - 16).padding(.top, -8) }
                 if let top { Feature(playlist: top, isLast: top.id == last, delete: { deleting = top }) } else { First() }
                 LazyVGrid(columns: tiles(isBroad ? 168 : 150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
                     ForEach(others) { p in
                         Button { place.open(.playlist(p.id)) } label: { tile(p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, delete: { deleting = p }) }
                     }
-                    if top != nil {
+                    if top != nil, place.isPhone {
                         Button { place.newPlaylist() } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Rectangle().fill(Color.fill).aspectRatio(1, contentMode: .fit).overlay { Image(systemName: "plus").font(.system(size: 34, weight: .medium)).foregroundStyle(.secondary) }
@@ -246,7 +248,6 @@ struct HomePage: View {
                 }
                 ShelfTitle(text: "New in your library")
                 AlbumShelf(albums: model.newest(12))
-                Standing().padding(.horizontal, Fit.side).padding(.top, 26)
             }
             .padding(.bottom, 24)
         }
@@ -349,6 +350,7 @@ struct LibraryPage: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @Environment(\.isBroad) private var isBroad
+    @Environment(\.dynamicTypeSize) private var type
     @AppStorage("libraryOrder") private var order = Order.title
     @State private var parts: [Part] = []
     @State private var albums: [Album] = []
@@ -400,7 +402,7 @@ struct LibraryPage: View {
             head.padding(.horizontal, 8).padding(.bottom, 4).plainRow()
             HStack(spacing: 12) {
                 Text(AppModel.sum(parts.flatMap(\.songs))).small().monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
-                Button("Shuffle", systemImage: "shuffle") { run { await model.shuffle(QueueSource(.songs, id: "all", title: "All songs"), parts.flatMap(\.songs)) } }.buttonStyle(CapsuleButton())
+                Button { run { await model.shuffle(QueueSource(.songs, id: "all", title: "All songs"), parts.flatMap(\.songs)) } } label: { if type.isAccessibilitySize { Image(systemName: "shuffle") } else { Label("Shuffle", systemImage: "shuffle") } }.buttonStyle(CapsuleButton()).accessibilityLabel("Shuffle")
             }
             .padding(.horizontal, 8).padding(.vertical, 6).plainRow()
             ForEach(parts) { p in
@@ -413,7 +415,7 @@ struct LibraryPage: View {
                 .sectionIndexLabel(p.id.isEmpty ? nil : Text(p.id))
             }
         }
-        .songList().listSectionSpacing(0).listSectionIndexVisibility(order == .added ? .hidden : .visible)
+        .environment(\.rowEnd, order == .added ? 0 : 16).songList().listSectionSpacing(0).listSectionIndexVisibility(order == .added ? .hidden : .visible)
     }
     private var albumPage: some View {
         ScrollView {

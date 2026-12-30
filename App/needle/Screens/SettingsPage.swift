@@ -23,7 +23,7 @@ struct SettingsPage: View {
             } header: { Text("Sound") } footer: { Text("“Best that fits” plays the file as it is while the connection can carry it, and a smaller copy otherwise. MP3 files are never encoded again.") }
             Section {
                 Picker("Room for music", selection: bind(\.cacheLimit)) { ForEach([5, 10, 20, 50, 100, 200], id: \.self) { Text("\($0) GB").tag($0 << 30) } }
-                LabeledContent("In use", value: "\(size(model.space.cached)), and \(size(model.space.kept)) you keep")
+                LabeledContent("In use", value: size(model.space.cached) + (model.space.kept > 0 ? ", and \(size(model.space.kept)) you keep" : ""))
                 Toggle("Keep the file as it is", isOn: bind(\.keepsOriginals)).tint(.green)
                 Toggle("Fetch playlists and albums you played lately", isOn: bind(\.loadsRecent)).tint(.green)
                 Button("Remove What You Didn't Keep…") { isClearing = true }
