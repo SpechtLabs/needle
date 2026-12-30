@@ -2,6 +2,18 @@ import AppCore
 import OpenSubsonic
 import SwiftUI
 
+/// Tells a press on the first or last row from the press that led there. tvOS reports a move only after the focus has
+/// moved, and keeps reporting while the ring is held, so a page is left only by a new press after a moment's rest.
+private struct Rest<ID: Hashable> {
+    private var row: ID?, since = ContinuousClock.now
+    mutating func moved(to id: ID?) { row = id; since = .now }
+    /// Whether this press starts on `id`. Every press counts as the end of the rest.
+    mutating func pressed(on id: ID?) -> Bool {
+        defer { since = .now }
+        return id != nil && row == id && since.duration(to: .now) > .milliseconds(350)
+    }
+}
+
 /// Below the player: the queue, then the rest of the playlist. Up from the first song, left, or Back lead to the player.
 struct NextScreen: View {
     var go: (Spot) -> Void, say: (String) -> Void
@@ -9,6 +21,7 @@ struct NextScreen: View {
     @Environment(\.colorScheme) private var scheme
     @State private var ground: Ground?
     @FocusState private var focus: UUID?
+    @State private var rest = Rest<UUID>()
 
     var body: some View {
         let g = (ground ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: scheme == .dark), q = model.queue
@@ -43,7 +56,11 @@ struct NextScreen: View {
         .edge(of: model.currentAlbum, $ground)
         .defaultFocus($focus, q.upcoming.first?.id)
         .onExitCommand { go(.player) }.onPlayPauseCommand { run { await model.toggle() } }
-        .onMoveCommand { way in if way == .left { go(.player) } else if way == .up, focus == model.queue.upcoming.first?.id { go(.player) } }
+        .onChange(of: focus, initial: true) { rest.moved(to: focus) }
+        .onMoveCommand { way in
+            let isFirst = rest.pressed(on: model.queue.upcoming.first?.id)
+            if way == .left || way == .up && isFirst { go(.player) }
+        }
     }
 
     private func head(_ title: String, _ e: [AppCore.PlayQueue.Entry]) -> some View {
@@ -69,6 +86,7 @@ struct ListsScreen: View {
     var go: (Spot) -> Void, say: (String) -> Void
     @Environment(AppModel.self) private var model
     @FocusState private var focus: String?
+    @State private var rest = Rest<String>()
 
     private struct Item: Identifiable { var source: QueueSource; var songs: [Song]; var id: String { source.kind.rawValue + source.id } }
     private var items: [Item] {
@@ -117,7 +135,11 @@ struct ListsScreen: View {
         .defaultFocus($focus, all.first { $0.source == model.queue.source }?.id ?? all.first?.id ?? "search")
         // With nothing playing this is the top, and Back leaves needle.
         .onExitCommand(perform: model.currentSong == nil ? nil : { go(.player) }).onPlayPauseCommand { run { await model.toggle() } }
-        .onMoveCommand { if $0 == .down, focus == all.last?.id { go(.player) } }
+        .onChange(of: focus, initial: true) { rest.moved(to: focus) }
+        .onMoveCommand { way in
+            let isLast = rest.pressed(on: all.last?.id)
+            if way == .down && isLast { go(.player) }
+        }
     }
 
     private func play(_ i: Item) { run { await model.play(i.source, i.songs); go(.player) } }

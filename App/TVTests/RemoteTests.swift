@@ -60,6 +60,20 @@ import XCTest
         XCTAssertTrue(text("Playing from").waitForExistence(timeout: 5))
     }
 
+    /// Going to the first or last row stays on the page; only another press from there leaves it.
+    func testEveryRowCanBeReached() {
+        launch(); see("Salt Year")
+        remote.press(.up); XCTAssertTrue(text("Search").waitForExistence(timeout: 5)); sleep(1)
+        var steps = 0
+        while steps < 20, !app.buttons.allElementsBoundByIndex.last!.hasFocus { remote.press(.down); sleep(1); steps += 1; XCTAssertTrue(text("Search").exists || text("Press to play it").exists, "the page closed after \(steps) presses") }
+        XCTAssertGreaterThan(steps, 1); picture("lists-last")
+        remote.press(.down); XCTAssertTrue(gone("Press to play it")); see("Salt Year")
+        remote.press(.down); XCTAssertTrue(text("Rest of Drive").waitForExistence(timeout: 5)); sleep(1)
+        remote.press(.down); sleep(1); remote.press(.up); sleep(1)
+        XCTAssertTrue(text("Rest of Drive").exists, "going up to the first song closed the page")
+        remote.press(.up); XCTAssertTrue(gone("Rest of Drive")); see("Salt Year")
+    }
+
     func testMenu() {
         launch(); see("Salt Year")
         remote.press(.select, forDuration: 1); XCTAssertTrue(text("Shuffle the Rest").waitForExistence(timeout: 5)); picture("menu")
@@ -67,6 +81,18 @@ import XCTest
         remote.press(.select, forDuration: 1); XCTAssertTrue(text("Remove from Favorites").waitForExistence(timeout: 5)); sleep(1)
         remote.press(.select); XCTAssertTrue(text("Removed from Favorites").waitForExistence(timeout: 5))
         remote.press(.right); see("赤いポスト")
+    }
+
+    /// Letting go of the centre must not press the first entry of the menu it opened.
+    func testLettingGoPressesNothing() {
+        continueAfterFailure = true
+        launch(); see("Salt Year")
+        for time in [0.5, 0.6, 0.8, 1.2] {
+            remote.press(.select, forDuration: time); sleep(1); picture("hold-\(time)")
+            XCTAssertTrue(text("Shuffle the Rest").exists, "no menu after \(time) seconds")
+            XCTAssertTrue(text("Remove from Favorites").exists, "the heart changed after \(time) seconds")
+            remote.press(.menu); XCTAssertTrue(gone("Shuffle the Rest"))
+        }
     }
 
     func testBackLeavesFromThePlayer() {
