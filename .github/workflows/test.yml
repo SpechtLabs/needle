@@ -45,7 +45,7 @@ jobs:
               case "$file" in
                 docs/* | .markdownlint-cli2.yaml) docs=true ;;
                 .mise.toml | .github/workflows/*) code=true docs=true ;;
-                README.md | PROGRESS.md | QUESTIONS.md) ;;
+                LICENSE | README.md | PROGRESS.md | QUESTIONS.md) ;;
                 *) code=true ;;
               esac
             done <<< "$files"

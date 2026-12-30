@@ -19,7 +19,7 @@ on:
   push:
     branches: [main]
     # The website has a workflow of its own, and Macs are scarce.
-    paths-ignore: [docs/**, README.md, PROGRESS.md, QUESTIONS.md]
+    paths-ignore: [docs/**, LICENSE, README.md, PROGRESS.md, QUESTIONS.md]
   workflow_dispatch:
     inputs:
       tag:

@@ -88,4 +88,6 @@ mise run docs-dev   # this documentation, in the browser
 
 [sleeve](https://github.com/SpechtLabs/sleeve) sorts the music, [jacket](https://github.com/SpechtLabs/jacket) puts it on an iPod, and needle plays it. None of them needs the others. In a browser, there's [needle-web-player](https://github.com/SpechtLabs/needle-web-player).
 
-needle isn't part of the Navidrome project.
+## License
+
+[Apache 2.0](LICENSE). needle isn't part of the Navidrome project.
