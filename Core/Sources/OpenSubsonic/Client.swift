@@ -4,8 +4,8 @@ import Foundation
 public actor Client {
     public enum Access: Sendable, Hashable {
         case readOnly
-        /// May create, change and delete playlists, and nothing else.
-        case playlists
+        /// May do what somebody does in the app: playlists, stars for songs, ratings, and counting what was heard. Nothing else.
+        case personal
         case readWrite
     }
 
@@ -153,7 +153,7 @@ public actor Client {
     func remember(_ extensions: [ServerExtension]) { knownExtensions = extensions }
 
     /// Throws before anything is sent when the client may only read.
-    func requireWrite(playlists: Bool = false) throws {
-        guard access == .readWrite || playlists && access == .playlists else { throw ClientError.readOnly }
+    func requireWrite(personal: Bool = false) throws {
+        guard access == .readWrite || personal && access == .personal else { throw ClientError.readOnly }
     }
 }

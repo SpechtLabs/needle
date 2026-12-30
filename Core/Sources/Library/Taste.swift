@@ -6,10 +6,12 @@ import OpenSubsonic
 public struct Taste: Sendable {
     /// Everything it looks at. A value, so the work can be done beside the main thread.
     public struct Evidence: Sendable {
-        public var catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, now: Date
-        public init(catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, now: Date = .now) {
-            self.catalogue = catalogue; self.history = history; self.playlists = playlists; self.loved = loved; self.now = now
+        public var catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, ratings: [String: Int], now: Date
+        /// `ratings` has the ones the catalogue doesn't know yet.
+        public init(catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, ratings: [String: Int] = [:], now: Date = .now) {
+            self.catalogue = catalogue; self.history = history; self.playlists = playlists; self.loved = loved; self.ratings = ratings; self.now = now
         }
+        func rating(_ s: Song) -> Int { ratings[s.id] ?? s.userRating ?? 0 }
     }
     /// Why something was picked, for a line under it.
     public enum Reason: Sendable, Hashable, Codable {
@@ -63,13 +65,16 @@ public struct Taste: Sendable {
         for id in e.playlists.joined() { weight[id, default: 0] += 0.7 }
         for id in e.loved { weight[id, default: 0] += 2.5 }
 
+        let own = e.history.shared(until: c.fetched)
         var often: (artist: [String: Int], genre: [String: Int], decade: [Int: Int]) = ([:], [:], [:])
         for a in c.albums {
             for s in a.songs {
-                // Plays from other apps are only a number without a date, so they count less, and less the more there are.
+                // Plays from other apps are only a number without a date, so they count less, and less the more there are. Our own are
+                // in that number as well, and were counted above.
                 var w = weight[s.id] ?? 0
-                if let n = s.playCount, n > 0 { w += 0.35 * log2(1 + Double(n)) }
-                switch s.userRating ?? 0 { case 5: w += 1.5; case 4: w += 0.8; case 1, 2: w -= 1.5; default: break }
+                let n = (s.playCount ?? 0) - own[s.id, default: 0]
+                if n > 0 { w += 0.35 * log2(1 + Double(n)) }
+                switch e.rating(s) { case 5: w += 1.5; case 4: w += 0.8; case 1, 2: w -= 1.5; default: break }
                 let t = Self.traits(s, a)
                 for x in t.artists { often.artist[x, default: 0] += 1; if w != 0 { artists[x, default: 0] += w } }
                 for x in t.genres { often.genre[x, default: 0] += 1; if w != 0 { genres[x, default: 0] += w / Double(t.genres.count) } }
@@ -139,7 +144,7 @@ public struct Taste: Sendable {
                 let f = fit(s, a), wish = appetite(s.id)
                 sum += f.score; if f.score > best?.score ?? -.infinity { best = f }
                 if last[s.id] != nil || s.playCount ?? 0 > 0 { heard += 1 }
-                guard (s.userRating ?? 3) > 2 else { continue }
+                guard ![1, 2].contains(evidence.rating(s)) else { continue }
                 let known = plays[s.id, default: 0] > 0 || evidence.loved.contains(s.id)
                 let luck = Self.chance(s.id, day)
                 pool.append((s, a, (f.score + 0.12 * news + 0.25) * wish * (0.75 + 0.5 * luck), known && f.score > 0 ? .again : news > 0.3 && f.score > 0.1 ? .fresh : f.reason))

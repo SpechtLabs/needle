@@ -63,9 +63,9 @@ extension MockNavidrome {
         if album.source.cover != nil { j["coverArt"] = "al-\(album.id)" }
         if let d = writes.stars[song.id] { j["starred"] = Self.time(d) }
         if let r = writes.ratings[song.id] { j["userRating"] = r }
-        let plays = song.playCount + writes.scrobbles.filter { $0.submission && $0.songID == song.id }.count
+        let heard = writes.scrobbles.filter { $0.submission && $0.songID == song.id }, plays = song.playCount + heard.count
         if plays > 0 { j["playCount"] = plays }
-        if let p = song.played { j["played"] = Self.time(p) }
+        if let p = ([song.played] + heard.map { $0.time.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? .now }).compactMap(\.self).max() { j["played"] = Self.time(p) }
         return j
     }
 

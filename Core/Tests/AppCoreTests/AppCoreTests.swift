@@ -41,7 +41,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
 
     /// Another folder is another device.
     func open(_ other: URL? = nil) async throws -> AppModel {
-        let m = try AppModel(folder: other ?? folder, output: SilentOutput(), network: network, secrets: secrets, system: false, access: .playlists)
+        let m = try AppModel(folder: other ?? folder, output: SilentOutput(), network: network, secrets: secrets, system: false, access: .personal)
         await m.start()
         return m
     }
@@ -114,8 +114,46 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         await m.play(QueueSource(.songs, title: "Two songs"), [a.songs[0], a.songs[1]])
         #expect(await soon { m.history.plays.count == 1 })
         #expect(m.recentSongs().map(\.id) == [a.songs[0].id])
-        // Nothing of this reaches the server.
-        #expect(b.mock.scrobbles.isEmpty && b.mock.playbackReports.isEmpty)
+        // The server counts it once, with the time it began.
+        #expect(await soon { m.outbox.plays.isEmpty && b.mock.scrobbles.first?.songID == a.songs[0].id })
+        let sent = try #require(b.mock.scrobbles.first?.time), heard = try #require(m.history.plays.first?.at)
+        #expect(Double(sent) / 1000 < heard.timeIntervalSince1970 && Double(sent) / 1000 > heard.timeIntervalSince1970 - 60)
+        #expect(b.mock.scrobbles.filter { $0.songID == a.songs[0].id }.count == 1 && b.mock.playbackReports.isEmpty)
+        m.stop()
+    }
+
+    @Test func playsWaitForTheServerAndCountOnce() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), s = m.catalogue.albums[0].songs, then = Date(timeIntervalSince1970: 1_900_000_000)
+        b.mock.setReachable(false)
+        m.count(s[0].id, at: then); m.count(s[1].id, at: then + 200); await m.syncMarks()
+        #expect(m.outbox.plays.map(\.songID) == [s[0].id, s[1].id])
+        await m.flush(); m.stop()
+        // The first one had arrived after all, only its answer was lost.
+        b.mock.setReachable(true)
+        try await Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal).scrobble([.init(songID: s[0].id, date: then)])
+        let again = try await b.open()
+        #expect(await soon { again.outbox.plays.isEmpty })
+        #expect(b.mock.scrobbles.map(\.songID) == [s[0].id, s[1].id] && b.mock.scrobbles.last?.time == 1_900_000_200_000)
+        // A song that's gone doesn't hold up the next one.
+        again.count("gone", at: then + 400); again.count(s[2].id, at: then + 600); await again.syncMarks()
+        #expect(again.outbox.plays.isEmpty && b.mock.scrobbles.last?.songID == s[2].id)
+        again.stop()
+    }
+
+    @Test func ratingsGoToTheServer() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), s = m.catalogue.albums[0].songs[0]
+        m.rate([s], 4); #expect(m.rating(s) == 4)
+        #expect(await soon { b.mock.ratings[s.id] == 4 })
+        await m.syncMarks(); #expect(m.outbox.ratings.isEmpty && m.rating(s) == 4)
+        // Another app changes it. That shows once the library is read again.
+        try await Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal).setRating(id: s.id, rating: 2)
+        await m.refresh(force: true); #expect(m.rating(try #require(m.catalogue.song(s.id))) == 2 && m.outbox.rated.isEmpty)
+        b.mock.setReachable(false)
+        m.rate([s], 0); await m.syncMarks(); #expect(m.rating(s) == 0 && b.mock.ratings[s.id] == 2)
+        await m.flush(); m.stop(); b.mock.setReachable(true)
+        let again = try await b.open()
+        #expect(await soon { b.mock.ratings[s.id] == nil }); #expect(again.rating(s) == 0)
+        again.stop()
     }
 
     @Test func theSoundPathSaysWhatHappens() {
@@ -363,7 +401,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         let id = m.makePlaylist("Tunnel").id; m.changePlaylist(id) { $0.songIDs = Array(songs[0..<3]) }
         await m.syncPlaylists()
         // The server took a change, and the answer got lost.
-        let there = try #require(m.allPlaylists.first { $0.id == id }?.server?.id), writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .playlists)
+        let there = try #require(m.allPlaylists.first { $0.id == id }?.server?.id), writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal)
         try await writer.replacePlaylist(id: there, songIDs: [songs[2], songs[4]])
         let i = try #require(m.allPlaylists.firstIndex { $0.id == id }); m.allPlaylists[i].sent = .init(id: there, name: "Tunnel", songIDs: [songs[2], songs[4]], changed: nil)
         m.changePlaylist(id) { $0.songIDs = [] }
@@ -391,6 +429,8 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         let b = try await Bench(), before = b.mock.playlists
         let m = try AppModel(folder: b.folder, output: SilentOutput(), network: b.network, secrets: b.secrets, system: false)
         await m.start(); #expect(await m.use(b.server, secret: "demo") == nil)
+        let stars = b.mock.stars, ratings = b.mock.ratings, song = m.lovedSongs[0]; m.love([song], false); m.rate([song], 5); m.count(song.id, at: .now); await m.syncMarks()
+        #expect(b.mock.stars == stars && b.mock.ratings == ratings && b.mock.scrobbles.isEmpty && m.outbox.plays.isEmpty)
         m.makePlaylist("Here only"); await m.deletePlaylist(m.playlists[1].id); await m.syncPlaylists()
         #expect(b.mock.playlists == before && m.playlists.first?.isWaiting == true)
         m.stop()
@@ -419,19 +459,64 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
 }
 
 @MainActor @Suite struct HeartTests {
-    @Test func favoritesStayHereAndTheServerIsLeftAlone() async throws {
-        let b = try await Bench(), m = try await b.signedIn()
-        let stars = m.lovedSongs
+    @Test func favoritesAreStarsOnTheServer() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), stars = m.lovedSongs
         #expect(!stars.isEmpty, "the server's stars are read")
-        let plain = try #require(m.catalogue.albums.flatMap(\.songs).first { !m.isLoved($0) })
-        m.love([plain], true); m.love([stars[0]], false)
-        #expect(m.lovedSongs.first == plain && !m.isLoved(stars[0]) && m.lovedSongs.count == stars.count)
-        await m.refresh(force: true)
-        #expect(m.isLoved(plain) && !m.isLoved(stars[0]), "what was changed here wins over the server")
-        await m.flush()
+        let plain = m.catalogue.albums.flatMap(\.songs).filter { !m.isLoved($0) }, a = plain[0], c = plain[1]
+        // By itself, a moment after the tap. Nothing but songs are touched.
+        let others = b.mock.stars.subtracting(stars.map(\.id))
+        m.love([a], true); m.love([stars[0]], false)
+        #expect(m.lovedSongs.first == a && !m.isLoved(stars[0]))
+        #expect(await soon { b.mock.stars.contains(a.id) && !b.mock.stars.contains(stars[0].id) })
+        #expect(others.isSubset(of: b.mock.stars))
+        await m.syncMarks()
+        #expect(m.hearts.given.isEmpty && m.hearts.taken.isEmpty && m.isLoved(a) && !m.isLoved(stars[0]))
+
+        // Another device sees them, and what it changes arrives here.
+        let two = try await b.open(FileManager.default.temporaryDirectory.appending(path: "needle-test-\(UUID().uuidString)"))
+        #expect(await two.use(b.server, secret: "demo") == nil)
+        #expect(Set(two.lovedSongs.map(\.id)) == Set(m.lovedSongs.map(\.id)))
+        two.love([a], false); two.love([c], true); await two.syncMarks(); await m.syncMarks()
+        #expect(!m.isLoved(a) && m.isLoved(c))
+
+        // Without the server they wait, also through a restart.
+        b.mock.setReachable(false)
+        m.love([a], true); m.love([c], false); await m.syncMarks()
+        #expect(m.isLoved(a) && !m.isLoved(c) && !b.mock.stars.contains(a.id))
+        await m.flush(); m.stop()
+        b.mock.setReachable(true)
         let again = try await b.open()
-        #expect(again.lovedSongs.map(\.id) == m.lovedSongs.map(\.id))
-        #expect(try await m.client?.starred().songs.count == stars.count)
+        #expect(again.isLoved(a) && !again.isLoved(c))
+        #expect(await soon { b.mock.stars.contains(a.id) && !b.mock.stars.contains(c.id) })
+        again.stop(); two.stop()
+    }
+
+    @Test func heartsSurviveLostAnswersAndMissingSongs() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), plain = m.catalogue.albums.flatMap(\.songs).filter { !m.isLoved($0) }
+        let writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal)
+        // The server took the star, the answer got lost, and then somebody took the heart back.
+        m.love([plain[0]], true); m.sendingMarks?.cancel(); try await writer.star(songs: [plain[0].id])
+        m.love([plain[0]], false); await m.syncMarks()
+        #expect(!b.mock.stars.contains(plain[0].id) && !m.isLoved(plain[0]))
+        // The same the other way round.
+        let loved = m.lovedSongs[0]
+        m.love([loved], false); m.sendingMarks?.cancel(); try await writer.unstar(songs: [loved.id])
+        m.love([loved], true); await m.syncMarks()
+        #expect(b.mock.stars.contains(loved.id) && m.isLoved(loved))
+        // A song the server no longer has doesn't hold up the others.
+        m.hearts.set(true, "gone", .distantPast); m.love([plain[1], plain[2]], true); await m.syncMarks()
+        #expect(b.mock.stars.isSuperset(of: [plain[1].id, plain[2].id]) && m.hearts.given.isEmpty && !m.hearts.contains("gone"))
+        m.stop()
+    }
+
+    @Test func aChangeOfMindWhileAHeartIsOnItsWay() {
+        var h = Hearts(); let t = Date(timeIntervalSince1970: 1000)
+        h.set(true, "a", t); let sent = h
+        h.set(false, "a", t + 1); h.sent(true, ["a"], sent)
+        #expect(!h.contains("a") && h.taken == ["a"], "the star that just arrived still has to go")
+        let second = h; h.set(true, "a", t + 2); h.sent(false, ["a"], second)
+        #expect(h.contains("a") && h.given["a"] != nil)
+        h.settle(on: ["a": t + 3]); #expect(h.contains("a") && h.given.isEmpty && h.taken.isEmpty)
     }
 
     @Test func picksAreMadeOnceADay() async throws {

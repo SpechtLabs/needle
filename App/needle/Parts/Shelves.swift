@@ -188,7 +188,7 @@ struct SongShelf: View {
     }
 }
 
-/// Loved or not. The heart stays on this device.
+/// Loved or not. A heart is a star on the server.
 struct Heart: View {
     var song: Song
     var size = 20.0

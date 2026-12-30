@@ -35,7 +35,7 @@ import AppKit
             Task { @MainActor in await self.model.seek(to: t) }
             return .success
         }
-        // needle doesn't rate or star anything on the server yet.
+        // Hearts and ratings are given in the app. needle has no dislikes and no bookmarks.
         for unused in [c.likeCommand, c.dislikeCommand, c.bookmarkCommand, c.ratingCommand] as [MPRemoteCommand] { unused.isEnabled = false }
         #if os(iOS)
         let n = NotificationCenter.default

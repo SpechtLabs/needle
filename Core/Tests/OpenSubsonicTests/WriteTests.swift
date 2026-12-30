@@ -4,13 +4,18 @@ import Testing
 @testable import OpenSubsonic
 
 @Suite struct WriteTests {
-    @Test func accessToPlaylistsIsForPlaylistsOnly() async throws {
-        let (mock, client) = try await setUp(access: .playlists)
+    @Test func personalAccessIsForWhatSomebodyDoesInTheApp() async throws {
+        let (mock, client) = try await setUp(access: .personal)
         let p = try await client.createPlaylist(name: "Mine", songIDs: [])
         #expect(mock.playlists.contains { $0.id == p.id })
-        #expect(await failure { try await client.star(songs: ["x"]) } == .readOnly)
-        #expect(await failure { try await client.setRating(id: "x", rating: 3) } == .readOnly)
-        #expect(await failure { try await client.scrobble([.init(songID: "x")]) } == .readOnly)
+        let song = try await client.song(on: "Slack Water")
+        try await client.star(songs: [song.id]); #expect(mock.stars.contains(song.id))
+        try await client.unstar(songs: [song.id]); #expect(!mock.stars.contains(song.id))
+        #expect(await failure { try await client.star(albums: [song.albumID!]) } == .readOnly)
+        try await client.setRating(id: song.id, rating: 3); #expect(mock.ratings[song.id] == 3)
+        try await client.scrobble([.init(songID: song.id)]); #expect(mock.scrobbles.count == 1)
+        #expect(await failure { try await client.reportPlayback(songID: song.id, state: .playing, position: 1) } == .readOnly)
+        #expect(await failure { try await client.savePlayQueue(songIDs: [song.id]) } == .readOnly)
     }
 
     @Test func readOnlySendsNothing() async throws {

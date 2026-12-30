@@ -81,7 +81,7 @@ import SwiftUI
         do {
             let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appending(path: "needle")
             // Playlists somebody makes here go to the server. Everything else there stays as it is.
-            let m = try AppModel(folder: folder, access: .playlists, transfers: Self.transfers)
+            let m = try AppModel(folder: folder, access: .personal, transfers: Self.transfers)
             place.model = m; model = m; feedWidgets(m); await m.start()
             place.begin(.home)
         } catch { problem = "needle can't write to its folder: \(error.localizedDescription)" }
@@ -95,7 +95,7 @@ import SwiftUI
         #endif
         do {
             let server = MockNavidrome(signIn: .proxy), folder = FileManager.default.temporaryDirectory.appending(path: "needle-demo-\(UUID().uuidString)")
-            let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), system: !Staging.isOn, access: .playlists)
+            let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), system: !Staging.isOn, access: .personal)
             place.model = m; mock = server; isDemo = true; model = m; feedWidgets(m)
             await m.start()
             problem = await m.use(Server(address: try await server.start()), secret: nil)
@@ -108,7 +108,7 @@ import SwiftUI
     private func away(_ u: URL) async {
         do {
             let folder = FileManager.default.temporaryDirectory.appending(path: "needle-away-\(u.port ?? 0)")
-            let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), access: .playlists, transfers: Self.transfers)
+            let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), access: .personal, transfers: Self.transfers)
             place.model = m; isDemo = true; model = m; await m.start()
             m.change { $0.loadsRecent = false }
             if m.settings.server == nil { problem = await m.use(Server(address: u), secret: nil) }

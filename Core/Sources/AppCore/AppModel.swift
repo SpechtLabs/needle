@@ -31,12 +31,18 @@ import Storage
     public private(set) var queue = PlayQueue()
     /// Playlists and albums that were put on, last one first.
     public private(set) var recent: [QueueSource] = []
-    /// Favorites, the newest first: the server's stars and the ones given here. needle doesn't send its own to the server.
+    /// Favorites. They are the server's stars; a change shows at once and is sent when the server can be reached.
     public internal(set) var hearts = Hearts()
     /// What somebody might want to hear next, worked out on this device.
     public internal(set) var picks = Taste.Picks()
     @ObservationIgnored var picked: PickedFor?
+    @ObservationIgnored var sendingMarks: Task<Void, Never>?
+    @ObservationIgnored var syncingMarks: Task<Void, Never>?
+    @ObservationIgnored var marksAgain = false
     @ObservationIgnored let heartsFile: Keeper<Hearts>
+    /// Ratings and plays the server hasn't confirmed.
+    var outbox = Outbox()
+    @ObservationIgnored let outboxFile: Keeper<Outbox>
     @ObservationIgnored let picksFile: Keeper<Picked?>
     public private(set) var output: OutputInfo?
     /// What stays on this device: "album:…", "playlist:…" and "songs:…".
@@ -78,7 +84,7 @@ import Storage
     @ObservationIgnored private let keptFile: Keeper<[String]>
     @ObservationIgnored let playlistsFile: Keeper<[SavedPlaylist]>
     @ObservationIgnored private let sessionFile: Keeper<Session>
-    @ObservationIgnored private let access: Client.Access
+    @ObservationIgnored let access: Client.Access
     /// For kept songs: transfers the system carries on without the app. Without them needle fetches them itself.
     @ObservationIgnored private let transfers: URLSessionConfiguration?
     @ObservationIgnored var syncing: Task<Void, Never>?
@@ -124,6 +130,7 @@ import Storage
         playlistsFile = Keeper(folder.appending(path: "playlists.json")); allPlaylists = playlistsFile.load() ?? []
         recentFile = Keeper(folder.appending(path: "recent.json")); recent = recentFile.load() ?? []
         heartsFile = Keeper(folder.appending(path: "hearts.json")); hearts = heartsFile.load() ?? Hearts()
+        outboxFile = Keeper(folder.appending(path: "outbox.json")); outbox = outboxFile.load() ?? Outbox()
         picksFile = Keeper(folder.appending(path: "picks.json")); if let p = picksFile.load() ?? nil { picks = p.picks; picked = p.made }
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
@@ -165,7 +172,7 @@ import Storage
         await pick()
     }
 
-    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); device?.restore() }
+    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); sendingMarks?.cancel(); device?.restore() }
 
     // MARK: Server
 
@@ -175,7 +182,7 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address || settings.server?.user != server.user
         change { $0.server = server }
-        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); picks = .init(); picked = nil; await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
+        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
         await connect(secret: secret)
         return nil
     }
@@ -191,10 +198,12 @@ import Storage
     public func refresh(force: Bool = false) async {
         guard let client, !prefersOffline else { return }
         if connection != .connected { connection = .connecting }
+        let rated = outbox.rated
         do {
             let new = try await catalogues.refresh(from: client, current: catalogue, force: force) { done, of in Task { @MainActor [weak self] in self?.progress = done < of ? (done, of) : nil } }
-            if let new { catalogue = new }
-            await syncPlaylists(); await readStars()
+            // It has every rating that was on the server before it was read.
+            if let new { catalogue = new; for (id, stars) in rated where outbox.rated[id] == stars { outbox.rated[id] = nil } }
+            await syncPlaylists(); await syncMarks()
             connection = .connected; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
             await loadByItself()
         } catch {
@@ -473,7 +482,12 @@ import Storage
             // Left within half a minute while the music went on: that says something. Stopping doesn't.
             guard seconds < 30, isPlaying, now.current?.song.id != item.song.id else { return }
             history.addSkip(.init(songID: item.song.id, albumID: a.id, at: .now, isWhole: false))
-        } else { history.add(.init(songID: item.song.id, albumID: a.id, at: .now, isWhole: seconds > length * 0.9)) }
+        } else {
+            let p = History.Play(songID: item.song.id, albumID: a.id, at: .now, isWhole: seconds > length * 0.9)
+            history.add(p); if access != .readOnly { history.share(from: p.at) }
+            // A server wants to know when it began.
+            count(item.song.id, at: p.at.addingTimeInterval(-seconds))
+        }
         let copy = history
         Task { await historyFile.save(copy) }
     }
@@ -561,6 +575,6 @@ import Storage
         // The volume waits a moment before it's saved.
         savingVolume?.cancel(); await settingsFile.save(settings)
         await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
-        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await picksFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }

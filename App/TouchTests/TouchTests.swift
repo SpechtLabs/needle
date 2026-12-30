@@ -129,6 +129,24 @@ import XCTest
         XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4))
     }
 
+    /// The queue lies over the player, and closing it leads back to the player and from there to the page before.
+    func testQueueOverPlayer() throws {
+        launch("-open", "home")
+        if isPad { throw XCTSkip("the iPad's player shows the queue itself") }
+        see("Picked for today"); app.buttons["mini"].firstMatch.tap(); see("Playing from")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch.tap()
+        see("Added by you")
+        // It used to close with the player and come up again from the page below.
+        for _ in 0..<10 { XCTAssertTrue(text("Added by you").exists); RunLoop.current.run(until: .now + 0.1) }
+        picture("queue-over-player"); tap("Close")
+        XCTAssertTrue(text("Added by you").waitForNonExistence(timeout: 4)); sleep(1)
+        XCTAssertTrue(text("Playing from").isHittable, "the player is gone"); picture("queue-closed")
+        // The queue also leads to a page, and then both make room.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch.tap(); see("Added by you")
+        tap("Save as Playlist"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 4)); keyboard(); f.typeText("Over the Player"); tap("Save")
+        see("4 songs"); XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4)); picture("queue-saved")
+    }
+
     func testSearchPlaysNext() {
         launch("-open", "search")
         startTyping(); app.textFields["line"].typeText("okafor")
@@ -156,6 +174,17 @@ import XCTest
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4)); sleep(1)
         app.textFields["line"].firstMatch.typeText("salt bin")
         tap("Add to queue"); see("Queued after"); picture("queue-typing")
+    }
+
+    func testRating() {
+        launch("-open", "player")
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rating'")).firstMatch
+        tap("More"); XCTAssertTrue(item.waitForExistence(timeout: 5)); item.tap()
+        XCTAssertTrue(app.buttons["4 Stars"].waitForExistence(timeout: 5)); picture("rating-open"); tap("4 Stars")
+        XCTAssertTrue(app.buttons["4 Stars"].waitForNonExistence(timeout: 5))
+        tap("More"); see("Rating: 4 Stars"); picture("rating-given"); tap("Rating: 4 Stars"); tap("None")
+        XCTAssertTrue(app.buttons["None"].waitForNonExistence(timeout: 5))
+        tap("More"); XCTAssertTrue(app.buttons["Rating"].waitForExistence(timeout: 5))
     }
 
     func testRemoveFromMenus() {

@@ -11,7 +11,7 @@ Everything below is in `Core/`, a Swift package without third-party code. `mise 
 - `Playback`: decoding, the gapless player, and the choice of quality. Tested sample by sample across song joins, through breaks, offline, and with the system's renderer (silent).
 - `Library`: catalogue on the device, search without a server, covers, listening history, and what to load by itself.
 - `AppCore`: ties it together. The queue (current song, songs added by hand, rest of the playlist or album), playlists, session restore, lock screen, output device, the sound path. No views.
-- Playlists live on the server. Changes show at once, are sent when the server can be reached, and merge when two devices changed the same playlist. The app may write playlists and nothing else; the default, also for live tests, is to write nothing.
+- Playlists live on the server. Changes show at once, are sent when the server can be reached, and merge when two devices changed the same playlist. The app may write playlists, hearts, ratings and plays, and nothing else; the default, also for live tests, is to write nothing.
 - `Suggestions`: asks a language model for songs that fit a playlist and checks the answer.
 - `MockServer`: a Navidrome with 32 invented albums (`MockNavidrome`), and the HTTP server under it that can be slow or break off.
 - `playback-proof`: the measurements in `docs/playback.md`.
@@ -38,7 +38,9 @@ Two reviewers who hadn't seen the app before went through it that night, the sec
 
 ### Home, picks and favorites
 
-All three devices open on Home. "Picked for today" and "Hardly played yet" come from a score worked out on the device; `docs/picks.md` explains it, `TasteTests` checks it with the invented library. How well it fits a real taste isn't known yet: it needs some weeks of listening. Hearts are the server's stars plus the ones given here, and those stay on the device.
+All three devices open on Home. "Picked for today" and "Hardly played yet" come from a score worked out on the device; `docs/picks.md` explains it, `TasteTests` checks it with the invented library. How well it fits a real taste isn't known yet: it needs some weeks of listening. Hearts are the server's stars, in both directions. One given or taken without the server waits, also through a restart, and is sent later; hearts from builds 1 to 3, which kept them on the device, are sent at the first connection. Two devices, lost answers and songs that are gone are tested against the mock.
+
+A play goes to the server once half of the song or four minutes were heard, with the time it began. Previews don't count. Plays and ratings wait like hearts do. If the answer to a play got lost, needle looks at when the server counted the song last before it sends it again. Plays from before build 4 aren't sent. A rating given in another app shows here after the library is read again, because Subsonic has no list of rated songs.
 
 ### iPhone Duo
 
@@ -70,11 +72,13 @@ The Mac decodes Vorbis, though 3 ms go missing at the start of each song. iOS do
 
 ## TestFlight and pipelines
 
-The first build, 0.1.0 (1), went to App Store Connect on 2026-12-30, from this Mac. The store name is "needle by Specht Labs", because "needle" was taken; under the icon it says "needle". It hasn't run on a real device yet.
+The first build, 0.1.0 (1), went to App Store Connect on 2026-12-30, from this Mac. The store name is "needle by Specht Labs", because "needle" was taken; under the icon it says "needle".
 
 Build 0.1.0 (2) was uploaded the same night, with the rebuilt iPhone and iPad pages, Home and the iPhone Duo layout. Apple was still processing it at the last look.
 
 Build 0.1.0 (3) has what the last review rounds found, and four fixes in the core: a late update from the player could move the queue back for a moment, two previews in a row could leave one in the history, a sync said it was done while another was still running, and "Picked for today" changed during the day.
+
+Build 0.1.0 (4) sends hearts, ratings and plays to the server, and fixes the first bug from a real iPhone: opened from the player, the queue closed, came up again, and led back to the wrong page. `testQueueOverPlayer` walks that way.
 
 For the next one, archive with `-allowProvisioningUpdates` and export with the method `app-store-connect` and the destination `upload`. From April 2027 Apple only takes builds made with Xcode 27.
 
@@ -84,7 +88,7 @@ For the next one, archive with `-allowProvisioningUpdates` and export with the m
 
 - Simulators named `needle-…` belong to this project: iPhone (17 Pro), Air, ProMax, iPad (13-inch), iPad11 and Duo (the stage). SM-iPhone and SM-iPad don't: leave them alone.
 - `App/TouchTests/Drive.swift` lets somebody use the app through commands in a file, also while the Mac is locked: `TEST_RUNNER_DRIVE=<folder>`.
-- The real server is read only: no scrobbles, stars, ratings or play reports. The app may write the playlists somebody makes in it; tests never write there.
+- The real server is read only for tests and tools: tests never write there. The app writes what somebody does in it: playlists, hearts, ratings and plays.
 - The code is public on GitHub since 2026-12-30.
 
 ## Seen once, not explained
@@ -95,13 +99,13 @@ With the tests slowed down, `theQueueComesBackAfterARestartWithoutAServer` faile
 
 On the Mac: VoiceOver, typing Japanese, and a library as large as the real one on the Songs page.
 
-On iPhone and iPad: VoiceOver, a hardware keyboard, dragging songs between columns, and any real device.
+On iPhone and iPad: VoiceOver, a hardware keyboard, dragging songs between columns, and a real iPad. The owner runs needle on an iPhone since 2026-12-30; how it sounds, the lock screen, AirPlay and leaving the house haven't been reported on yet.
 
 Tested with the real pointer on the Mac: moving songs in a playlist and in the queue, dropping a song on a playlist in the sidebar, and the full-screen player with Escape. Moving songs by their handles crashed the iPhone app until 2026-12-29; the row's identity depended on its position.
 
 Suggestions from a real model. The answers in tests and pictures are prepared ones. Apple's model has never run either, because Apple Intelligence is off on this Mac. `NEEDLE_MODEL_KEY=<key> swift test --filter aRealModel` asks Claude with the invented library.
 
-Writing playlists to a real Navidrome. Only the mock has seen it, and the mock follows my reading of the API.
+Writing playlists, stars, ratings and plays to a real Navidrome. Only the mock has seen it, and the mock follows my reading of the API.
 
 A widget on a real Mac desktop, the lock screen widgets, choosing another output, the device volume on a real phone, and swiping needle away during a download.
 

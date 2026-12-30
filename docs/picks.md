@@ -1,6 +1,6 @@
 # How needle picks songs
 
-Home proposes music out of the library somebody has. It does that by counting and comparing on the device: there's no language model, no service, and nothing leaves the device for it. The code is `Core/Sources/Library/Taste.swift`, about 200 lines.
+Home proposes music out of the library somebody has. It does that by counting and comparing on the device: there's no language model and no service. The code is `Core/Sources/Library/Taste.swift`, about 200 lines.
 
 ## What it looks at
 
@@ -11,7 +11,7 @@ Home proposes music out of the library somebody has. It does that by counting an
 | A song left within 30 seconds for another one | -0.4 |
 | Its place in a playlist | 0.7 for each playlist |
 | A heart | 2.5 |
-| Plays the server counted, also from other apps | 0.35 × log2(1 + plays) |
+| Plays the server counted, also from other apps | 0.35 × log2(1 + plays), without the ones this device sent |
 | The server's rating | +1.5 for five stars, +0.8 for four, -1.5 for one or two |
 
 Plays and skips fade: after 45 days they count half. needle only notes skips from this version on.
@@ -36,4 +36,4 @@ Under some songs stands why they're there: "You like Folk", "Goes with your play
 
 ## What it can't do
 
-It only knows the tags. Two songs that sound alike but share no artist, genre, decade or playlist have nothing in common for it. The weights are a judgement, checked with invented music in `TasteTests`; how well they fit a real taste shows after some weeks of listening. Every device counts for itself, so the Mac and the iPhone pick differently.
+It only knows the tags. Two songs that sound alike but share no artist, genre, decade or playlist have nothing in common for it. The weights are a judgement, checked with invented music in `TasteTests`; how well they fit a real taste shows after some weeks of listening. Every device counts for itself and learns of the other's plays only as a number from the server, so the Mac and the iPhone pick differently.

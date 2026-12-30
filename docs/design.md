@@ -64,7 +64,9 @@ Held upright, the open screen shows one wide page, with covers beside titles. On
 
 Every device opens on Home: the playlist put on last, songs picked for today, what was played lately, favorites, albums that were hardly ever played, and what's new in the library. needle works the picks out by itself on the device; [picks.md](picks.md) says how. Playing one of the picks goes on with the others.
 
-A heart in the player or in a song's menu makes a favorite. needle reads the server's stars and shows them as hearts, but keeps its own on the device, because on the server it only writes playlists.
+A heart in the player or in a song's menu makes a favorite. Hearts are the server's stars: giving one stars the song in Navidrome, taking it away removes the star, and stars from other apps show up as hearts. A change shows at once and is sent when the server can be reached. Only songs get hearts.
+
+A song's menu also has a rating, from one to five stars. It goes to the server too. No page shows it, so there's nothing to look at for people who don't rate.
 
 ## iPad
 
@@ -120,7 +122,7 @@ One line under the transport says what's playing: "FLAC, 44.1 kHz, 16 bit, as it
 
 ## What needle leaves out
 
-No equaliser, visualiser, lyrics, social features or radio, and no advertising on the home page. On the server it writes playlists and nothing else.
+No equaliser, visualiser, lyrics, social features or radio, and no advertising on the home page. On the server it writes playlists, hearts, ratings and plays, and nothing else.
 
 ## Widgets
 

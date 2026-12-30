@@ -86,6 +86,17 @@ import Testing
         #expect(Taste(.init(catalogue: Catalogue(), history: History(), playlists: [], loved: [], now: Self.now)).picks() == Taste.Picks())
     }
 
+    @Test func ourOwnPlaysArentCountedAgainFromTheServer() {
+        let start = Self.now - 1000
+        var h = History()
+        h.add(.init(songID: "a", albumID: "x", at: start - 500, isWhole: true))
+        #expect(h.shared(until: Self.now).isEmpty)
+        h.share(from: start); h.share(from: start + 300)
+        for t in [0.0, 100, 900] { h.add(.init(songID: "a", albumID: "x", at: start + t, isWhole: true)) }
+        #expect(h.shared(until: start + 500) == ["a": 2], "neither the one from before nor the one after the library was read")
+        #expect(h.shared(until: nil).isEmpty)
+    }
+
     @Test func aHistoryFromBeforeSkipsCanBeRead() throws {
         #expect(try JSONDecoder().decode(History.self, from: Data(#"{"plays":[]}"#.utf8)).skips.isEmpty)
     }

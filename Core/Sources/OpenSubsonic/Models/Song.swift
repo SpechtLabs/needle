@@ -104,13 +104,15 @@ public struct Song: Sendable, Codable, Hashable, Identifiable {
     public var starred: Date?
     public var userRating: Int?
     public var playCount: Int?
+    /// Heard last, here or with any other app.
+    public var played: Date?
     public var explicitStatus: ExplicitStatus?
 
     enum CodingKeys: String, CodingKey {
         case id, title, sortName, album, albumID = "albumId", artist = "displayArtist", artistID = "artistId", artists
         case albumArtist = "displayAlbumArtist", albumArtists, composer = "displayComposer", contributors, works, movements
         case track, disc = "discNumber", year, duration, size, suffix, contentType, bitRate, bitDepth, samplingRate, channelCount
-        case replayGain, genres, musicBrainzID = "musicBrainzId", coverArt, created, starred, userRating, playCount, explicitStatus
+        case replayGain, genres, musicBrainzID = "musicBrainzId", coverArt, created, starred, userRating, playCount, played, explicitStatus
     }
 
     public init(from decoder: any Decoder) throws {
@@ -150,6 +152,7 @@ public struct Song: Sendable, Codable, Hashable, Identifiable {
         starred = c.date(.starred)
         userRating = c.positive(.userRating)
         playCount = c.whole(.playCount)
+        played = c.date(.played)
         explicitStatus = c.lax(.explicitStatus)
     }
 }

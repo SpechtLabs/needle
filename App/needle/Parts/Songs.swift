@@ -138,6 +138,15 @@ struct SongMenu: View {
         }
         let loved = songs.allSatisfy(model.isLoved)
         Button(loved ? "Remove from Favorites" : "Add to Favorites") { model.love(songs, !loved); place.say(loved ? "Removed from Favorites" : "Added to Favorites") }
+        // One menu item that opens, so that nothing about stars stands on a page.
+        let all = Set(songs.map(model.rating)), rating = all.count == 1 ? all.first! : -1
+        Menu(rating > 0 ? "Rating: \(Say.count(rating, "Star"))" : "Rating") {
+            Picker("Rating", selection: Binding { rating } set: { n in model.rate(songs, n); place.say(n == 0 ? "Rating removed" : "Rated \(Say.count(n, "star"))") }) {
+                ForEach([5, 4, 3, 2, 1], id: \.self) { Text(Say.count($0, "Star")).tag($0) }
+                Text("None").tag(0)
+            }
+            .pickerStyle(.inline).labelsHidden()
+        }
         if songs.count == 1, !isOn { Button(model.preview?.song == songs[0] ? "Stop Preview" : "Preview") { place.listen(songs[0]) } }
         Divider()
         Menu("Add to Playlist") {

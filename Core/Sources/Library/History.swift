@@ -1,6 +1,6 @@
 import Foundation
 
-/// What was played on this device. needle keeps it itself: it works without a server, and nothing is sent anywhere.
+/// What was played on this device. needle keeps it itself, so that it works without a server.
 public struct History: Sendable, Codable, Equatable {
     public struct Play: Sendable, Codable, Hashable {
         public var songID: String, albumID: String, at: Date
@@ -14,7 +14,15 @@ public struct History: Sendable, Codable, Equatable {
     /// Songs somebody left soon after they began. Files from before this was counted don't have it.
     public var skips: [Play] { left ?? [] }
     private var left: [Play]?
+    /// From here on the server counts these plays too.
+    public private(set) var sharedSince: Date?
     public init() {}
+    public mutating func share(from d: Date) { if sharedSince == nil { sharedSince = d } }
+    /// How many of a song's plays the server's number has in it, if that was read at `d`.
+    func shared(until d: Date?) -> [String: Int] {
+        guard let sharedSince, let d else { return [:] }
+        return plays.reduce(into: [:]) { if $1.at >= sharedSince, $1.at <= d { $0[$1.songID, default: 0] += 1 } }
+    }
 
     public mutating func addSkip(_ p: Play) { left = Array((skips + [p]).suffix(2000)) }
 

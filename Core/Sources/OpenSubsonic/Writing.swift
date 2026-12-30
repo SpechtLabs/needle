@@ -16,7 +16,7 @@ public enum PlaybackState: String, Sendable, Codable, Hashable {
 extension Client {
     /// Counts the plays. With `submission` false it only says what is playing now.
     public func scrobble(_ plays: [Play], submission: Bool = true) async throws {
-        try requireWrite()
+        try requireWrite(personal: true)
         guard !plays.isEmpty else { return }
         var items = plays.map { URLQueryItem(name: "id", value: $0.songID) }
         // The server wants a time for every song or for none.
@@ -48,7 +48,7 @@ extension Client {
     }
 
     private func setStars(_ endpoint: String, songs: [String], albums: [String], artists: [String]) async throws {
-        try requireWrite()
+        try requireWrite(personal: albums.isEmpty && artists.isEmpty)
         let items = songs.map { URLQueryItem(name: "id", value: $0) }
             + albums.map { URLQueryItem(name: "albumId", value: $0) }
             + artists.map { URLQueryItem(name: "artistId", value: $0) }
@@ -58,18 +58,18 @@ extension Client {
 
     /// 1 to 5; 0 takes the rating away.
     public func setRating(id: String, rating: Int) async throws {
-        try requireWrite()
+        try requireWrite(personal: true)
         try await perform("setRating", [.init(name: "id", value: id), .init("rating", min(max(rating, 0), 5))])
     }
 
     public func createPlaylist(name: String, songIDs: [String]) async throws -> Playlist {
-        try requireWrite(playlists: true)
+        try requireWrite(personal: true)
         return try await require("createPlaylist", [.init(name: "name", value: name)] + songIDs.map { .init(name: "songId", value: $0) }, key: "playlist")
     }
 
     /// Puts these songs in place of the ones it has. For an empty playlist use `updatePlaylist` and remove them.
     public func replacePlaylist(id: String, songIDs: [String]) async throws {
-        try requireWrite(playlists: true)
+        try requireWrite(personal: true)
         guard !songIDs.isEmpty else { return }
         try await perform("createPlaylist", [.init(name: "playlistId", value: id)] + songIDs.map { .init(name: "songId", value: $0) })
     }
@@ -77,7 +77,7 @@ extension Client {
     /// Positions in `removeIndexes` count from zero in the playlist as it was before this call.
     public func updatePlaylist(id: String, name: String? = nil, comment: String? = nil, isPublic: Bool? = nil,
                                add songIDs: [String] = [], removeIndexes: [Int] = []) async throws {
-        try requireWrite(playlists: true)
+        try requireWrite(personal: true)
         var items = [URLQueryItem(name: "playlistId", value: id)]
         if let name { items.append(.init(name: "name", value: name)) }
         if let comment { items.append(.init(name: "comment", value: comment)) }
@@ -88,7 +88,7 @@ extension Client {
     }
 
     public func deletePlaylist(id: String) async throws {
-        try requireWrite(playlists: true)
+        try requireWrite(personal: true)
         try await perform("deletePlaylist", [.init(name: "id", value: id)])
     }
 
