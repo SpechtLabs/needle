@@ -60,7 +60,7 @@ func opened(_ data: Data, suffix: String, rate: Int = 44_100, bytesPerSecond: In
     }
 
     #if os(macOS)
-    /// The length is right, but Apple's decoder leaves out the first 128 samples. `docs/playback.md` has the measurement.
+    /// The length is right, but Apple's decoder leaves out the first 128 samples. `docs/understanding/playback.md` has the measurement.
     @Test func vorbisIsDecodedAndCalledByItsName() async throws {
         let data = try fixture("tone-264600.ogg"), (f, holder) = try await opened(data, suffix: "ogg", rate: 44_100, bytesPerSecond: data.count * 3)
         let (n, name) = try await onThread { let r = try openReader(f, ticket: .init()); return (try Self.all(r).samples.count, r.format.codec) }

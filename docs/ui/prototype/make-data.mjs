@@ -1,9 +1,9 @@
 // Turns the mock server's catalogue and the sleeves into data.js, so that index.html works from a file.
-// mise exec -- node docs/prototype/make-data.mjs
+// mise exec -- node docs/ui/prototype/make-data.mjs
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 const here = new URL('.', import.meta.url)
 const read = path => JSON.parse(readFileSync(new URL(path, here), 'utf8'))
-const catalogue = read('../../Core/Sources/MockServer/Resources/catalogue.json')
+const catalogue = read('../../../Core/Sources/MockServer/Resources/catalogue.json')
 const slug = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const files = readdirSync(new URL('covers/', here)).filter(name => name.endsWith('.svg'))

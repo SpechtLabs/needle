@@ -1,8 +1,14 @@
-# needle: the design
+---
+title: The design
+icon: mdi:palette-outline
+order: 6
+createTime: 2026/12/30 16:00:00
+permalink: /understanding/design/
+---
 
 needle plays the music from your own server on a Mac, an iPhone and an iPad. It's the third of a family: sleeve sorts the music, jacket fills the iPod, needle plays it.
 
-It's made for people who listen to playlists and pick single songs. The evidence is in [research.md](research.md), and how sound gets from the file to the output is in [playback.md](playback.md). The drawings are in `prototype/concepts.html`. A first design around whole albums was rejected on 29 December 2026; `prototype/index.html` and `prototype/directions.html` still show it.
+It's made for people who listen to playlists and pick single songs. The evidence is in [the research](https://github.com/SpechtLabs/needle/blob/main/docs/ui/research.md), and how sound gets from the file to the output is in [How the sound gets out](../understanding/playback.md). The drawings are in `prototype/concepts.html`. A first design around whole albums was rejected on 29 December 2026; `prototype/index.html` and `prototype/directions.html` still show it.
 
 ## The one idea: a set list
 
@@ -62,7 +68,7 @@ Held upright, the open screen shows one wide page, with covers beside titles. On
 
 ## Home
 
-Every device opens on Home: the playlist put on last, songs picked for today, what was played lately, favorites, albums that were hardly ever played, and what's new in the library. needle works the picks out by itself on the device; [picks.md](picks.md) says how. Playing one of the picks goes on with the others.
+Every device opens on Home: the playlist put on last, songs picked for today, what was played lately, favorites, albums that were hardly ever played, and what's new in the library. needle works the picks out by itself on the device; [How needle picks songs](../understanding/picks.md) says how. Playing one of the picks goes on with the others.
 
 A heart in the player or in a song's menu makes a favorite. Hearts are the server's stars: giving one stars the song in Navidrome, taking it away removes the star, and stars from other apps show up as hearts. A change shows at once and is sent when the server can be reached. Only songs get hearts.
 

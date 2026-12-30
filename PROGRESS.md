@@ -14,13 +14,13 @@ Everything below is in `Core/`, a Swift package without third-party code. `mise 
 - Playlists live on the server. Changes show at once, are sent when the server can be reached, and merge when two devices changed the same playlist. The app may write playlists, hearts, ratings and plays, and nothing else; the default, also for live tests, is to write nothing.
 - `Suggestions`: asks a language model for songs that fit a playlist and checks the answer.
 - `MockServer`: a Navidrome with 32 invented albums (`MockNavidrome`), and the HTTP server under it that can be slow or break off.
-- `playback-proof`: the measurements in `docs/playback.md`.
+- `playback-proof`: the measurements in `docs/understanding/playback.md`.
 
 `NEEDLE_LIVE_SERVER=<address> swift test --filter LiveTests` reads a real server and fetches one song twice, once as Opus. On 2026-12-29 the owner's whole library came in 1.4 seconds and a FLAC played after 0.11.
 
 ### The Mac app
 
-`mise run app:mac` builds it. The design is Set list, described in `docs/design.md`.
+`mise run app:mac` builds it. The design is Set list, described in `docs/ui/design.md`.
 
 - Pages for playlists, the queue, search, songs, albums, artists, one album and one artist. A new playlist starts with its name.
 - The line under a playlist and the queue, with every key in the design's table, undo, listening into a song, and suggestions.
@@ -38,13 +38,13 @@ Two reviewers who hadn't seen the app before went through it that night, the sec
 
 ### Home, picks and favorites
 
-All three devices open on Home. "Picked for today" and "Hardly played yet" come from a score worked out on the device; `docs/picks.md` explains it, `TasteTests` checks it with the invented library. How well it fits a real taste isn't known yet: it needs some weeks of listening. Hearts are the server's stars, in both directions. One given or taken without the server waits, also through a restart, and is sent later; hearts from builds 1 to 3, which kept them on the device, are sent at the first connection. Two devices, lost answers and songs that are gone are tested against the mock.
+All three devices open on Home. "Picked for today" and "Hardly played yet" come from a score worked out on the device; `docs/understanding/picks.md` explains it, `TasteTests` checks it with the invented library. How well it fits a real taste isn't known yet: it needs some weeks of listening. Hearts are the server's stars, in both directions. One given or taken without the server waits, also through a restart, and is sent later; hearts from builds 1 to 3, which kept them on the device, are sent at the first connection. Two devices, lost answers and songs that are gone are tested against the mock.
 
 A play goes to the server once half of the song or four minutes were heard, with the time it began. Previews don't count. Plays and ratings wait like hearts do. If the answer to a play got lost, needle looks at when the server counted the song last before it sends it again. Plays from before build 4 aren't sent. A rating given in another app shows here after the library is read again, because Subsonic has no list of rated songs.
 
 ### iPhone Duo
 
-The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/design.md`. This Mac's Xcode 26.2 has no simulator of the Duo, so it was built on a stage: a window with the sizes of both screens on `needle-Duo`, an iPad simulator (`-duo closed`, steps `unfold` and `fold`). The sizes and safe areas (466 × 678 and 951 × 669 points, the status bar at the right) are what others measured in Apple's simulator; Apple publishes no points. `testOpensLikeABook` opens and closes it. Still open, and all of it needs Xcode 27.1:
+The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/ui/design.md`. This Mac's Xcode 26.2 has no simulator of the Duo, so it was built on a stage: a window with the sizes of both screens on `needle-Duo`, an iPad simulator (`-duo closed`, steps `unfold` and `fold`). The sizes and safe areas (466 × 678 and 951 × 669 points, the status bar at the right) are what others measured in Apple's simulator; Apple publishes no points. `testOpensLikeABook` opens and closes it. Still open, and all of it needs Xcode 27.1:
 
 - Built with the iOS 26 SDK, needle stands at iPhone size in the middle of the open screen, with empty space around it. Only apps built with 27.1 get all of it. Its simulator needs macOS 26.6; this Mac has 26.2.
 - The page turns by itself when the window changes size. With `onHingeChange` it could follow the hinge.
@@ -69,6 +69,10 @@ Checked on `needle-iPhone` against `playback-proof serve`, the invented server a
 ### Formats
 
 The Mac decodes Vorbis, though 3 ms go missing at the start of each song. iOS doesn't open the file (tried in the simulator), so there the server makes an Opus copy and the sound line says why. The same goes for formats neither reads, such as APE and WMA.
+
+## Documentation
+
+`docs/` is a VuePress site like Jacket's: `mise run docs-dev` serves it, `docs-build` and `docs-check` build it and open every page in Chrome. `.github/workflows/docs-website.yml` sends it to pages.specht-labs.de, which has to know the domain needle.specht-labs.de first. The pictures come from the demo.
 
 ## Releases for the Mac
 

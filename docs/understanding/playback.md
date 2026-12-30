@@ -1,4 +1,10 @@
-# How needle plays music, and why
+---
+title: How the sound gets out
+icon: mdi:waveform
+order: 3
+createTime: 2026/12/30 16:00:00
+permalink: /understanding/playback/
+---
 
 Measured on 29 December 2026 with macOS 26.2 on an Apple silicon Mac and in an iOS 26.2 simulator. The signals are computed tones, so every sample can be checked against its position. Repeat it with `swift run playback-proof` in `Core/`.
 

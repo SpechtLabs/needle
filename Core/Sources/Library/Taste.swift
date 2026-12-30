@@ -2,7 +2,7 @@ import Foundation
 import OpenSubsonic
 
 /// What somebody likes, worked out from what's on this device, and what they might want to hear next. No model, no service: it
-/// adds up what was played, loved, rated and put into playlists, and compares every song with that. `docs/picks.md` explains it.
+/// adds up what was played, loved, rated and put into playlists, and compares every song with that. `docs/understanding/picks.md` explains it.
 public struct Taste: Sendable {
     /// Everything it looks at. A value, so the work can be done beside the main thread.
     public struct Evidence: Sendable {

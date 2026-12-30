@@ -1,4 +1,10 @@
-# How needle picks songs
+---
+title: How needle picks songs
+icon: mdi:shuffle-variant
+order: 2
+createTime: 2026/12/30 16:00:00
+permalink: /understanding/picks/
+---
 
 Home proposes music out of the library somebody has. It does that by counting and comparing on the device: there's no language model and no service. The code is `Core/Sources/Library/Taste.swift`, about 200 lines.
 
