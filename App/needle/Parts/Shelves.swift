@@ -6,8 +6,9 @@ import SwiftUI
 // What Home and the pages behind it are made of, on every device.
 
 /// The colour of a sleeve's edge, kept so that a page has it at once the second time.
-@MainActor private enum Grounds {
+@MainActor enum Grounds {
     static var known: [String: Ground] = [:]
+    static func of(_ a: Album?) -> Ground? { a?.coverArt.flatMap { known[$0] } }
 }
 
 private struct Edge: ViewModifier {
@@ -18,7 +19,7 @@ private struct Edge: ViewModifier {
         content.task(id: album?.coverArt) {
             guard let id = album?.coverArt else { ground = nil; return }
             if let g = Grounds.known[id] { ground = g; return }
-            var i = Pictures.shared[id, .small]
+            var i = Pictures.shared[id, .small] ?? Pictures.shared[id, .full]
             if i == nil { i = await model.picture(id, .small) }
             guard !Task.isCancelled, let g = i.flatMap(Ground.init) else { return }
             Grounds.known[id] = g; ground = g

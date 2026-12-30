@@ -9,6 +9,7 @@ struct Shell: View {
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.colorScheme) private var scheme
     @Namespace private var space
+    @State private var size = CGSize.zero
 
     /// The names of the pages in the bars are in the same narrow cut as everywhere else.
     init() {
@@ -19,9 +20,12 @@ struct Shell: View {
 
     var body: some View {
         @Bindable var place = place
-        Group { if width == .compact { PhoneShell(space: space) } else { PadShell(space: space) } }
+        let isPhone = width == .compact || Folio.isOpen(size) || Folio.isNarrow(size)
+        Group { if isPhone { PhoneShell(space: space, isOpen: width != .compact && Folio.isOpen(size)) } else { PadShell(space: space) } }
             .environment(\.isWide, false).tint(.primary)
-            .onChange(of: width, initial: true) { place.isPhone = width == .compact }
+            // The whole window, also while the keyboard covers a part of it.
+            .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 } }
+            .onChange(of: isPhone, initial: true) { place.isPhone = isPhone }
             .fullScreenCover(isPresented: $place.showsPlayer) { PlayerPage(isDark: scheme == .dark).navigationTransition(.zoom(sourceID: "sleeve", in: space)) }
             .sheet(isPresented: Binding { place.showsQueue && !place.showsPlayer } set: { place.showsQueue = $0 }) { QueueSheet() }
             .sheet(isPresented: $place.showsSettings) { NavigationStack { SettingsPage() }.presentationSizing(.page) }
@@ -32,20 +36,25 @@ struct Shell: View {
 
 private struct PhoneShell: View {
     var space: Namespace.ID
+    /// Opened like a book, what plays has a page of its own.
+    var isOpen: Bool
     @Environment(Place.self) private var place
     var body: some View {
+        Gatefold(space: space, isOpen: isOpen) { tabs }
+    }
+    private var tabs: some View {
         @Bindable var place = place
-        TabView(selection: $place.tab) {
+        return TabView(selection: $place.tab) {
             Tab("Home", systemImage: "house", value: Place.Tab.home) { stack(.home) { HomePage() } }
             Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { PlaylistsPage() } }
             Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryPage(shelf: place.shelf) } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
-        .modifier(PlayerBar(space: space)).tabBarMinimizeBehavior(.onScrollDown).environment(\.rowInset, 8)
+        .modifier(PlayerBar(space: space, isOn: !isOpen)).environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.onScrollDown).environment(\.rowInset, 8)
         .sheet(isPresented: Binding { place.isNaming } set: { if !$0, place.isNaming { place.name("") } }) { NewPlaylistPage().padding(.top, 32).presentationDetents([.height(300), .medium]).presentationBackground(Color.page).presentationDragIndicator(.visible) }
     }
-    private func stack(_ t: Place.Tab, @ViewBuilder _ root: () -> some View) -> some View {
-        NavigationStack(path: Binding { place.paths[t] ?? [] } set: { place.paths[t] = $0 }) { root().navigationDestination(for: Page.self) { PageView(page: $0) } }
+    private func stack(_ t: Place.Tab, @ViewBuilder _ root: @escaping () -> some View) -> some View {
+        NavigationStack(path: Binding { place.paths[t] ?? [] } set: { place.paths[t] = $0 }) { Measured { root() }.navigationDestination(for: Page.self) { p in Measured { PageView(page: p) } } }
             .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
     }
 }
@@ -53,9 +62,10 @@ private struct PhoneShell: View {
 /// The song that plays, above the tabs. With nothing playing there's no empty bar where the system allows that.
 private struct PlayerBar: ViewModifier {
     var space: Namespace.ID
+    var isOn: Bool
     @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: model.currentSong != nil || model.preview != nil) { MiniPlayer(space: space) } }
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil)) { MiniPlayer(space: space) } }
         else { content.tabViewBottomAccessory { MiniPlayer(space: space) } }
     }
 }
@@ -91,7 +101,7 @@ struct MiniPlayer: View {
     @Environment(\.colorScheme) private var scheme
     @State private var edge: Ground?
     var body: some View {
-        let g = (edge ?? .plain).fitting(isDark: scheme == .dark)
+        let known = edge ?? Grounds.of((model.preview?.song).flatMap(model.album) ?? model.currentAlbum), g = (known ?? .plain).fitting(isDark: scheme == .dark)
         HStack(spacing: 10) {
             Button { place.showsPlayer = true } label: {
                 HStack(spacing: 10) {
@@ -111,7 +121,7 @@ struct MiniPlayer: View {
         }
         .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil).padding(.leading, 12).padding(.trailing, 8)
         // In the colour of the sleeve and solid: through glass the list behind would mix with the names.
-        .foregroundStyle(edge == nil ? Color.primary : g.ink, (edge == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background(edge == nil ? Color.side : g.color, in: .capsule)
+        .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background(known == nil ? Color.side : g.color, in: .capsule)
         .edge(of: (model.preview?.song).flatMap(model.album) ?? model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
@@ -164,7 +174,7 @@ extension EnvironmentValues {
 }
 
 /// On a wide iPad the results take the right column, so the playlist stays where it is.
-private struct ResultsColumn: View {
+struct ResultsColumn: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {

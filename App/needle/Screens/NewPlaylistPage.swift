@@ -9,7 +9,7 @@ struct NewPlaylistPage: View {
     @FocusState private var isFocused: Bool
     #if os(iOS)
     private static let side = Fit.side
-    private static let top = UIDevice.current.userInterfaceIdiom == .pad ? 72.0 : 0
+    private static let top = Fit.isPad ? 72.0 : 0
     #else
     private static let side = Fit.margin
     private static let top = Head<EmptyView>.top

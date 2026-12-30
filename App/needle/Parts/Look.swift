@@ -90,7 +90,7 @@ enum Say {
         #if os(macOS)
         "Mac"
         #else
-        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        UIDevice.current.userInterfaceIdiom == .pad && !Staging.isDuo ? "iPad" : "iPhone"
         #endif
     }
 }

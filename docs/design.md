@@ -52,6 +52,14 @@ The page takes the colour along the edge of the sleeve, so the artwork seems to 
 
 On the Mac, Shift-Command-F gives it the whole screen, the controls fade while the pointer rests, and Escape closes it.
 
+## iPhone Duo
+
+Closed, it's an iPhone with a short, wide screen; the player gives up its "Next" row there and keeps a queue button. Open, needle is a gatefold sleeve. The page somebody was on stays on the left half, nearly as wide as before, at the same place in its list. The right half has what plays and the queue, in the colour of the sleeve, and gives its room to the results while somebody adds songs. Nothing that's touched lies on the hinge.
+
+When it opens, the right page swings out from the hinge, dark at first and lighter as it lies down, while the small sleeve flies in a bow from the bottom bar to its place there. If the player was open, its sleeve stays on the left and grows a little, and the song and the queue unfold beside it. With Reduce Motion the page fades in.
+
+Held upright, the open screen shows one wide page, with covers beside titles. Only the size of the window decides, not the name of the device, so an iPad window of that shape gets the same.
+
 ## Home
 
 Every device opens on Home: the playlist put on last, songs picked for today, what was played lately, favorites, albums that were hardly ever played, and what's new in the library. needle works the picks out by itself on the device; [picks.md](picks.md) says how. Playing one of the picks goes on with the others.

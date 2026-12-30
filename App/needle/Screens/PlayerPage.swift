@@ -17,15 +17,21 @@ struct PlayerPage: View {
     @State private var isIdle = false
     @State private var pointer = 0
     @State private var isTall = false
+    #if os(iOS)
+    /// Opened like a book, and how far the right page has turned.
+    @State private var isBook: Bool?
+    @State private var turn = 1.0
+    #endif
+    @ScaledMetric(relativeTo: .body) private var grown = 100.0
 
     var body: some View {
-        let ground = (edge ?? .plain).fitting(isDark: isDark)
+        let ground = (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark)
         GeometryReader { g in
             let size = g.size
             Group {
                 if let s = model.currentSong {
                     #if os(iOS)
-                    if size.width > 600, size.height > 600 { pad(s, size) } else if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
+                    if isBook == true { book(s, size, g.safeAreaInsets) } else if Folio.isOpen(size) { Color.clear } else if size.width > 600, size.height > 600 { pad(s, size) } else if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
                     #else
                     if size.width > size.height * 1.25 { wide(s, size) } else { tall(s, size) }
                     #endif
@@ -34,6 +40,13 @@ struct PlayerPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width <= $0.size.height * 1.25 } action: { isTall = $0 }
+        #if os(iOS)
+        .onGeometryChange(for: Bool.self) { Folio.isOpen($0.size) } action: { open in
+            let wasThere = isBook != nil
+            isBook = open; turn = open && wasThere && !isStill ? 0 : 1
+            if turn == 0 { Task { withAnimation(Folio.motion) { turn = 1 } } }
+        }
+        #endif
         .overlay(alignment: .top) { controls }
         .foregroundStyle(ground.ink, ground.ink.opacity(0.8), ground.ink.opacity(0.32))
         .tint(ground.ink)
@@ -73,6 +86,26 @@ struct PlayerPage: View {
     }
 
     #if os(iOS)
+    /// Opened like a book: the sleeve on the left page, the song and what follows on the right one, nothing on the fold.
+    private func book(_ s: Song, _ size: CGSize, _ insets: EdgeInsets) -> some View {
+        let half = size.width / 2, side = min(half - Folio.gutter * 2, size.height - 120)
+        return HStack(spacing: 0) {
+            // It comes from where it lay on the closed phone.
+            sleeve(side).scaleEffect(0.86 + 0.14 * turn).offset(y: -52 * (1 - turn)).frame(width: half).frame(maxHeight: .infinity).zIndex(1)
+            VStack(alignment: .leading, spacing: 0) {
+                from.frame(minHeight: 44)
+                HStack(alignment: .top) { title(s, 34, lines: 2); Heart(song: s, size: 22); more(s) }.padding(.top, 10)
+                SeekBar(height: 6, isStacked: true).padding(.top, 14)
+                Transport(size: 32, gap: 48).frame(maxWidth: .infinity).padding(.top, 6)
+                extras.padding(.top, 8)
+                TouchQueue(part: .column).environment(\.rowGround, .clear).padding(.horizontal, -18).padding(.top, 4)
+            }
+            .padding(.horizontal, Folio.gutter).padding(.top, 14).frame(width: half).ground((edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).color, insets).modifier(Swing(open: turn, insets: insets))
+                .background { Color.clear.ground((edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).color.mix(with: .black, by: 0.35), insets) }
+        }
+        .overlay { Crease(isDark: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).isDark) }
+    }
+
     /// An iPad has room for the song and for what comes next: side by side when it lies, one above the other when it stands.
     private func pad(_ s: Song, _ size: CGSize) -> some View {
         let lies = size.width > size.height, margin = max(36, size.width * 0.045)
@@ -93,7 +126,7 @@ struct PlayerPage: View {
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity)
-                    VStack(alignment: .leading, spacing: 0) { from.padding(.leading, 26).frame(minHeight: 48); TouchQueue(part: .column).environment(\.rowGround, .clear) }.frame(width: list).padding(.top, 14)
+                    VStack(alignment: .leading, spacing: 0) { from.padding(.leading, 18).frame(minHeight: 48); TouchQueue(part: .column).environment(\.rowGround, .clear) }.frame(width: list).padding(.top, 14)
                 }
                 .padding(.leading, margin).padding(.trailing, margin - 18)
             } else {
@@ -112,7 +145,7 @@ struct PlayerPage: View {
                         .frame(height: side)
                     }
                     .padding(.horizontal, margin).padding(.top, 14)
-                    TouchQueue(part: .column).environment(\.rowGround, .clear).padding(.horizontal, margin - 26).padding(.top, 18)
+                    TouchQueue(part: .column).environment(\.rowGround, .clear).padding(.horizontal, margin - 18).padding(.top, 18)
                 }
             }
         }
@@ -120,12 +153,14 @@ struct PlayerPage: View {
     #endif
 
     /// Shuffle, repeat and where the sound goes, and what it is.
-    private var extras: some View {
+    private var extras: some View { extras(queue: false) }
+    private func extras(queue: Bool) -> some View {
         HStack(spacing: 0) {
             SoundLine().font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            if queue { Button("Queue", systemImage: "list.bullet") { place.open(.upNext) }.modifier(Switched(isOn: false)) }
             Button("Shuffle", systemImage: "shuffle") { run { await model.setShuffled(!model.queue.isShuffled) } }.modifier(Switched(isOn: model.queue.isShuffled))
             Button("Repeat", systemImage: model.now.repeat == .one ? "repeat.1" : "repeat") { run { await model.setRepeat(model.now.repeat == .off ? .all : model.now.repeat == .all ? .one : .off) } }.modifier(Switched(isOn: model.now.repeat != .off))
-            OutputPicker(ink: (edge ?? .plain).fitting(isDark: isDark).ink, side: 44)
+            OutputPicker(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink, side: 44)
         }
         .frame(minHeight: 44)
     }
@@ -142,7 +177,7 @@ struct PlayerPage: View {
                 if !model.queue.added.isEmpty, !type.isAccessibilitySize { Text("\(model.queue.added.count) queued").font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
                 Image(systemName: "list.bullet").font(.system(size: 17, weight: .medium)).frame(width: 32)
             }
-            .padding(8).frame(minHeight: 62).background((edge ?? .plain).fitting(isDark: isDark).ink.opacity(0.1), in: .rect(cornerRadius: 11)).contentShape(.rect)
+            .padding(8).frame(minHeight: 62).background((edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink.opacity(0.1), in: .rect(cornerRadius: 11)).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityElement(children: .ignore)
         .accessibilityLabel(model.queue.upcoming.first.flatMap { model.catalogue.song($0.songID) }.map { "Next: \($0.title)" } ?? "Nothing after this").accessibilityHint("Opens the queue").accessibilityAddTraits(.isButton)
@@ -150,7 +185,9 @@ struct PlayerPage: View {
 
     /// For one hand: the sleeve as wide as it goes, and what the thumb needs in the lower half, in the middle.
     private func tall(_ s: Song, _ size: CGSize) -> some View {
-        let isBig = size.width > 600, margin = isBig ? max(48, size.width * 0.1) : 24.0, side = min(size.width - margin * 2, size.height * (isBig ? 0.6 : 0.5))
+        let isBig = size.width > 600, margin = isBig ? max(48, size.width * 0.1) : 24.0, isShort = size.height < 700
+        // Whatever the text and the buttons leave.
+        let side = isBig ? min(size.width - margin * 2, size.height * 0.6) : min(size.width - margin * 2, size.height * 0.5, max(150, size.height - (isShort ? 318 : 400) * (0.6 + 0.4 * grown / 100)))
         return VStack(spacing: 0) {
             from.font(.subheadline).multilineTextAlignment(.center).lineLimit(1).frame(maxWidth: .infinity, minHeight: 44).padding(.top, 10).padding(.horizontal, 48)
             Spacer(minLength: 10)
@@ -162,8 +199,8 @@ struct PlayerPage: View {
             Spacer(minLength: 12)
             Transport(size: isBig ? 46 : 34, gap: isBig ? 72 : 48).frame(maxWidth: .infinity)
             Spacer(minLength: 16)
-            nextUp
-            extras.padding(.top, 4)
+            if !isShort { nextUp }
+            extras(queue: isShort).padding(.top, 4)
         }
         .padding(.horizontal, margin).padding(.bottom, isBig ? 28 : 10)
         .overlay(alignment: .topTrailing) { more(s).padding(12) }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -204,12 +241,12 @@ struct PlayerPage: View {
             HStack(spacing: 0) {
                 Transport(size: big ? 28 : 24, gap: big ? 40 : 34)
                 Spacer(minLength: 12)
-                SoundControls(ink: (edge ?? .plain).fitting(isDark: isDark).ink, width: big ? 110 : 84)
+                SoundControls(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink, width: big ? 110 : 84)
                 Heart(song: s, size: 18)
                 more(s)
             }
             #if os(iOS) && !targetEnvironment(simulator)
-            DeviceVolume(ink: (edge ?? .plain).fitting(isDark: isDark).ink).frame(height: 28)
+            DeviceVolume(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink).frame(height: 28)
             #endif
             VStack(alignment: .leading, spacing: 5) { next; SoundLine() }.font(.callout)
         }
@@ -280,9 +317,9 @@ struct PlayerPage: View {
 
     private func look() async {
         guard let id = model.currentAlbum?.coverArt else { edge = nil; return }
-        var i = Pictures.shared[id, .small]
+        var i = Pictures.shared[id, .small] ?? Pictures.shared[id, .full]
         if i == nil { i = await model.picture(id, .small) }
-        if !Task.isCancelled { edge = i.flatMap(Ground.init) }
+        if !Task.isCancelled { edge = i.flatMap(Ground.init); Grounds.known[id] = edge }
     }
 }
 
@@ -303,7 +340,9 @@ struct SoundLine: View {
     @State private var isOpen = false
     var body: some View {
         if let p = model.soundPath {
-            Button { isOpen = true } label: { Text(p.line + (p.isCopyChanged ? "" : ", as it is on the server")).multilineTextAlignment(.leading).contentShape(.rect) }
+            Button { isOpen = true } label: {
+                ViewThatFits(in: .horizontal) { Text(p.line + (p.isCopyChanged ? "" : ", as it is on the server")).lineLimit(1); Text(p.line).lineLimit(1); Text(p.line).lineLimit(3) }.multilineTextAlignment(.leading).contentShape(.rect)
+            }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .popover(isPresented: $isOpen) {
                     VStack(alignment: .leading, spacing: 12) {
