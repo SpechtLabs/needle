@@ -34,6 +34,18 @@ Staging for pictures: `needle -demo YES -open "playlist:Sunday" -do "type:salt;e
 
 `mise run test:touch` runs `App/TouchTests` on `needle-iPhone` and `needle-iPad`, with real touches in the demo: adding a song and taking it back, removing by swipe, moving songs in a playlist and in the queue, the player, search, a new playlist, the iPad on its side, and accessibility text size. All pass. Pictures of these states were looked at, the main ones in dark as well.
 
+### Home, picks and favorites
+
+All three devices open on Home. "Picked for today" and "Hardly played yet" come from a score worked out on the device; `docs/picks.md` explains it, `TasteTests` checks it with the invented library. How well it fits a real taste isn't known yet: it needs some weeks of listening. Hearts are the server's stars plus the ones given here, and those stay on the device.
+
+### iPhone Duo
+
+The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/design.md`. This Mac's Xcode 26.2 has no simulator of the Duo, so it was built on a stage: a window with the sizes of both screens on `needle-Duo`, an iPad simulator (`-duo closed`, steps `unfold` and `fold`). The points are Apple's pixels divided by three. `testOpensLikeABook` opens and closes it. Still open, and all of it needs Xcode 27.1:
+
+- Built with the iOS 26 SDK, needle doesn't get the whole inner screen; Apple only gives that to apps built with 27.1.
+- The page turns by itself when the window changes size. With `onHingeChange` it could follow the hinge.
+- Half opened, as on a table, there's no special layout.
+
 ### Now Playing
 
 The full-window player is on all three. On the Mac it closes with Escape, also in full screen, and the corner buttons fade while music plays.
@@ -64,7 +76,8 @@ For the next one, archive with `-allowProvisioningUpdates` and export with the m
 
 ## Good to know
 
-- Simulators `needle-iPhone` and `needle-iPad` belong to this project. SM-iPhone and SM-iPad don't: leave them alone.
+- Simulators named `needle-…` belong to this project: iPhone (17 Pro), Air, ProMax, iPad (13-inch), iPad11 and Duo (the stage). SM-iPhone and SM-iPad don't: leave them alone.
+- `App/TouchTests/Drive.swift` lets somebody use the app through commands in a file, also while the Mac is locked: `TEST_RUNNER_DRIVE=<folder>`.
 - The real server is read only: no scrobbles, stars, ratings or play reports. The app may write the playlists somebody makes in it; tests never write there.
 - The code is public on GitHub since 2026-12-30.
 
