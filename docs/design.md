@@ -76,7 +76,7 @@ Pages ask how wide they are, not which device they're on. A wide page puts the c
 
 ## iPhone
 
-Three tabs: Playlists, Library, and Search at the thumb. The start page opens with the playlist that played last, then the others as covers. A playlist or album takes its colour from the edge of its cover. The line to add songs lies under the last song, and "+" in the bar goes there too. While somebody types, the list keeps the upper part and the results get the rest.
+Three tabs, and Search at the thumb: Home, Playlists, Library. The library opens as a set list, Songs, Albums, Artists and Downloaded in large type with their numbers. Under it stand the albums that came last, the newest in the colour of its sleeve. A playlist or album takes its colour from the edge of its cover. The line to add songs lies under the last song, and "+" in the bar goes there too. While somebody types, the list keeps the upper part and the results get the rest.
 
 The player has one large cover, large controls in the middle, and one line for what comes next.
 
@@ -97,7 +97,7 @@ needle checks every answer. A song that isn't in the library, is already in the 
 
 A button on every playlist, album and Favorites downloads it, and a song's menu does the same for one song. A small arrow marks what's downloaded, on songs, playlists and albums; a ring fills while it's on its way, and dots mean that it waits for Wi-Fi or the server. What only came with playing has no mark, because it may be gone again when somebody counts on it on a plane. A download follows its playlist: songs that are added come along, songs that are taken out are let go. Removing one asks first.
 
-There's no Downloads place, because it would be a second, poorer library (P13). The whole library is there to browse. What isn't on the device is pale, and the foot of the sidebar says that the server can't be reached. Playlists can be changed all the same; they're sent when the server is back.
+Downloaded has a page: how much of it has arrived, buttons to play it, and under them the playlists and albums somebody chose and the songs that came by themselves. It's for the look before a flight, not a second library (P13); the whole library stays there to browse. What isn't on the device is pale, and the foot of the sidebar says that the server can't be reached. Playlists can be changed all the same; they're sent when the server is back.
 
 ## Sound
 

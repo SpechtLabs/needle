@@ -449,7 +449,7 @@ import Storage
         case .playlist: playlists.first { $0.id == s.id }.map(songs) ?? []
         case .album: catalogue.album(s.id)?.songs ?? []
         case .artist: catalogue.artists.first { $0.id == s.id }.map { catalogue.albums(by: $0).flatMap(\.songs) } ?? []
-        case .songs: s.id == "favorites" ? lovedSongs : catalogue.song(s.id).map { [$0] } ?? []
+        case .songs: s.id == "favorites" ? lovedSongs : s.id == "downloaded" ? keptWholes.flatMap(songs).once() + keptSingles : catalogue.song(s.id).map { [$0] } ?? []
         }
     }
 
@@ -540,6 +540,18 @@ import Storage
     public func keep(_ songs: [Song]) async { kept.formUnion(songs.map { Self.key(.init(.songs, id: $0.id, title: "")) }); await saveKept(); await loadByItself() }
     public func release(_ songs: [Song]) async { kept.subtract(songs.map { Self.key(.init(.songs, id: $0.id, title: "")) }); await saveKept(); await lettingGo?.value; await loadByItself(); await countHere() }
     public func isKeptByItself(_ s: Song) -> Bool { isKept(.init(.songs, id: s.id, title: "")) }
+    /// The playlists and albums somebody downloaded, and Favorites, each with its name.
+    public var keptWholes: [QueueSource] {
+        let lists = playlists.map { QueueSource(.playlist, id: $0.id, title: $0.name) }.filter(isKept)
+        let albums = kept.compactMap(source).filter { $0.kind == .album }.compactMap { catalogue.album($0.id) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let loved = QueueSource(.songs, id: "favorites", title: "Favorites")
+        return (isKept(loved) ? [loved] : []) + lists + albums.map { QueueSource(.album, id: $0.id, title: $0.name) }
+    }
+    /// Downloaded songs that came with none of those.
+    public var keptSingles: [Song] {
+        let covered = Set(keptWholes.flatMap(songs).map(\.id))
+        return keptSongs.subtracting(covered).compactMap(catalogue.song).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
     /// What a song was kept with.
     public func keeper(of s: Song) -> QueueSource? {
         for k in kept.sorted() {
@@ -612,4 +624,9 @@ import Storage
         await playlistsFile.save(allPlaylists); await recentFile.save(recent); await historyFile.save(history); await heartsFile.save(hearts); await outboxFile.save(outbox)
         await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
+}
+
+private extension [Song] {
+    /// Each song where it comes first.
+    func once() -> [Song] { var seen = Set<String>(); return filter { seen.insert($0.id).inserted } }
 }

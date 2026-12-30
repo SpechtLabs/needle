@@ -47,7 +47,7 @@ private struct PhoneShell: View {
         return TabView(selection: $place.tab) {
             Tab("Home", systemImage: "house", value: Place.Tab.home) { stack(.home) { HomePage() } }
             Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { PlaylistsPage() } }
-            Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryPage(shelf: place.shelf) } }
+            Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryFront() } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
         .modifier(PlayerBar(space: space, isOn: !isOpen)).environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.never).environment(\.rowInset, 8).environment(\.isCovered, place.showsPlayer)
@@ -110,6 +110,7 @@ struct PageView: View {
             case .album(let id): if let a = model.catalogue.album(id) { TouchAlbum(album: a).id(id) }
             case .artist(let id): if let a = model.catalogue.artists.first(where: { $0.id == id }) { TouchArtist(artist: a).id(id) }
             case .songs, .albums, .artists: LibraryPage(shelf: page)
+            case .downloaded: DownloadedPage()
             case .upNext: TouchQueue(part: .page)
             case .home: HomePage()
             case .playlists: PlaylistsPage()

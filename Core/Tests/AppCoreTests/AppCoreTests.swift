@@ -148,6 +148,19 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         m.stop()
     }
 
+    /// The page with everything that's downloaded lists each song once, with what it came with or by itself.
+    @Test func downloadsAreListedOnce() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), a = m.catalogue.albums[0], other = m.catalogue.albums[1].songs[0]
+        #expect(m.keptWholes.isEmpty && m.keptSingles.isEmpty)
+        let p = m.makePlaylist("Flight", [a.songs[0], m.catalogue.albums[2].songs[0]])
+        await m.keep(QueueSource(.album, id: a.id, title: a.name)); await m.keep(QueueSource(.playlist, id: p.id, title: p.name)); await m.keep([other, a.songs[0]])
+        #expect(m.keptWholes.map(\.title) == ["Flight", a.name]); #expect(m.keptSingles.map(\.id) == [other.id])
+        let all = m.songs(QueueSource(.songs, id: "downloaded", title: ""))
+        #expect(all.count == a.songs.count + 2 && Set(all.map(\.id)) == m.keptSongs)
+        await m.release([other, a.songs[0]]); #expect(m.keptSingles.isEmpty)
+        m.stop()
+    }
+
     @Test func whatWasHeardIsRemembered() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Salt Year" })

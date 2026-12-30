@@ -23,8 +23,8 @@ struct SettingsPage: View {
             } header: { Text("Sound") } footer: { Text("“Best that fits” plays the file as it is while the connection can carry it, and a smaller copy otherwise. MP3 files are never encoded again.") }
             Section {
                 Picker("Room for music saved while playing", selection: bind(\.cacheLimit)) { ForEach([5, 10, 20, 50, 100, 200], id: \.self) { Text("\($0) GB").tag($0 << 30) } }
-                LabeledContent("Downloaded", value: model.space.kept > 0 ? size(model.space.kept) : "Nothing")
-                LabeledContent("Saved while playing", value: model.space.cached > 0 ? size(model.space.cached) : "Nothing")
+                LabeledContent("Downloaded", value: model.space.kept > 0 ? Say.size(model.space.kept) : "Nothing")
+                LabeledContent("Saved while playing", value: model.space.cached > 0 ? Say.size(model.space.cached) : "Nothing")
                 Toggle("Download the file as it is", isOn: bind(\.keepsOriginals)).tint(.green)
                 Toggle("Fetch playlists and albums you played lately", isOn: bind(\.loadsRecent)).tint(.green)
                 Button("Remove What Was Saved While Playing…") { isClearing = true }
@@ -37,7 +37,7 @@ struct SettingsPage: View {
             #endif
         }
         .formStyle(.grouped).navigationTitle("Settings").tint(.primary)
-        .confirmationDialog("Remove \(size(model.space.cached)) of music from this \(Say.device)?", isPresented: $isClearing) { Button("Remove", role: .destructive) { run { await model.clearCache() } } } message: { Text("Your downloads stay. The rest is fetched again when you play it.") }
+        .confirmationDialog("Remove \(Say.size(model.space.cached)) of music from this \(Say.device)?", isPresented: $isClearing) { Button("Remove", role: .destructive) { run { await model.clearCache() } } } message: { Text("Your downloads stay. The rest is fetched again when you play it.") }
         .sheet(isPresented: $isConnecting) { Connect(done: { isConnecting = false }).frame(minWidth: 380, minHeight: 480).overlay(alignment: .topTrailing) { Button("Cancel") { isConnecting = false }.padding() } }
         #if os(iOS)
         .toolbar { Button("Done") { dismiss() } }
@@ -49,7 +49,6 @@ struct SettingsPage: View {
         Text("Opus, 192 kbit/s").tag(Quality.Choice.opus192); Text("Opus, 128 kbit/s").tag(Quality.Choice.opus128); Text("Opus, 96 kbit/s").tag(Quality.Choice.opus96)
     }
     private func bind<T>(_ p: WritableKeyPath<AppCore.Settings, T> & Sendable) -> Binding<T> { Binding { model.settings[keyPath: p] } set: { v in model.change { $0[keyPath: p] = v } } }
-    private func size(_ n: Int) -> String { n.formatted(.byteCount(style: .file, spellsOutZero: false).locale(Locale(identifier: "en"))) }
     private var state: String {
         switch model.connection { case .noServer: "None"; case .connecting: "Connecting"; case .connected: model.prefersOffline ? "Offline by choice" : "Connected"; case .unreachable: "Can't be reached"; case .refused: "Doesn't let needle in" }
     }

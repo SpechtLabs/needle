@@ -46,6 +46,7 @@ struct Shell: View {
         case .songs: SongsPage()
         case .albums: AlbumsPage()
         case .artists: ArtistsPage()
+        case .downloaded: Measured { DownloadedPage() }
         case .album(let id): if let a = model.catalogue.album(id) { AlbumPage(album: a).id(id) }
         case .artist(let id): if let a = model.catalogue.artists.first(where: { $0.id == id }) { ArtistPage(artist: a).id(id) }
         }

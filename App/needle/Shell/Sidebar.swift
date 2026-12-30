@@ -23,6 +23,7 @@ struct Sidebar: View {
             Label("Songs", systemImage: "music.note").tag(Page.songs)
             Label("Albums", systemImage: "square.stack").tag(Page.albums)
             Label("Artists", systemImage: "music.microphone").tag(Page.artists)
+            Label("Downloaded", systemImage: "arrow.down.circle").tag(Page.downloaded)
             Section("Playlists") {
                 ForEach(model.playlists) { p in
                     HStack {

@@ -47,6 +47,7 @@ enum Staging {
         if value("situation") == "downloads" {
             for p in m.playlists where p.name.hasPrefix("Sunday") { await m.keep(QueueSource(.playlist, id: p.id, title: p.name)) }
             for a in m.catalogue.albums.prefix(1) { await m.keep(QueueSource(.album, id: a.id, title: a.name)) }
+            await m.keep(["Fog Signal", "Brine"].compactMap { t in m.catalogue.albums.lazy.flatMap(\.songs).first { $0.title == t } })
             await wait(20) { m.keptSongs.allSatisfy { m.here[$0] != nil } }
         }
         // Everything asked for on a network that costs money.
@@ -65,6 +66,7 @@ enum Staging {
             case "songs": place.begin(.songs)
             case "albums": place.begin(.albums)
             case "artists": place.begin(.artists)
+            case "downloaded": place.begin(.downloaded)
             case "new": place.newPlaylist()
             case "player": place.showsPlayer = true
             case "home": place.begin(.home)

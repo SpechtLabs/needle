@@ -72,6 +72,7 @@ enum Say {
         if m < 60 { return m == 1 ? "1 minute" : "\(m) minutes" }
         return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
     }
+    static func size(_ n: Int) -> String { n.formatted(.byteCount(style: .file, spellsOutZero: false).locale(Locale(identifier: "en"))) }
     static func count(_ n: Int, _ one: String) -> String { "\(n) \(one)\(n == 1 ? "" : "s")" }
 
     /// "today", "yesterday", "Sunday", "3 November", "March 2024".

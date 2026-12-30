@@ -68,7 +68,7 @@ private struct ViewItems: View, Items {
         #if os(macOS)
         Button("Full-Screen Player") { PlayerPage.fillScreen(place) }.keyboardShortcut("f", modifiers: [.command, .shift])
         #endif
-        ForEach(Array([("Home", Page.home), ("Search", .search), ("Queue", .upNext), ("Favorites", .favorites), ("Songs", .songs), ("Albums", .albums), ("Artists", .artists)].enumerated()), id: \.offset) { i, p in Button(p.0) { place.open(p.1) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
+        ForEach(Array([("Home", Page.home), ("Search", .search), ("Queue", .upNext), ("Favorites", .favorites), ("Songs", .songs), ("Albums", .albums), ("Artists", .artists), ("Downloaded", .downloaded)].enumerated()), id: \.offset) { i, p in Button(p.0) { place.open(p.1) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
         Divider()
         Button("Look for New Music") { act { await $0.refresh(force: true) } }.keyboardShortcut("r")
         Toggle("Stay Offline", isOn: Binding { model?.prefersOffline ?? false } set: { on in act { await $0.setOffline(on) } })

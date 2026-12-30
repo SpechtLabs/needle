@@ -117,12 +117,13 @@ struct LibraryPage: View {
             default: songPage
             }
         }
-        .background(Color.page).navigationTitle(place.isPhone ? "Library" : "")
+        .background(Color.page).navigationTitle(place.isPhone ? name : "")
         .pageBar(nil) {
-            if place.isPhone { if shelf != .artists { sorting }; SettingsButton() }
+            if place.isPhone, shelf != .artists { sorting }
         }
         .task(id: Key(order: order, fetched: model.catalogue.fetched)) { arrange() }
     }
+    private var name: String { shelf == .songs ? "Songs" : shelf == .albums ? "Albums" : "Artists" }
     private struct Key: Equatable { var order: Order; var fetched: Date? }
 
     private static func letter(_ s: String) -> String {
@@ -146,12 +147,10 @@ struct LibraryPage: View {
 
     /// Scrolls away with the page. In a bar of its own it would blur the title above it.
     @ViewBuilder private var head: some View {
-        @Bindable var place = place
-        if place.isPhone { Picker("Show", selection: $place.shelf) { Text("Songs").tag(Page.songs); Text("Albums").tag(Page.albums); Text("Artists").tag(Page.artists) }.pickerStyle(.segmented) }
-        else {
+        if !place.isPhone {
             // On the line of the title, so that every page has its title at the same height.
             HStack {
-                Text(shelf == .songs ? "Songs" : shelf == .albums ? "Albums" : "Artists").headline(44).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                Text(name).headline(44).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 if shelf != .artists { sorting.labelStyle(.iconOnly).buttonStyle(RoundButton()).frame(height: 44) }
             }
         }

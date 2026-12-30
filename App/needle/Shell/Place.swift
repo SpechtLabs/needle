@@ -3,7 +3,7 @@ import OpenSubsonic
 import Suggestions
 import SwiftUI
 
-enum Page: Hashable { case home, favorites, playlists, nowPlaying, search, upNext, songs, albums, artists, playlist(String), album(String), artist(String) }
+enum Page: Hashable { case home, favorites, playlists, nowPlaying, search, upNext, songs, albums, artists, downloaded, playlist(String), album(String), artist(String) }
 
 /// What can be done with a found song. In a playlist Return adds it, elsewhere it plays next.
 enum Verb { case add, next, queue, play }
@@ -44,8 +44,6 @@ enum Verb { case add, next, queue, play }
     var selectedCount = 0
 
     var isPhone = false { didSet { if isPhone != oldValue { rearrange() } } }
-    /// What the library shows on a phone.
-    var shelf = Page.songs
     var tab = Tab.home { didSet { if tab != oldValue { follow() } } }
     var paths: [Tab: [Page]] = [:] { didSet { follow() } }
     private(set) var back: [Page] = []
@@ -81,7 +79,7 @@ enum Verb { case add, next, queue, play }
             default: break
             }
             showsPlayer = false
-            if [.songs, .albums, .artists].contains(p) { shelf = p; tab = .library; paths[.library] = []; return }
+            if [.songs, .albums, .artists, .downloaded].contains(p) { tab = .library; paths[.library] = [p]; return }
             if p == .home || p == .playlists { tab = p == .home ? .home : .playlists; paths[tab] = []; return }
             if p == .search { tab = .search; focus() } else if p != paths[tab]?.last { paths[tab, default: []].append(p) }
             return

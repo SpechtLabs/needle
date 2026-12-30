@@ -168,6 +168,15 @@ import XCTest
         tap("Close"); XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4)); see("8 songs"); picture("from-player-closed")
     }
 
+    /// What's downloaded has a page: whole playlists and albums, and songs by themselves.
+    func testDownloadedPage() {
+        launch("-open", "library", "-situation", "downloads")
+        if isPad { XCTAssertTrue(text("Downloaded").waitForExistence(timeout: 30)); text("Downloaded").tap() } else { tap("Downloaded") }
+        see("Single songs"); see("Sunday Morning"); see("Fog Signal"); picture("downloaded")
+        text("Sunday Morning, Slowly").tap(); see("8 songs")
+        app.buttons[isPad ? "Back" : "BackButton"].firstMatch.tap(); see("Single songs")
+    }
+
     func testSearchPlaysNext() {
         launch("-open", "search")
         startTyping(); app.textFields["line"].typeText("okafor")
@@ -232,8 +241,11 @@ import XCTest
         XCTAssertTrue(app.textFields["line"].waitForExistence(timeout: 5))
         app.textFields["line"].typeText("dimanche"); tap("Add Dimanche")
         see("Added as number 1"); picture("new")
-        tap("Done"); tap("Library"); see("A Flask and Two Cups"); picture("library")
-        tap("Artists"); see("Aster Quillfeather"); tap("Albums"); see("Blue Hour Ledger"); picture("albums")
+        tap("Done"); tap("Library"); see("New in your library"); picture("library")
+        let back = app.buttons["BackButton"].firstMatch
+        tap("Songs"); see("A Flask and Two Cups"); picture("songs"); back.tap()
+        tap("Artists"); see("Aster Quillfeather"); back.tap()
+        tap("Albums"); see("Blue Hour Ledger"); picture("albums")
         text("Blue Hour Ledger").tap(); see("Mirelle Ostrander Quartet"); picture("album")
         tap("Shuffle"); tap("More"); XCTAssertTrue(app.buttons["Play Next"].waitForExistence(timeout: 4)); picture("album-menu")
     }
