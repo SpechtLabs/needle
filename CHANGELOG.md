@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/SpechtLabs/needle/compare/v0.1.1...v0.1.2) (2026-12-30)
+
+
+### Features
+
+* notice changes from other devices without a restart ([cbd1928](https://github.com/SpechtLabs/needle/commit/cbd1928a58dbf3416e2cb0e0e43367f59e0a6b53))
+
 ## [0.1.1](https://github.com/SpechtLabs/needle/compare/v0.1.0...v0.1.1) (2026-12-30)
 
 
