@@ -48,13 +48,6 @@ private struct Headline: ViewModifier {
     func body(content: Content) -> some View { content.font(.system(size: size * (1 + (step / 100 - 1) * min(1, 22 / size)), weight: .bold).width(.condensed)) }
 }
 
-/// The small sleeve of a song in a list.
-struct Thumb: View {
-    var album: Album?
-    @ScaledMetric(relativeTo: .body) private var scaled = Fit.cover
-    var body: some View { let side = min(scaled, Fit.cover * 1.5); Cover(album: album).frame(width: side, height: side).clipShape(.rect(cornerRadius: 3)) }
-}
-
 /// Runs something in the model from a button.
 func run(_ body: @escaping @MainActor () async -> Void) { Task { await body() } }
 
@@ -85,13 +78,5 @@ enum Say {
         if days < 7 { return d.formatted(.dateTime.weekday(.wide).locale(en)) }
         if days < 300 { return d.formatted(.dateTime.day().month(.wide).locale(en)) }
         return d.formatted(.dateTime.month(.wide).year().locale(en))
-    }
-
-    static var device: String {
-        #if os(macOS)
-        "Mac"
-        #else
-        UIDevice.current.userInterfaceIdiom == .pad && !Staging.isDuo ? "iPad" : "iPhone"
-        #endif
     }
 }

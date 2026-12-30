@@ -14,6 +14,12 @@
 		A10000000000000000000064 /* Library in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000044 /* Library */; };
 		A10000000000000000000065 /* MockServer in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000045 /* MockServer */; };
 		A100000000000000000000A0 /* NeedleWidgets.appex in Embed */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A1 /* NeedleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1000000000000000000010A /* AppCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000040 /* AppCore */; };
+		A1000000000000000000010B /* OpenSubsonic in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000041 /* OpenSubsonic */; };
+		A1000000000000000000010C /* Playback in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000042 /* Playback */; };
+		A1000000000000000000010D /* Storage in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000043 /* Storage */; };
+		A1000000000000000000010E /* Library in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000044 /* Library */; };
+		A1000000000000000000010F /* MockServer in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000045 /* MockServer */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -30,6 +36,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A100000000000000000000A3;
 			remoteInfo = NeedleWidgets;
+		};
+		A10000000000000000000106 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000114;
+			remoteInfo = needleTV;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -52,6 +65,8 @@
 		A10000000000000000000081 /* TouchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TouchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A100000000000000000000A1 /* NeedleWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NeedleWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A100000000000000000000F0 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000101 /* needle.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = needle.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000102 /* TVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -75,6 +90,21 @@
 			path = Widgets;
 			sourceTree = "<group>";
 		};
+		A10000000000000000000103 /* Common */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Common;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000104 /* TV */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TV;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000105 /* TVTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TVTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -91,6 +121,19 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000115 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000010A /* AppCore in Frameworks */,
+				A1000000000000000000010B /* OpenSubsonic in Frameworks */,
+				A1000000000000000000010C /* Playback in Frameworks */,
+				A1000000000000000000010D /* Storage in Frameworks */,
+				A1000000000000000000010E /* Library in Frameworks */,
+				A1000000000000000000010F /* MockServer in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -101,7 +144,10 @@
 				A10000000000000000000003 /* needle */,
 				A100000000000000000000A5 /* Shared */,
 				A100000000000000000000A6 /* Widgets */,
+				A10000000000000000000103 /* Common */,
+				A10000000000000000000104 /* TV */,
 				A10000000000000000000082 /* TouchTests */,
+				A10000000000000000000105 /* TVTests */,
 				A10000000000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -112,6 +158,8 @@
 				A10000000000000000000002 /* needle.app */,
 				A10000000000000000000081 /* TouchTests.xctest */,
 				A100000000000000000000A1 /* NeedleWidgets.appex */,
+				A10000000000000000000101 /* needle.app */,
+				A10000000000000000000102 /* TVTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -136,6 +184,7 @@
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000003 /* needle */,
 				A100000000000000000000A5 /* Shared */,
+				A10000000000000000000103 /* Common */,
 			);
 			name = needle;
 			packageProductDependencies = (
@@ -189,6 +238,55 @@
 			productReference = A100000000000000000000A1 /* NeedleWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10000000000000000000114 /* needleTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000011E /* Build configuration list for PBXNativeTarget "needleTV" */;
+			buildPhases = (
+				A10000000000000000000117 /* Sources */,
+				A10000000000000000000115 /* Frameworks */,
+				A10000000000000000000116 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000104 /* TV */,
+				A10000000000000000000103 /* Common */,
+				A100000000000000000000A5 /* Shared */,
+			);
+			name = needleTV;
+			packageProductDependencies = (
+				A10000000000000000000040 /* AppCore */,
+				A10000000000000000000041 /* OpenSubsonic */,
+				A10000000000000000000042 /* Playback */,
+				A10000000000000000000043 /* Storage */,
+				A10000000000000000000044 /* Library */,
+				A10000000000000000000045 /* MockServer */,
+			);
+			productName = needleTV;
+			productReference = A10000000000000000000101 /* needle.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000119 /* TVTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000011F /* Build configuration list for PBXNativeTarget "TVTests" */;
+			buildPhases = (
+				A10000000000000000000118 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000107 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000105 /* TVTests */,
+			);
+			name = TVTests;
+			productName = TVTests;
+			productReference = A10000000000000000000102 /* TVTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -219,6 +317,8 @@
 				A10000000000000000000007 /* needle */,
 				A100000000000000000000A3 /* NeedleWidgets */,
 				A10000000000000000000083 /* TouchTests */,
+				A10000000000000000000114 /* needleTV */,
+				A10000000000000000000119 /* TVTests */,
 			);
 		};
 /* End PBXProject section */
@@ -232,6 +332,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A100000000000000000000B2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000116 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -262,6 +369,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000117 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000118 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -274,6 +395,11 @@
 			isa = PBXTargetDependency;
 			target = A100000000000000000000A3 /* NeedleWidgets */;
 			targetProxy = A100000000000000000000A2 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000107 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000114 /* needleTV */;
+			targetProxy = A10000000000000000000106 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -463,6 +589,86 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000120 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=appletvos*]" = "Apple Development";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=appletvos*]" = KY9PJFKQ58;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Support/TV-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = needle;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle";
+				PRODUCT_NAME = needle;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000121 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=appletvos*]" = "Apple Development";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=appletvos*]" = KY9PJFKQ58;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Support/TV-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = needle;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle";
+				PRODUCT_NAME = needle;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		A10000000000000000000122 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle.tvtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = appletvsimulator;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = needleTV;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000123 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "de.specht-labs.needle.tvtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = appletvsimulator;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = needleTV;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -498,6 +704,24 @@
 			buildConfigurations = (
 				A100000000000000000000B0 /* Debug */,
 				A100000000000000000000B1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000011E /* Build configuration list for PBXNativeTarget "needleTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000120 /* Debug */,
+				A10000000000000000000121 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000011F /* Build configuration list for PBXNativeTarget "TVTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000122 /* Debug */,
+				A10000000000000000000123 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

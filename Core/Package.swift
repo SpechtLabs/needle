@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "NeedleCore",
-    platforms: [.macOS(.v26), .iOS(.v26)],
+    platforms: [.macOS(.v26), .iOS(.v26), .tvOS(.v26)],
     products: [
         .library(name: "OpenSubsonic", targets: ["OpenSubsonic"]),
         .library(name: "Storage", targets: ["Storage"]),

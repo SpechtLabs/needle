@@ -1,6 +1,6 @@
 import Foundation
 import MediaPlayer
-#if os(iOS)
+#if !os(macOS)
 import AVFoundation
 import UIKit
 #else
@@ -37,7 +37,7 @@ import AppKit
         }
         // Hearts and ratings are given in the app. needle has no dislikes and no bookmarks.
         for unused in [c.likeCommand, c.dislikeCommand, c.bookmarkCommand, c.ratingCommand] as [MPRemoteCommand] { unused.isEnabled = false }
-        #if os(iOS)
+        #if !os(macOS)
         let n = NotificationCenter.default
         tokens.append(n.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
@@ -52,7 +52,7 @@ import AppKit
         #endif
     }
 
-    #if os(iOS)
+    #if !os(macOS)
     private var wasPlaying = false
     private func interrupted(_ type: AVAudioSession.InterruptionType?, resume: Bool) {
         if type == .began { wasPlaying = model.isPlaying; Task { await model.pause() } } else if resume, wasPlaying { Task { await model.resume() } }
@@ -61,7 +61,7 @@ import AppKit
 
     /// Before sound starts. On the Mac there's nothing to ask for.
     func activate() {
-        #if os(iOS)
+        #if !os(macOS)
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .default, policy: .longFormAudio)
         try? s.setActive(true)
@@ -89,7 +89,7 @@ import AppKit
 
     /// The system asks for the picture on a thread of its own, so the closure mustn't belong to the main actor.
     private nonisolated static func art(_ d: Data) -> MPMediaItemArtwork? {
-        #if os(iOS)
+        #if !os(macOS)
         guard let i = UIImage(data: d) else { return nil }
         #else
         guard let i = NSImage(data: d) else { return nil }

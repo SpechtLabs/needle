@@ -119,7 +119,13 @@ With the tests slowed down, `theQueueComesBackAfterARestartWithoutAServer` faile
 
 ## Apple TV
 
-The owner chose the first drawn concept, The sleeve, on 2026-12-30 (`docs/ui/prototype/tv/index.html`, research in `docs/ui/tv-research.md`). They have the newest Apple TV 4K with the silver remote and its black ring. Nothing is built yet.
+The owner chose the first drawn concept, The sleeve, on 2026-12-30 (`docs/ui/prototype/tv/index.html`, research in `docs/ui/tv-research.md`). They have the newest Apple TV 4K with the silver remote and its black ring.
+
+It's the scheme `needleTV`, with its views in `App/TV` and the same core as the other apps; `App/Common` holds what they share. It has the player with the ring, what's next, the playlists with Favorites, search, the menu for a song, the resting picture, buttons for VoiceOver and Switch Control, and signing in. Files on an Apple TV may be deleted at any time, so the server's address and the queue are kept a second time in the user defaults.
+
+`App/TVTests` walks through it with a simulated remote (eight tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, and Back to the Home Screen. Looked at in light and dark.
+
+Missing: an icon, a build for TestFlight, a check in the pipeline, signing in by way of the iPhone as it's drawn, the Top Shelf, and larger text. Never tried: a real Apple TV, a real remote (touches, swipes and presses at the edge of the ring), VoiceOver itself, a real server, what happens after the system deleted the files, and how the resting picture gets along with the system's own.
 
 ## Untested
 

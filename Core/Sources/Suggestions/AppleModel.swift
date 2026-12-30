@@ -1,5 +1,7 @@
 import Foundation
+#if !os(tvOS)
 import FoundationModels
+#endif
 import OpenSubsonic
 
 /// Asks the model that comes with Apple Intelligence. Nothing leaves the device and there's no key.
@@ -9,6 +11,10 @@ import OpenSubsonic
 public struct AppleModel: Suggester {
     public init() {}
 
+    #if os(tvOS)
+    public static var problem: String? { "An Apple TV doesn't have Apple Intelligence." }
+    public func suggest(_ r: SuggestionRequest) async throws -> [Suggestion] { throw SuggestionError(Self.problem!) }
+    #else
     /// Nil when it can be used, otherwise what's in the way.
     public static var problem: String? {
         switch SystemLanguageModel.default.availability {
@@ -52,6 +58,8 @@ public struct AppleModel: Suggester {
         default: "Apple's model couldn't answer."
         }
     }
+
+    #endif
 
     /// Songs close to the playlist, at most three per artist so that one of them doesn't fill the list.
     static func near(_ r: SuggestionRequest, _ n: Int) -> [Song] {

@@ -46,7 +46,7 @@ public struct SongRef: Hashable, Sendable, Codable, Identifiable {
     /// Whether the system can decode the file. If not, the server has to make a copy. Checked on 2026-12-29: macOS reads
     /// Vorbis, iOS doesn't open the file.
     public var isReadable: Bool {
-        #if os(iOS)
+        #if !os(macOS)
         if ["ogg", "oga"].contains(suffix) { return false }
         #endif
         return !["wma", "ape", "wv", "mpc", "dsf", "dff", "tta", "shn"].contains(suffix)
