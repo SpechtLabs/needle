@@ -44,7 +44,7 @@ run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'platfor
 
 [tasks.docs-lint]
 description = "Lint the documentation"
-run = "markdownlint-cli2 'docs/**/*.md' '*.md'"
+run = "markdownlint-cli2 'docs/**/*.md' '*.md' '!CHANGELOG.md'"
 
 [tasks.package]
 description = "Build needle.app and the disk image into dist/"

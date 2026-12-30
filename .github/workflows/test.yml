@@ -1,4 +1,7 @@
 # Tests only, without secrets. release.yml runs them for every push to main.
+#
+# Renovate merges its own pull requests once "CI passed" is green, so whatever
+# an update could break has to be checked here.
 name: test
 on:
   pull_request:
@@ -48,7 +51,19 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          install_args: actionlint shellcheck
-      - run: mise run lint
+          install_args: actionlint shellcheck node markdownlint-cli2
+      - run: mise run lint && mise run docs-lint
         env:
           MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # The one check main requires, so that jobs can change without the rule.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [mac, scripts]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null

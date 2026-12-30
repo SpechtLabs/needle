@@ -78,6 +78,10 @@ Signing needs six secrets, listed at the top of the workflow. Without them the d
 
 `scripts/package.sh` was tried here for nobody and with a development certificate, and the packaged app started both ways. With the certificate it only started under another bundle id, because this Mac's container belongs to the unsigned builds and macOS asks before another signature may use it. Notarizing and the tap haven't run yet.
 
+## Dependencies
+
+Renovate updates the tools and the GitHub Actions and merges its own pull requests once "CI passed" is green, with the same rules as the other SpechtLabs repositories: releases at least three days old, security fixes at once, and major versions only after a tick on the dependency dashboard. The app itself has no outside packages. Xcode isn't tracked. `.github/workflows/retry.yml` starts a run again when GitHub had no free Mac for it.
+
 ## TestFlight and pipelines
 
 The first build, 0.1.0 (1), went to App Store Connect on 2026-12-30, from this Mac. The store name is "needle by Specht Labs", because "needle" was taken; under the icon it says "needle".
