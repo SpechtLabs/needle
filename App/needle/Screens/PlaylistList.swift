@@ -8,6 +8,8 @@ struct PlaylistList<Header: View>: View {
     var playlist: SavedPlaylist
     /// Stands above the first song and scrolls away with it.
     @ViewBuilder var header: () -> Header
+    /// Stands below the last song.
+    var ending: AnyView?
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @State private var selection: Set<Int> = []
@@ -30,18 +32,17 @@ struct PlaylistList<Header: View>: View {
         let rows = rows
         ScrollViewReader { reader in
             List(selection: $selection) {
-                header().plainRow().listRowBackground(Color.clear).selectionDisabled()
+                header().listRowSeparator(.hidden).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).selectionDisabled()
                 ForEach(rows, id: \.at) { row in
                     let i = row.i, s = row.song
                     Group {
                         if let s {
-                            SongLine(song: s, number: i + 1, isNow: isNow(s, i, source), isFresh: place.fresh.contains(s.id), remove: playlist.isReadOnly ? nil : { remove(i) })
+                            SongLine(song: s, number: i + 1, isNow: isNow(s, i, source), isFresh: place.fresh.contains(s.id), hasMenu: !isMoving, remove: playlist.isReadOnly ? nil : { remove(i) })
                                 .modifier(Pickup(isOn: !isMoving) { drag(i) })
                         } else { Text("A song that's no longer on the server").foregroundStyle(.secondary).padding(.leading, 36).frame(height: Fit.row) }
                     }
                     .plainRow().tag(i)
                     #if os(iOS)
-                    .listRowBackground(Color.clear)
                     .swipeActions(edge: .leading) { if let s { SwipeCommands(songs: [s]) } }
                     .swipeActions(edge: .trailing) { if !playlist.isReadOnly { Button("Remove", systemImage: "minus.circle", role: .destructive) { remove(i) } } }
                     #endif
@@ -50,6 +51,7 @@ struct PlaylistList<Header: View>: View {
                 .onMove(perform: playlist.isReadOnly ? nil : { from, to in withTransaction(\.disablesAnimations, true) { model.moveSongs(at: from, to: to, in: playlist.id) }; selection = []; afterDrop { redraws += 1 }; place.say("Moved \(Say.count(from.count, "song"))", canUndo: true) })
                 #endif
                 .dropDestination(for: Dragged.self) { d, to in for x in d { drop(x, at: to) } }
+                if let ending { ending.plainRow().selectionDisabled() }
             }
             .songList()
             .contextMenu(forSelectionType: Int.self) { menu($0, source) } primaryAction: { play($0, source) }

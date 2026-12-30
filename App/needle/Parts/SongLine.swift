@@ -11,12 +11,14 @@ struct SongLine: View {
     var isFresh = false
     var showsAlbum = true
     var showsCover = true
+    var hasMenu = true
     var remove: (() -> Void)?
     @ScaledMetric(relativeTo: .body) private var height = Fit.row
     @ScaledMetric(relativeTo: .body) private var numbers = 24.0
     @ScaledMetric(relativeTo: .body) private var times = 44.0
     @Environment(AppModel.self) private var model
     @Environment(\.isWide) private var isWide
+    @Environment(Place.self) private var place
     @Environment(\.dynamicTypeSize) private var type
     @State private var isHovered = false
     var body: some View {
@@ -26,14 +28,25 @@ struct SongLine: View {
             // An album says once whose it is; only guests are named again.
             Names(song: song, second: !showsCover && song.artist == model.album(of: song)?.artist ? "" : nil, isNow: isNow).frame(maxWidth: .infinity, alignment: .leading)
             if showsAlbum, isWide { Text(song.album ?? "").foregroundStyle(.secondary).lineLimit(1).frame(width: 200, alignment: .leading) }
-            Group {
-                if isHovered, let remove { Button("Remove", systemImage: "xmark", action: remove).labelStyle(.iconOnly).buttonStyle(.plain).help("Remove") } else { Text(Say.clock(song.duration ?? 0)).monospacedDigit() }
+            #if os(iOS)
+            // On a phone the commands are worth more than the length.
+            if !place.isPhone { length }
+            if hasMenu {
+                Menu { SongMenu(songs: [song]) } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.borderless).tint(.primary).padding(.trailing, -8).accessibilityHidden(true)
             }
-            .foregroundStyle(.secondary).lineLimit(1).frame(width: times, alignment: .trailing)
+            #else
+            length
+            #endif
         }
         .padding(.horizontal, 8).frame(height: height).background(isFresh ? Color.chosen : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
         .opacity(model.canPlay(song) ? 1 : 0.45).onHover { isHovered = $0 }.help(song.title.count > 60 ? song.title : "")
         .accessibilityElement(children: .combine)
+    }
+    private var length: some View {
+            Group {
+                if isHovered, let remove { Button("Remove", systemImage: "xmark", action: remove).labelStyle(.iconOnly).buttonStyle(.plain).help("Remove") } else { Text(Say.clock(song.duration ?? 0)).monospacedDigit() }
+            }
+            .foregroundStyle(.secondary).lineLimit(1).frame(width: times, alignment: .trailing)
     }
 }
 
@@ -43,17 +56,37 @@ struct SongLine: View {
     static let row = 52.0, cover = 40.0, margin = 28.0
     #else
     static let row = 60.0, cover = 46.0, margin = UIDevice.current.userInterfaceIdiom == .pad ? 32.0 : 20.0
+    /// From the edge of a page to what's on it, the same as the system's titles.
+    static let side = UIDevice.current.userInterfaceIdiom == .pad ? 28.0 : 16.0
     #endif
 }
 
 extension EnvironmentValues {
     /// The page has room for a column more than the song needs.
     @Entry var isWide = true
+    /// On a phone lists go from edge to edge, so that a head can fill the width; the rows keep this distance themselves.
+    @Entry var rowInset = 0.0
+}
+
+private struct PlainRow: ViewModifier {
+    @Environment(\.rowInset) private var inset
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.listRowSeparator(.hidden).listRowInsets(EdgeInsets())
+        #else
+        // Without a colour of its own a row is pure black in dark appearance.
+        content.listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)).listRowBackground(Color.page)
+        #endif
+    }
+}
+private struct SongListLook: ViewModifier {
+    @Environment(\.rowInset) private var inset
+    func body(content: Content) -> some View { content.listStyle(.plain).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 1).scrollIndicators(.automatic).padding(.horizontal, inset > 0 ? 0 : -8) }
 }
 
 extension View {
-    func plainRow() -> some View { listRowSeparator(.hidden).listRowInsets(EdgeInsets()) }
-    func songList() -> some View { listStyle(.plain).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 1).scrollIndicators(.automatic).padding(.horizontal, -8) }
+    func plainRow() -> some View { modifier(PlainRow()) }
+    func songList() -> some View { modifier(SongListLook()) }
 }
 
 /// The identity of a row in a list that can be reordered by touch. It has to stay the same through `onMove`: iOS counts on exactly one

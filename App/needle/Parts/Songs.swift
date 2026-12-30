@@ -63,22 +63,34 @@ struct Ticking<Content: View>: View {
 /// How far the song is, as one line. Dragging along it seeks when it's let go.
 struct SeekBar: View {
     var height = 4.0
+    /// The times stand below the line instead of beside it.
+    var isStacked = false
     @Environment(AppModel.self) private var model
     @State private var held: Double?
+
+    private func line(_ at: Double, _ length: Double) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) { Capsule().fill(.quaternary); Capsule().fill(.primary).frame(width: length > 0 ? max(height, g.size.width * min(1, at / length)) : 0) }
+                .frame(height: held == nil ? height : height + 2).frame(maxHeight: .infinity).contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 0).onChanged { held = min(1, max(0, $0.location.x / g.size.width)) * length }.onEnded { _ in if let s = held { run { await model.seek(to: s); held = nil } } })
+        }
+    }
 
     var body: some View {
         let length = model.currentSong?.duration ?? 0
         Ticking(every: 0.5) {
             let at = held ?? model.position()
-            HStack(spacing: 8) {
-                Text(Say.clock(at)).small().monospacedDigit().frame(minWidth: 32, alignment: .leading)
-                GeometryReader { g in
-                    ZStack(alignment: .leading) { Capsule().fill(.quaternary); Capsule().fill(.primary).frame(width: length > 0 ? max(height, g.size.width * min(1, at / length)) : 0) }
-                        .frame(height: held == nil ? height : height + 2).frame(maxHeight: .infinity).contentShape(.rect)
-                        .gesture(DragGesture(minimumDistance: 0).onChanged { held = min(1, max(0, $0.location.x / g.size.width)) * length }.onEnded { _ in if let s = held { run { await model.seek(to: s); held = nil } } })
+            if isStacked {
+                VStack(spacing: 2) {
+                    line(at, length).frame(height: 26)
+                    HStack { Text(Say.clock(at)); Spacer(); Text("-" + Say.clock(length - at)) }.font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
-                .frame(height: 18)
-                Text("-" + Say.clock(length - at)).small().monospacedDigit().frame(minWidth: 36, alignment: .trailing)
+            } else {
+                HStack(spacing: 8) {
+                    Text(Say.clock(at)).small().monospacedDigit().frame(minWidth: 32, alignment: .leading)
+                    line(at, length).frame(height: 18)
+                    Text("-" + Say.clock(length - at)).small().monospacedDigit().frame(minWidth: 36, alignment: .trailing)
+                }
             }
         }
         .disabled(model.currentSong == nil || model.preview != nil)

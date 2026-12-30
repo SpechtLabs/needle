@@ -22,7 +22,11 @@ struct LineField: View {
             .onChange(of: isFocused) { if isFocused { place.isTyping = true } }
             .onChange(of: place.isTyping) { if !place.isTyping { isFocused = false } }
             .onChange(of: place.focusCalls) { isFocused = true }
-            .task { if startsFocused || place.message != nil { try? await Task.sleep(for: .milliseconds(80)); isFocused = true } }
+            .task {
+                guard startsFocused || place.message != nil else { return }
+                // A sheet on its way out keeps the keyboard for a moment, so a second try follows.
+                for wait in [80, 600] { try? await Task.sleep(for: .milliseconds(wait)); if !isFocused, !Task.isCancelled { isFocused = true } }
+            }
             .accessibilityIdentifier("line")
     }
 }
@@ -30,12 +34,13 @@ struct LineField: View {
 /// The line under a playlist and the queue: the field, and what just happened.
 struct TouchLine: View {
     var prompt: String
+    var startsFocused = false
     @Environment(\.hasColumn) private var hasColumn
     @Environment(Place.self) private var place
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "plus").foregroundStyle(.secondary).frame(width: 24).accessibilityHidden(true)
-            if hasColumn { Button { place.isTyping = true } label: { Text(prompt).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain) } else { LineField(prompt: prompt) }
+            if hasColumn { Button { place.isTyping = true } label: { Text(prompt).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain) } else { LineField(prompt: prompt, startsFocused: startsFocused) }
             LineEnd()
         }
         .padding(.horizontal, 8).frame(minHeight: 54).background(Color.page)
@@ -106,7 +111,7 @@ private struct TouchResult: View {
                 if let n = list.songIDs.firstIndex(of: s.id) { Text("\(n + 1)").foregroundStyle(.secondary).monospacedDigit().frame(minWidth: 40).accessibilityLabel("Already in, number \(n + 1)") }
                 else { Button("Add \(s.title)", systemImage: "plus") { place.perform(.add, [s]) }.labelStyle(.iconOnly).font(.body.weight(.medium)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect) }
             } else if place.fresh.contains(s.id) { Text(place.primary == .queue ? "In queue" : "Next").small().fixedSize() }
-            else { Button { place.perform(place.primary, [s]) } label: { if type.isAccessibilitySize { Image(systemName: "text.badge.plus") } else { Text(place.primary == .queue ? "Add to Queue" : "Play Next") } }.buttonStyle(CapsuleButton()).fixedSize().accessibilityLabel(place.primary == .queue ? "Add to queue" : "Play next") }
+            else { Button { place.perform(place.primary, [s]) } label: { if type.isAccessibilitySize { Image(systemName: "text.badge.plus") } else { Text(place.primary == .queue ? "Queue" : "Next") } }.buttonStyle(CapsuleButton()).fixedSize().accessibilityLabel(place.primary == .queue ? "Add to queue" : "Play next") }
         }
         .padding(.horizontal, 8).frame(minHeight: Fit.row).opacity(model.canPlay(s) ? 1 : 0.45)
         .contextMenu { Button("Play") { place.perform(.play, [s]) }; SongMenu(songs: [s]) }
@@ -127,54 +132,6 @@ struct Said: View {
     @Environment(Place.self) private var place
     var body: some View {
         if let m = place.message { HStack(spacing: 12) { Text(m.text).foregroundStyle(.secondary).lineLimit(1); if m.canUndo { Button("Undo") { place.undo() }.fontWeight(.semibold).buttonStyle(.plain) } }.font(.subheadline) }
-    }
-}
-
-/// A playlist, the line under its last song, and while something is typed, the results.
-struct TouchPlaylistPage: View {
-    var playlist: SavedPlaylist
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    @Environment(\.hasColumn) private var hasColumn
-    @ScaledMetric(relativeTo: .body) private var row = Fit.row
-    @State private var head = 120.0
-    @State private var edit = EditMode.inactive
-    @State private var deleting: SavedPlaylist?
-    @State private var isRenaming = false
-    @State private var name = ""
-
-    var body: some View {
-        // Beside the page there's a column for the results. Without one, page and results share the height.
-        let isBusy = (place.isTyping || place.isSplit) && place.playlist?.id == playlist.id, splits = isBusy && !hasColumn
-        GeometryReader { g in
-            let room = max(0, g.size.height - (playlist.isReadOnly ? 0 : 54)), all = Double(playlist.songIDs.count) * row + (isBusy ? 0 : head) + 4
-            VStack(spacing: 0) {
-                PlaylistList(playlist: playlist) { if !isBusy { PlaylistHead(playlist: playlist).padding(.horizontal, 8).onGeometryChange(for: Double.self) { $0.size.height } action: { head = $0 } } }
-                    .frame(height: min(all, splits ? room * (g.size.width < 500 ? 0.45 : 0.64) : room))
-                if !playlist.isReadOnly { TouchLine(prompt: playlist.songIDs.isEmpty ? "Type the first song" : "Add a song") }
-                if splits { TouchResults() } else { Spacer(minLength: 0) }
-            }
-            .animation(.easeOut(duration: 0.2), value: isBusy)
-        }
-        .padding(.horizontal, Fit.margin - 8).environment(\.editMode, $edit)
-        .pageBar(isBusy ? (playlist.name, AppModel.sum(model.songs(playlist))) : nil) {
-            if splits { Button("Done") { place.endTyping() } }
-            else if edit.isEditing {
-                if place.selectedCount > 0 { Button("Remove \(place.selectedCount)") { place.removeSelected() } }
-                Button("Done") { edit = .inactive }
-            } else {
-                Menu("More", systemImage: "ellipsis") {
-                    if !playlist.isReadOnly { Button("Move and Remove Songs", systemImage: "line.3.horizontal") { edit = .active }; Button("Rename…", systemImage: "pencil") { name = playlist.name; isRenaming = true } }
-                    PlaylistMenu(playlist: playlist, delete: { deleting = playlist })
-                }
-            }
-        }
-        .alert("Rename playlist", isPresented: $isRenaming) {
-            TextField("Name", text: $name)
-            Button("Rename") { if !name.isEmpty { model.changePlaylist(playlist.id, "Rename") { $0.name = name } } }
-            Button("Cancel", role: .cancel) {}
-        }
-        .deletes($deleting)
     }
 }
 
@@ -224,7 +181,7 @@ struct TouchQueue: View {
                 if splits { TouchLine(prompt: "Add a song to the queue"); TouchResults() }
             }
         }
-        .padding(.horizontal, part == .column ? 10 : Fit.margin - 8)
+        .padding(.horizontal, part == .column ? 18 : Fit.side).environment(\.rowInset, 0).frame(maxWidth: 860).frame(maxWidth: .infinity)
         .modifier(PageOnly(isOn: part == .page, splits: splits))
     }
 
@@ -239,7 +196,7 @@ struct TouchQueue: View {
             }
             .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
         case .none: Text("Nothing queued. Play Next and Add to Queue put songs here.").small().padding(.horizontal, 8).padding(.vertical, 8)
-        case .now(let s): SongLine(song: s, isNow: true)
+        case .now(let s): SongLine(song: s, isNow: true, showsAlbum: false)
         case .line:
             // While typing, the line stands above the results instead.
             if !(place.isTyping || place.isSplit) || hasColumn { TouchLine(prompt: "Add a song to the queue") }
@@ -313,15 +270,15 @@ struct PhoneSearch: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("Search").headline(30).accessibilityAddTraits(.isHeader); Spacer(minLength: 8)
+                Text("Search").headline(38).accessibilityAddTraits(.isHeader); Spacer(minLength: 8)
                 if place.message != nil { Said() } else if place.isSplit { Text(Say.count(place.found.count, "song")).small() }
             }
-            .padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 6)
+            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
             if place.isSplit { TouchResults() } else {
-                Text("Find a song and play it next, or add it to the queue. A tap on its cover lets you listen into it.").foregroundStyle(.secondary).padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Unasked()
             }
         }
-        .padding(.horizontal, Fit.margin - 8).background(Color.page).toolbarVisibility(.hidden, for: .navigationBar)
+        .background(Color.page).toolbarVisibility(.hidden, for: .navigationBar)
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 10) {
                 VerbPicker()
@@ -343,13 +300,26 @@ struct TouchSearch: View {
     @Environment(Place.self) private var place
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Search").headline(36).padding(.top, 4).padding(.bottom, 10).padding(.horizontal, 8).accessibilityAddTraits(.isHeader)
+            Text("Search").headline(44).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); LineField(prompt: "Find a song", startsFocused: true); ClearButton() }
                 .padding(.horizontal, 14).frame(minHeight: 48).background(Color.fill, in: .capsule)
             HStack { VerbPicker().frame(maxWidth: 300); Spacer(); if place.message != nil { Said() } else if place.isSplit { Text(Say.count(place.found.count, "song")).small() } }.padding(.vertical, 12)
-            if place.isSplit { TouchResults() } else { Spacer() }
+            Group { if place.isSplit { TouchResults() } else { Unasked() } }.environment(\.rowInset, 0)
         }
-        .padding(.horizontal, Fit.margin)
+        .padding(.horizontal, Fit.side).pageBar(nil) { EmptyView() }
+    }
+}
+
+/// Before anything is typed there's music here already.
+private struct Unasked: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let heard = model.recentSongs(20)
+        List {
+            Text(heard.isEmpty ? "New in your library" : "Heard last").headline(24).padding(.horizontal, 8).padding(.bottom, 6).plainRow().accessibilityAddTraits(.isHeader)
+            ForEach(heard.isEmpty ? model.newest(20).compactMap(\.songs.first) : heard) { TouchResult(row: Place.Row(song: $0)).plainRow() }
+        }
+        .songList().scrollDismissesKeyboard(.immediately)
     }
 }
 #endif

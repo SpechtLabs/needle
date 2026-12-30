@@ -24,6 +24,7 @@ enum Staging {
             await m.pause(); await m.seek(to: 72)
             await m.addToQueue(["赤いポスト", "Canal Lights", "Voicemail From a Tunnel"].compactMap { song($0) })
         }
+        if value("situation") == "empty" { for p in m.playlists { await m.deletePlaylist(p.id) } }
         if value("situation") == "offline" { mock.setReachable(false); await m.refresh(force: true) }
         if let o = value("open") {
             let kind = String(o.prefix { $0 != ":" }), name = String(o.drop { $0 != ":" }.dropFirst())

@@ -23,7 +23,7 @@ enum Verb { case add, next, queue, play }
     /// The queue as a sheet, where there's no column for it.
     var showsQueue = false { didSet { if showsQueue != oldValue { clear() } } }
     var showsSettings = false
-    var showsSidebar = false
+    var showsSidebar = true
     /// The player took the whole screen by itself, so it gives it back.
     var filledScreen = false
     /// The line has the keyboard. Only touch devices make room for that.
@@ -35,6 +35,8 @@ enum Verb { case add, next, queue, play }
     var selectedCount = 0
 
     var isPhone = false { didSet { if isPhone != oldValue { rearrange() } } }
+    /// What the library shows on a phone.
+    var shelf = Page.songs
     var tab = Tab.playlists { didSet { if tab != oldValue { follow() } } }
     var paths: [Tab: [Page]] = [:] { didSet { follow() } }
     private(set) var back: [Page] = []
@@ -62,6 +64,7 @@ enum Verb { case add, next, queue, play }
         if isPhone {
             if p == .upNext { showsQueue = true; return }
             showsQueue = false; isNaming = false
+            if [.songs, .albums, .artists].contains(p) { shelf = p; tab = .library; paths[.library] = []; return }
             if p == .search { tab = .search; focus() } else if p != paths[tab]?.last { paths[tab, default: []].append(p) }
             return
         }
@@ -85,7 +88,6 @@ enum Verb { case add, next, queue, play }
     /// An iPad's window can become as narrow as a phone and wide again.
     private func rearrange() {
         if isPhone { tab = page == .search ? .search : .playlists; paths = [.playlists: [.home, .search, .upNext].contains(page) ? [] : [page]]; follow() }
-        else if page == .home { page = model?.playlists.first.map { .playlist($0.id) } ?? .search }
     }
     func endTyping() { isTyping = false; text = ""; endSuggesting() }
     func removeSelected() { removals += 1 }
@@ -98,6 +100,7 @@ enum Verb { case add, next, queue, play }
         let p = model.makePlaylist(n)
         isNaming = false
         if isPhone { tab = .playlists; paths[.playlists] = [.playlist(p.id)] } else { show(.playlist(p.id)) }
+        if isPhone { isTyping = true }
         message = Message(text: "Now type a song"); focus()
     }
 

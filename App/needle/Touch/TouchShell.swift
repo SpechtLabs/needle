@@ -10,6 +10,13 @@ struct Shell: View {
     @Environment(\.colorScheme) private var scheme
     @Namespace private var space
 
+    /// The names of the pages in the bars are in the same narrow cut as everywhere else.
+    init() {
+        let bar = UINavigationBar.appearance()
+        bar.largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 40, weight: .bold, width: .condensed), maximumPointSize: 56)]
+        bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 18, weight: .bold, width: .condensed), maximumPointSize: 24)]
+    }
+
     var body: some View {
         @Bindable var place = place
         Group { if width == .compact { PhoneShell(space: space) } else { PadShell(space: space) } }
@@ -29,15 +36,26 @@ private struct PhoneShell: View {
     var body: some View {
         @Bindable var place = place
         TabView(selection: $place.tab) {
-            Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { PlaylistsHome() } }
-            Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryHome() } }
+            Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { HomePage() } }
+            Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryPage(shelf: place.shelf) } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
-        .tabViewBottomAccessory { MiniPlayer(space: space) }
-        .sheet(isPresented: Binding { place.isNaming } set: { if !$0, place.isNaming { place.name("") } }) { NewPlaylistPage().presentationDetents([.medium]) }
+        .modifier(PlayerBar(space: space)).tabBarMinimizeBehavior(.onScrollDown).environment(\.rowInset, 8)
+        .sheet(isPresented: Binding { place.isNaming } set: { if !$0, place.isNaming { place.name("") } }) { NewPlaylistPage().padding(.top, 32).presentationDetents([.height(300), .medium]).presentationBackground(Color.page).presentationDragIndicator(.visible) }
     }
     private func stack(_ t: Place.Tab, @ViewBuilder _ root: () -> some View) -> some View {
         NavigationStack(path: Binding { place.paths[t] ?? [] } set: { place.paths[t] = $0 }) { root().navigationDestination(for: Page.self) { PageView(page: $0) } }
+            .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
+    }
+}
+
+/// The song that plays, above the tabs. With nothing playing there's no empty bar where the system allows that.
+private struct PlayerBar: ViewModifier {
+    var space: Namespace.ID
+    @Environment(AppModel.self) private var model
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: model.currentSong != nil || model.preview != nil) { MiniPlayer(space: space) } }
+        else { content.tabViewBottomAccessory { MiniPlayer(space: space) } }
     }
 }
 
@@ -45,85 +63,20 @@ private struct PhoneShell: View {
 struct PageView: View {
     var page: Page
     @Environment(AppModel.self) private var model
+    @Environment(Place.self) private var place
     var body: some View {
         Group {
             switch page {
-            case .playlist(let id): if let p = model.playlists.first(where: { $0.id == id }) { TouchPlaylistPage(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
-            case .album(let id): if let a = model.catalogue.album(id) { AlbumPage(album: a).id(id) }
-            case .artist(let id): if let a = model.catalogue.artists.first(where: { $0.id == id }) { ArtistPage(artist: a).id(id) }
-            case .songs: SongsPage()
-            case .albums: AlbumsPage()
-            case .artists: ArtistsPage()
+            case .playlist(let id): if let p = model.playlists.first(where: { $0.id == id }) { TouchPlaylist(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
+            case .album(let id): if let a = model.catalogue.album(id) { TouchAlbum(album: a).id(id) }
+            case .artist(let id): if let a = model.catalogue.artists.first(where: { $0.id == id }) { TouchArtist(artist: a).id(id) }
+            case .songs, .albums, .artists: LibraryPage(shelf: page)
             case .upNext: TouchQueue(part: .page)
-            case .home, .search, .nowPlaying: TouchSearch()
+            case .home: HomePage()
+            case .search, .nowPlaying: TouchSearch()
             }
         }
-        .modifier(PlainBar(isOn: !hasOwnBar)).background(Color.page).navigationBarTitleDisplayMode(.inline)
-    }
-    /// These say in the bar what's going on; the others only need the way back.
-    private var hasOwnBar: Bool { switch page { case .playlist, .upNext: true; default: false } }
-    private struct PlainBar: ViewModifier { var isOn: Bool; func body(content: Content) -> some View { if isOn { content.pageBar(nil) { EmptyView() } } else { content } } }
-}
-
-private struct PlaylistsHome: View {
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    @State private var name = ""
-    @FocusState private var isNaming: Bool
-    @State private var deleting: SavedPlaylist?
-
-    var body: some View {
-        List {
-            // A playlist starts as a name, right here.
-            HStack(spacing: 12) {
-                Image(systemName: "plus").foregroundStyle(.secondary).frame(width: 46).accessibilityHidden(true)
-                TextField(model.playlists.isEmpty ? "Name your first playlist" : "New playlist", text: $name).focused($isNaming).submitLabel(.done)
-                    .onSubmit { place.name(name); name = "" }
-            }
-            .frame(minHeight: 52)
-            ForEach(model.playlists) { p in
-                NavigationLink(value: Page.playlist(p.id)) { PlaylistRow(playlist: p) }
-                    .swipeActions(edge: .leading) { SwipeCommands(songs: model.songs(p)) }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) { if !p.isReadOnly { Button("Delete", systemImage: "trash", role: .destructive) { deleting = p }.tint(.red) } }
-                    .contextMenu { PlaylistMenu(playlist: p, delete: { deleting = p }) }
-            }
-            Standing().listRowSeparator(.hidden)
-        }
-        .listStyle(.plain).scrollContentBackground(.hidden).background(Color.page).navigationTitle("Playlists")
-        .deletes($deleting)
-    }
-}
-
-struct PlaylistRow: View {
-    var playlist: SavedPlaylist
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        let songs = model.songs(playlist), plays = model.queue.source?.kind == .playlist && model.queue.source?.id == playlist.id
-        HStack(spacing: 12) {
-            Group { if let s = songs.first { Cover(album: model.album(of: s)) } else { Rectangle().fill(Color.fill) } }.frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 3))
-            VStack(alignment: .leading, spacing: 1) { Text(playlist.name).fontWeight(.medium).lineLimit(2); Text(AppModel.sum(songs)).small() }
-            Spacer(minLength: 0)
-            if plays { Bars().foregroundStyle(.secondary) }
-        }
-        .padding(.vertical, 2)
-    }
-}
-
-private struct LibraryHome: View {
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    var body: some View {
-        List {
-            row("Songs", model.catalogue.albums.reduce(0) { $0 + $1.songs.count }, .songs)
-            row("Albums", model.catalogue.albums.count, .albums)
-            row("Artists", model.catalogue.artists.count, .artists)
-            Standing().listRowSeparator(.hidden)
-        }
-        .listStyle(.plain).scrollContentBackground(.hidden).background(Color.page).navigationTitle("Library")
-        .toolbar { Button("Settings", systemImage: "gearshape") { place.showsSettings = true } }
-    }
-    private func row(_ t: String, _ n: Int, _ p: Page) -> some View {
-        NavigationLink(value: p) { HStack { Text(t).fontWeight(.semibold); Spacer(); Text(n.formatted(.number.locale(Locale(identifier: "en")))).foregroundStyle(.secondary) }.frame(minHeight: 40) }
+        .background(Color.page)
     }
 }
 
@@ -165,26 +118,30 @@ private struct PadShell: View {
     var body: some View {
         GeometryReader { window in
         NavigationSplitView(columnVisibility: Binding { place.showsSidebar ? .all : .detailOnly } set: { place.showsSidebar = $0 != .detailOnly }) {
-            Sidebar().toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Settings", systemImage: "gearshape") { place.showsSettings = true } } }
+            Sidebar().toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }.navigationSplitViewColumnWidth(260)
         } detail: {
             GeometryReader { g in
                 // Upright, even the largest iPad has one column. The keyboard takes height, so only the width counts.
                 let hasColumn = window.size.width > 1080 && g.size.width > 680
                 HStack(spacing: 0) {
-                    page.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 0) {
+                        Measured { page }.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                            .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
+                        if !hasColumn, !place.isTyping { Dock(space: space, isLarge: g.size.width > 700) }
+                    }
+                    .environment(\.rowInset, Fit.side - 8)
                     if hasColumn {
                         Divider().ignoresSafeArea()
                         Group { if place.isTyping, isList { ResultsColumn() } else { PlayingColumn() } }.padding(.top, place.isTyping && isList ? 0 : -6).frame(width: min(400, max(330, g.size.width * 0.33)))
                     }
                 }
                 .environment(\.hasColumn, hasColumn)
-                .overlay(alignment: .bottom) { if !hasColumn, !place.isTyping { MiniPlayer(space: space).frame(width: 440, height: 56).glassEffect(.regular.interactive(), in: .capsule).padding(.bottom, 8) } }
             }
             .background(Color.page)
             // The system's bar spans both columns and takes the taps meant for the right one.
             .toolbarVisibility(.hidden, for: .navigationBar)
         }
-        .onChange(of: place.page) { if window.size.width < 1080 { place.showsSidebar = false } }
+        .navigationSplitViewStyle(.balanced)
         }
     }
     private var isList: Bool { place.page == .upNext || place.playlist != nil }
@@ -223,6 +180,9 @@ private struct ResultsColumn: View {
 /// The buttons above a page: the system's bar on a phone, and on the iPad a bar that belongs to the page alone.
 private struct PageBar<Buttons: View>: ViewModifier {
     var title: (String, String)?
+    /// Over a colour the buttons take the ink that can be read there.
+    var scheme: ColorScheme?
+    @Environment(\.colorScheme) private var outside
     @ViewBuilder var buttons: () -> Buttons
     @Environment(Place.self) private var place
     func body(content: Content) -> some View {
@@ -240,14 +200,14 @@ private struct PageBar<Buttons: View>: ViewModifier {
                     Spacer(minLength: 8)
                     buttons().buttonStyle(RoundButton()).labelStyle(.iconOnly)
                 }
-                .padding(.horizontal, Fit.margin - 6).padding(.top, 6).padding(.bottom, 4)
+                .padding(.horizontal, Fit.side - 6).padding(.top, 6).padding(.bottom, 4).environment(\.colorScheme, scheme ?? outside)
             }
         }
     }
-    private func words(_ t: (String, String)) -> some View { VStack(spacing: 0) { Text(t.0).headline(18).lineLimit(1); Text(t.1).font(.caption).foregroundStyle(.secondary) } }
+    private func words(_ t: (String, String)) -> some View { VStack(spacing: 0) { Text(t.0).headline(18).lineLimit(1); if !t.1.isEmpty { Text(t.1).font(.caption).foregroundStyle(.secondary) } } }
 }
 extension View {
-    func pageBar(_ title: (String, String)?, @ViewBuilder _ buttons: @escaping () -> some View) -> some View { modifier(PageBar(title: title, buttons: buttons)) }
+    func pageBar(_ title: (String, String)?, scheme: ColorScheme? = nil, @ViewBuilder _ buttons: @escaping () -> some View) -> some View { modifier(PageBar(title: title, scheme: scheme, buttons: buttons)) }
 }
 
 struct RoundButton: ButtonStyle {
@@ -294,7 +254,7 @@ private struct Deletes: ViewModifier {
     @Environment(Place.self) private var place
     func body(content: Content) -> some View {
         content.alert("Delete “\(playlist?.name ?? "")”?", isPresented: Binding { playlist != nil } set: { if !$0 { playlist = nil } }) {
-            Button("Delete Playlist", role: .destructive) { if let p = playlist { run { await model.deletePlaylist(p.id); if place.page == .playlist(p.id) { place.begin(place.isPhone ? .home : .search) } } } }
+            Button("Delete Playlist", role: .destructive) { if let p = playlist { run { await model.deletePlaylist(p.id); if place.page == .playlist(p.id) { place.begin(.home) } } } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("It goes from the server and from your other devices as well. The songs stay in your library.") }
     }

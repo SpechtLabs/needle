@@ -18,19 +18,27 @@ struct Connect: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Where's your music?").font(.largeTitle.bold()).padding(.bottom, 8)
-                Text("needle plays from your own Navidrome or another OpenSubsonic server.").small().padding(.bottom, 26)
-                field("Address") { TextField("Address", text: $address, prompt: Text("https://music.example")).focused($focus, equals: .address).submitLabel(.next).onSubmit { focus = .user }.plainAddress() }
+                Text("Where's your music?").headline(44).lineLimit(2).minimumScaleFactor(0.7).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                Text("needle plays from your own Navidrome or another OpenSubsonic server.").foregroundStyle(.secondary).padding(.bottom, 28)
+                field("Address") { TextField("Address", text: $address, prompt: Text(verbatim: "https://music.example")).focused($focus, equals: .address).submitLabel(.next).onSubmit { focus = .user }.plainAddress() }
                 if let problem { Text(problem).font(.subheadline).foregroundStyle(.red).padding(.bottom, 16).accessibilityLabel("Problem: \(problem)") }
                 field("Name") { TextField("Name", text: $user, prompt: Text("Leave empty if the server knows you")).focused($focus, equals: .user).submitLabel(.next).onSubmit { focus = .password }.plainName() }
                 field("Password") { SecureField("Password", text: $password, prompt: Text("")).focused($focus, equals: .password).submitLabel(.go).onSubmit(connect).textContentType(.password) }
                 Text("needle writes the playlists you make to the server. It changes nothing else there.").small()
+                #if os(iOS)
+                VStack(spacing: 10) {
+                    Button(isTrying ? "Connecting…" : problem == nil ? "Connect" : "Try Again", action: connect).buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: true)).disabled(isTrying || Server.address(from: address) == nil).keyboardShortcut(.defaultAction)
+                    if let demo { Button("Look Around with Invented Music", action: demo).buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: false)) }
+                }
+                .padding(.vertical, 24)
+                #else
                 HStack(spacing: 14) {
                     Button(problem == nil ? "Connect" : "Try again", action: connect).buttonStyle(InkButton(isPrimary: true)).disabled(isTrying || Server.address(from: address) == nil).keyboardShortcut(.defaultAction)
                     if isTrying { ProgressView().controlSize(.small) }
                 }
                 .padding(.vertical, 22)
                 if let demo { Button("Look around with invented music", action: demo).buttonStyle(.plain).underline().small() }
+                #endif
             }
             .frame(maxWidth: 420, alignment: .leading).padding(24).frame(maxWidth: .infinity)
         }
@@ -38,10 +46,15 @@ struct Connect: View {
         .onAppear { if let s = model.settings.server { address = s.address.absoluteString; user = s.user } }
     }
 
+    #if os(iOS)
+    private static let fieldHeight = 50.0
+    #else
+    private static let fieldHeight = 38.0
+    #endif
     private func field(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(name).small().accessibilityHidden(true)
-            content().textFieldStyle(.plain).padding(.horizontal, 12).padding(.vertical, 10).background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 9))
+            content().textFieldStyle(.plain).padding(.horizontal, 14).frame(minHeight: Self.fieldHeight).background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 12))
         }
         .padding(.bottom, 16)
     }

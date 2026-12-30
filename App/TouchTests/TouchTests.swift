@@ -26,11 +26,19 @@ import XCTest
     /// The simulator explains its keyboard once.
     private func keyboard() { let b = app.buttons["Continue"]; if b.waitForExistence(timeout: 1.5) { b.tap() } }
     private func startTyping() {
-        let field = app.textFields["line"], button = app.buttons["Add a song"]
+        // On a phone the line lies below the last song; the button in the bar goes there too.
+        let field = app.textFields["line"], button = app.buttons[isPad ? "Add a song" : "Add Songs"]
         XCTAssertTrue(field.waitForExistence(timeout: 8) || button.waitForExistence(timeout: 3))
         // The search page takes the keyboard by itself. A tap while it slides in would hit a key.
         if field.exists { if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() } } else { button.tap(); XCTAssertTrue(field.waitForExistence(timeout: 4)) }
         keyboard()
+    }
+
+    /// On a phone the head takes the upper half; this brings the first songs up.
+    private func showSongs() {
+        if isPad { return }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
     func testAddAndTakeBack() {
@@ -41,15 +49,15 @@ import XCTest
         tap("Add Salt Bin")
         see("Added as number 9"); picture("typing")
         tap("Undo")
-        see("Add taken back"); see("8 songs")
-        tap("Done")
+        see("Add taken back")
+        tap("Done"); see("8 songs")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Shuffle"].waitForExistence(timeout: 4), "the head should be back")
     }
 
     func testRemoveBySwipe() {
         launch("-open", "playlist:Sunday")
-        see("Sem pressa")
+        see("8 songs"); showSongs()
         text("4, Sem pressa").swipeLeft()
         tap("Remove")
         see("Removed 1 song"); see("7 songs")
@@ -75,9 +83,9 @@ import XCTest
     /// Without the handles: picked up by a long press, as for dragging it into another list.
     func testMoveByLongPress() {
         launch("-open", "playlist:Sunday")
-        see("8 songs")
+        see("8 songs"); showSongs()
         let end = text("1, Dimanche").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.1))
-        text("3, The Milking Bell").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).press(forDuration: 0.9, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
+        text("3, The Milking Bell").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).press(forDuration: isPad ? 0.9 : 0.6, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
         see("Moved 1 song"); see("1, The Milking Bell")
     }
 
@@ -120,13 +128,24 @@ import XCTest
         launch("-open", "home")
         if isPad { throw XCTSkip("the iPad names it on a page of its own") }
         see("Sunday Morning"); picture("home")
-        let f = app.textFields["New playlist"]; f.tap(); keyboard(); f.typeText("Rainy Trams\n")
+        tap("New Playlist")
+        let f = app.textFields["Name this playlist"]; XCTAssertTrue(f.waitForExistence(timeout: 5)); keyboard(); f.typeText("Rainy Trams"); tap("Make Playlist")
         XCTAssertTrue(app.textFields["line"].waitForExistence(timeout: 5))
         app.textFields["line"].typeText("dimanche"); tap("Add Dimanche")
         see("Added as number 1"); picture("new")
-        tap("Done"); tap("Library"); see("Artists"); picture("library")
-        text("Albums, 32").tap(); see("Hedgerow Hymns"); picture("albums")
-        text("Hedgerow Hymns").tap(); see("The Milking Bell"); picture("album")
+        tap("Done"); tap("Library"); see("A Flask and Two Cups"); picture("library")
+        tap("Artists"); see("Aster Quillfeather"); tap("Albums"); see("Blue Hour Ledger"); picture("albums")
+        text("Blue Hour Ledger").tap(); see("Mirelle Ostrander Quartet"); picture("album")
+        tap("Shuffle"); tap("More"); XCTAssertTrue(app.buttons["Play Next"].waitForExistence(timeout: 4)); picture("album-menu")
+    }
+
+    /// Every page of the iPad on its side. Only worth it when somebody wants the pictures.
+    func testPagesAcross() throws {
+        if !isPad || ProcessInfo.processInfo.environment["PICTURES"] == nil { throw XCTSkip("makes pictures of the iPad") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for page in ["home", "playlist:Sunday", "songs", "albums", "artists", "album:Glasshouse", "queue", "search", "artist:Odile Marrow", "player", "new", "settings"] {
+            app?.terminate(); launch("-open", page); sleep(3); picture("side-" + page.prefix { $0 != ":" })
+        }
     }
 
     func testAcross() throws {
@@ -141,7 +160,6 @@ import XCTest
         XCTAssertEqual(text("7, Symphony").frame.minX, before, "the playlist stays where it is")
         tap("Done")
         XCTAssertTrue(app.textFields["line"].waitForNonExistence(timeout: 4), "Done should close the results")
-        tap("Show Sidebar")
         see("Queue"); picture("across-sidebar")
         text("Now Playing").tap(); see("Playing from"); picture("across-player")
     }

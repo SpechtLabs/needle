@@ -89,8 +89,12 @@ import SwiftUI
 
     /// The playlist put on last, otherwise the newest one, otherwise the search.
     private func first(_ m: AppModel) -> Page {
+        #if os(iOS)
+        return .home
+        #else
         let last = m.recent.first { r in r.kind == .playlist && m.playlists.contains { $0.id == r.id } }?.id
         return (last ?? m.playlists.first?.id).map(Page.playlist) ?? .search
+        #endif
     }
 
     /// The demo keeps to a folder of its own that's thrown away, so it can't touch anything real.

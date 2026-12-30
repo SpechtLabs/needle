@@ -65,19 +65,25 @@ struct PlayerPage: View {
         .padding(.horizontal, margin)
     }
 
+    /// For one hand: the sleeve as wide as it goes, and what the thumb needs in the lower half, in the middle.
     private func tall(_ s: Song, _ size: CGSize) -> some View {
-        let width = min(size.width, 820), margin = max(24, width * 0.07), side = min(width - margin * 2, size.height * 0.52)
-        return VStack(alignment: .leading, spacing: 0) {
-            // Beside the close button, which stands in the corner.
-            from.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 12).padding(.horizontal, 44)
-            Spacer(minLength: 12)
-            sleeve(side).frame(maxWidth: .infinity)
+        let isBig = size.width > 600, margin = isBig ? max(48, size.width * 0.1) : 24.0, side = min(size.width - margin * 2, size.height * (isBig ? 0.6 : 0.5)), ink = (edge ?? .plain).fitting(isDark: isDark).ink
+        return VStack(spacing: 0) {
+            from.font(.subheadline).multilineTextAlignment(.center).lineLimit(1).frame(maxWidth: .infinity, minHeight: 44).padding(.top, 10).padding(.horizontal, 48)
+            Spacer(minLength: 10)
+            sleeve(side)
+            Spacer(minLength: 16)
+            title(s, isBig ? 60 : 34, lines: 2)
             Spacer(minLength: 14)
-            title(s, min(56, max(32, width * 0.085)), lines: 2)
+            SeekBar(height: isBig ? 8 : 6, isStacked: true)
             Spacer(minLength: 12)
-            foot(s, big: size.width > 600)
+            Transport(size: isBig ? 46 : 34, gap: isBig ? 72 : 48).frame(maxWidth: .infinity)
+            Spacer(minLength: 16)
+            HStack(spacing: 12) { next.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading); SoundControls(ink: ink, width: 0) }.frame(minHeight: 44)
+            SoundLine().font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, margin).padding(.bottom, 12).frame(width: width)
+        .padding(.horizontal, margin).padding(.bottom, isBig ? 28 : 10)
+        .overlay(alignment: .topTrailing) { more(s).padding(12) }
     }
 
     private func sleeve(_ side: Double) -> some View {
@@ -116,19 +122,23 @@ struct PlayerPage: View {
                 Transport(size: big ? 28 : 24, gap: big ? 40 : 34)
                 Spacer(minLength: 12)
                 SoundControls(ink: (edge ?? .plain).fitting(isDark: isDark).ink, width: big ? 110 : 84)
-                Menu {
-                    SongMenu(songs: [s])
-                    Divider()
-                    Toggle("Shuffle", isOn: Binding { model.queue.isShuffled } set: { on in run { await model.setShuffled(on) } })
-                    Picker("Repeat", selection: Binding { model.now.repeat } set: { m in run { await model.setRepeat(m) } }) { Text("Off").tag(Player.Repeat.off); Text("Playlist or Album").tag(Player.Repeat.all); Text("One Song").tag(Player.Repeat.one) }.pickerStyle(.menu)
-                } label: { Image(systemName: "ellipsis").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 40).contentShape(.rect) }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel("More")
+                more(s)
             }
             #if os(iOS) && !targetEnvironment(simulator)
             DeviceVolume(ink: (edge ?? .plain).fitting(isDark: isDark).ink).frame(height: 28)
             #endif
             VStack(alignment: .leading, spacing: 5) { next; SoundLine() }.font(.callout)
         }
+    }
+
+    private func more(_ s: Song) -> some View {
+        Menu {
+            SongMenu(songs: [s])
+            Divider()
+            Toggle("Shuffle", isOn: Binding { model.queue.isShuffled } set: { on in run { await model.setShuffled(on) } })
+            Picker("Repeat", selection: Binding { model.now.repeat } set: { m in run { await model.setRepeat(m) } }) { Text("Off").tag(Player.Repeat.off); Text("Playlist or Album").tag(Player.Repeat.all); Text("One Song").tag(Player.Repeat.one) }.pickerStyle(.menu)
+        } label: { Image(systemName: "ellipsis").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 40).contentShape(.rect) }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel("More")
     }
 
     private var next: some View {

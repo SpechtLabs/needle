@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppCore
 import Library
 import OpenSubsonic
@@ -125,3 +126,4 @@ struct AlbumPage: View {
         .padding(.horizontal, Fit.margin)
     }
 }
+#endif

@@ -14,6 +14,9 @@ struct Sidebar: View {
     var body: some View {
         List(selection: Binding<Page?> { place.isNaming ? nil : place.showsPlayer ? .nowPlaying : place.page } set: { if let p = $0 { place.open(p) } }) {
             Label("Now Playing", systemImage: "play.square").tag(Page.nowPlaying)
+            #if os(iOS)
+            Label("Playlists", systemImage: "square.grid.2x2").tag(Page.home)
+            #endif
             Label("Search", systemImage: "magnifyingglass").tag(Page.search)
             Label("Queue", systemImage: "list.bullet").badge(model.queue.added.count).tag(Page.upNext)
                 .dropDestination(for: Dragged.self) { d, _ in drop(d) { place.perform(.queue, $0) } }
@@ -44,7 +47,7 @@ struct Sidebar: View {
                 Button { place.newPlaylist() } label: { Label("New playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
         }
-        .tint(.gray)
+        .tint(.gray).foregroundStyle(.primary)
         .safeAreaInset(edge: .bottom) { Standing() }
         .alert("Rename playlist", isPresented: Binding { renaming != nil } set: { if !$0 { renaming = nil } }) {
             TextField("Name", text: $name)
