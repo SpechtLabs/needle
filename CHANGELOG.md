@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.3](https://github.com/SpechtLabs/needle/compare/v0.1.2...v0.1.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* center the icon's label in the corner and give the woodpecker more room ([2799d6d](https://github.com/SpechtLabs/needle/commit/2799d6dc07fe1b5a947092ae07039c3c473069a9))
+* draw the record in the icon with one groove instead of rings ([3c13a80](https://github.com/SpechtLabs/needle/commit/3c13a80b1a9f378fb98087841189ca73d4c9c41d))
+* give the record in the icon a label with the woodpecker and a hole ([fe67ecb](https://github.com/SpechtLabs/needle/commit/fe67ecb4da2dea0e78c5889c389aea1da526f962))
+* report a small jump while the music is paused ([5a17bdc](https://github.com/SpechtLabs/needle/commit/5a17bdc496fbd1dea260c2fa0e4989760e55bc3d))
+* say on the first screen everything needle writes to the server ([c3f1a64](https://github.com/SpechtLabs/needle/commit/c3f1a641bce4082a6ffc854b640c95d5770f7d8b))
+* set the icon's label like a real record's, around the hole ([461c9ce](https://github.com/SpechtLabs/needle/commit/461c9ce5356da955f8b9ace78ef0e02ab68a2f6f))
+* tell cars and the lock screen about a jump once, without a pause ([6f787a7](https://github.com/SpechtLabs/needle/commit/6f787a7dae490f0066eebd151664fe2f34f177c3))
+
 ## [0.1.2](https://github.com/SpechtLabs/needle/compare/v0.1.1...v0.1.2) (2026-12-30)
 
 
