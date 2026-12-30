@@ -36,7 +36,8 @@ private struct PhoneShell: View {
     var body: some View {
         @Bindable var place = place
         TabView(selection: $place.tab) {
-            Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { HomePage() } }
+            Tab("Home", systemImage: "house", value: Place.Tab.home) { stack(.home) { HomePage() } }
+            Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { PlaylistsPage() } }
             Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryPage(shelf: place.shelf) } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
@@ -73,6 +74,8 @@ struct PageView: View {
             case .songs, .albums, .artists: LibraryPage(shelf: page)
             case .upNext: TouchQueue(part: .page)
             case .home: HomePage()
+            case .playlists: PlaylistsPage()
+            case .favorites: TouchFavorites()
             case .search, .nowPlaying: TouchSearch()
             }
         }
@@ -100,7 +103,7 @@ struct MiniPlayer: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityHint("Opens Now Playing")
+            .buttonStyle(.plain).accessibilityHint("Opens Now Playing").accessibilityIdentifier("mini")
             if model.preview != nil { Button("Stop") { run { await model.stopListening() } }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(minHeight: 40) } else {
                 Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") { run { await model.toggle() } }.frame(width: 40, height: 40).contentShape(.rect)
                 Button("Next Song", systemImage: "forward.fill") { run { await model.next() } }.frame(width: 40, height: 40).contentShape(.rect)
@@ -236,35 +239,4 @@ struct SwipeCommands: View {
         Button("Add to Queue") { place.perform(.queue, songs) }.tint(.gray)
     }
 }
-
-struct PlaylistMenu: View {
-    var playlist: SavedPlaylist
-    var delete: () -> Void
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    var body: some View {
-        let source = QueueSource(.playlist, id: playlist.id, title: playlist.name), songs = model.songs(playlist)
-        Button("Play", systemImage: "play") { run { await model.play(source, songs) } }.disabled(songs.isEmpty)
-        Button("Shuffle", systemImage: "shuffle") { run { await model.shuffle(source, songs) } }.disabled(songs.isEmpty)
-        Button("Play Next") { place.perform(.next, songs) }.disabled(songs.isEmpty)
-        Button("Add to Queue") { place.perform(.queue, songs) }.disabled(songs.isEmpty)
-        Divider()
-        Button(model.isKept(source) ? "Don't Keep on This \(Say.device)" : "Keep on This \(Say.device)", systemImage: "arrow.down.circle") { run { if model.isKept(source) { await model.release(source) } else { await model.keep(source) } } }
-        Button("Duplicate", systemImage: "plus.square.on.square") { place.open(.playlist(model.makePlaylist(playlist.name + " copy", songs).id)) }
-        if !playlist.isReadOnly { Button("Delete…", systemImage: "trash", role: .destructive, action: delete) }
-    }
-}
-
-private struct Deletes: ViewModifier {
-    @Binding var playlist: SavedPlaylist?
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    func body(content: Content) -> some View {
-        content.alert("Delete “\(playlist?.name ?? "")”?", isPresented: Binding { playlist != nil } set: { if !$0 { playlist = nil } }) {
-            Button("Delete Playlist", role: .destructive) { if let p = playlist { run { await model.deletePlaylist(p.id); if place.page == .playlist(p.id) { place.begin(.home) } } } }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("It goes from the server and from your other devices as well. The songs stay in your library.") }
-    }
-}
-extension View { func deletes(_ p: Binding<SavedPlaylist?>) -> some View { modifier(Deletes(playlist: p)) } }
 #endif

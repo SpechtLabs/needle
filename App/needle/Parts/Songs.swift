@@ -133,6 +133,8 @@ struct SongMenu: View {
     var body: some View {
         Button("Play Next") { place.perform(.next, songs) }
         Button("Add to Queue") { place.perform(.queue, songs) }
+        let loved = songs.allSatisfy(model.isLoved)
+        Button(loved ? "Remove from Favorites" : "Add to Favorites") { model.love(songs, !loved); place.say(loved ? "Removed from Favorites" : "Added to Favorites") }
         if songs.count == 1 { Button(model.preview?.song == songs[0] ? "Stop Listening" : "Listen") { place.listen(songs[0]) } }
         Divider()
         Menu("Add to Playlist") {

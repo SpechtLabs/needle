@@ -33,7 +33,7 @@ struct PlayingColumn: View {
                 HStack { Transport(); Spacer(); SoundControls() }.padding(.top, 4)
                 if let p = model.soundPath { Text(p.line + (p.isCopyChanged ? "" : ", as it is on the server")).font(.callout).foregroundStyle(.secondary).padding(.top, 8).help(p.steps.map { "\($0.title): \($0.text)" + ($0.note.map { ". \($0)" } ?? "") }.joined(separator: "\n")) }
                 // Away from the controls, so nobody adds a song when they meant to skip it.
-                into(s).padding(.top, 14)
+                HStack { into(s); Spacer(minLength: 8); Heart(song: s, size: 16).foregroundStyle(model.isLoved(s) ? .primary : .secondary).frame(height: 28) }.padding(.top, 14)
             } else {
                 Text("Nothing is playing").headline(20)
                 Text("Pick a playlist, or look up a song.").foregroundStyle(.secondary).padding(.top, 4)
@@ -46,7 +46,7 @@ struct PlayingColumn: View {
     @ViewBuilder private var from: some View {
         if model.preview != nil { Text("Paused while you listen") } else if let s = model.queue.source {
             Button(model.queue.current?.isAdded == true ? "then back to \(s.title)" : "from \(s.title)") {
-                switch s.kind { case .playlist: place.open(.playlist(s.id)); case .album: place.open(.album(s.id)); case .artist: place.open(.artist(s.id)); case .songs: break }
+                place.open(s.page)
             }
             .buttonStyle(.plain).lineLimit(2)
         }

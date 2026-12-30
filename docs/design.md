@@ -52,6 +52,12 @@ The page takes the colour along the edge of the sleeve, so the artwork seems to 
 
 On the Mac, Shift-Command-F gives it the whole screen, the controls fade while the pointer rests, and Escape closes it.
 
+## Home
+
+Every device opens on Home: the playlist put on last, songs picked for today, what was played lately, favorites, albums that were hardly ever played, and what's new in the library. needle works the picks out by itself on the device; [picks.md](picks.md) says how. Playing one of the picks goes on with the others.
+
+A heart in the player or in a song's menu makes a favorite. needle reads the server's stars and shows them as hearts, but keeps its own on the device, because on the server it only writes playlists.
+
 ## iPad
 
 On its side, the iPad has three parts: the sidebar, the page, and at the right what plays with the queue under it. Upright there's no room for the third part. What plays and the next songs then lie under the page, and next to an open sidebar on the smaller iPad they shrink to one bar.
@@ -106,7 +112,7 @@ One line under the transport says what's playing: "FLAC, 44.1 kHz, 16 bit, as it
 
 ## What needle leaves out
 
-No equaliser, visualiser, lyrics, social features or radio, and no home page that wants something from you. On the server it writes playlists and nothing else.
+No equaliser, visualiser, lyrics, social features or radio, and no advertising on the home page. On the server it writes playlists and nothing else.
 
 ## Widgets
 

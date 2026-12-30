@@ -14,12 +14,12 @@ struct Sidebar: View {
     var body: some View {
         List(selection: Binding<Page?> { place.isNaming ? nil : place.showsPlayer ? .nowPlaying : place.page } set: { if let p = $0 { place.open(p) } }) {
             Label("Now Playing", systemImage: "play.square").tag(Page.nowPlaying)
-            #if os(iOS)
             Label("Home", systemImage: "house").tag(Page.home)
-            #endif
             Label("Search", systemImage: "magnifyingglass").tag(Page.search)
             Label("Queue", systemImage: "list.bullet").badge(model.queue.added.count).tag(Page.upNext)
                 .dropDestination(for: Dragged.self) { d, _ in drop(d) { place.perform(.queue, $0) } }
+            Label("Favorites", systemImage: "heart").tag(Page.favorites)
+                .dropDestination(for: Dragged.self) { d, _ in drop(d) { model.love($0, true); place.say("Added \(Say.count($0.count, "song")) to Favorites") } }
             Label("Songs", systemImage: "music.note").tag(Page.songs)
             Label("Albums", systemImage: "square.stack").tag(Page.albums)
             Label("Artists", systemImage: "music.microphone").tag(Page.artists)

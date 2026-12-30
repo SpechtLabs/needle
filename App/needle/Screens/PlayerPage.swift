@@ -84,7 +84,7 @@ struct PlayerPage: View {
                         Spacer(minLength: 0)
                         sleeve(side).frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 0) {
-                            HStack(alignment: .top) { title(s, 38, lines: 2); more(s) }.padding(.top, 26)
+                            HStack(alignment: .top) { title(s, 38, lines: 2); Heart(song: s, size: 22); more(s) }.padding(.top, 26)
                             SeekBar(height: 7, isStacked: true).padding(.top, 14)
                             Transport(size: 36, gap: 56).frame(maxWidth: .infinity).padding(.top, 10)
                             extras.padding(.top, 14)
@@ -103,7 +103,7 @@ struct PlayerPage: View {
                     HStack(alignment: .top, spacing: margin) {
                         sleeve(side)
                         VStack(alignment: .leading, spacing: 0) {
-                            HStack(alignment: .top) { title(s, 44, lines: 3); more(s) }
+                            HStack(alignment: .top) { title(s, 44, lines: 3); Heart(song: s, size: 22); more(s) }
                             Spacer(minLength: 8)
                             SeekBar(height: 7, isStacked: true)
                             Transport(size: 32, gap: 40).frame(maxWidth: .infinity).padding(.top, 10)
@@ -156,7 +156,7 @@ struct PlayerPage: View {
             Spacer(minLength: 10)
             sleeve(side)
             Spacer(minLength: 16)
-            title(s, isBig ? 60 : 34, lines: 2)
+            HStack(spacing: 8) { title(s, isBig ? 60 : 34, lines: 2); Heart(song: s, size: 24).padding(.trailing, -8) }
             Spacer(minLength: 14)
             SeekBar(height: isBig ? 8 : 6, isStacked: true)
             Spacer(minLength: 12)
@@ -189,7 +189,7 @@ struct PlayerPage: View {
 
     private func title(_ s: Song, _ size: Double, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: size * 0.12) {
-            Text(s.title).headline(size).lineLimit(lines).minimumScaleFactor(0.45).lineSpacing(-size * 0.06).accessibilityAddTraits(.isHeader)
+            Text(s.title).headline(size).lineLimit(lines).minimumScaleFactor(0.45).lineSpacing(-size * 0.06).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
             Button(s.artist ?? "") { if let id = model.artistID(s) { place.open(.artist(id)) } }.font(size < 50 ? .title3 : .system(size: size * 0.34)).lineLimit(2)
             if let a = model.currentAlbum, a.name != s.title {
                 Button(a.name + (a.year.map { ", \($0)" } ?? "")) { place.open(.album(a.id)) }.font(size < 50 ? .subheadline : .system(size: size * 0.24)).foregroundStyle(.secondary).lineLimit(1)
@@ -205,6 +205,7 @@ struct PlayerPage: View {
                 Transport(size: big ? 28 : 24, gap: big ? 40 : 34)
                 Spacer(minLength: 12)
                 SoundControls(ink: (edge ?? .plain).fitting(isDark: isDark).ink, width: big ? 110 : 84)
+                Heart(song: s, size: 18)
                 more(s)
             }
             #if os(iOS) && !targetEnvironment(simulator)
@@ -353,5 +354,5 @@ private struct Escape: ViewModifier {
 #endif
 
 extension QueueSource {
-    var page: Page { switch kind { case .playlist: .playlist(id); case .album: .album(id); case .artist: .artist(id); case .songs: .songs } }
+    var page: Page { switch kind { case .playlist: .playlist(id); case .album: .album(id); case .artist: .artist(id); case .songs: id == "favorites" ? .favorites : id == "picks" ? .home : .songs } }
 }

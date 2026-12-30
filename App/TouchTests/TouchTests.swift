@@ -140,6 +140,23 @@ import XCTest
     }
 
     /// Every page of the iPad on its side. Only worth it when somebody wants the pictures.
+    func testHome() {
+        launch("-open", "home")
+        see("Picked for today")
+        // The demo puts a few records on first.
+        sleep(3); picture("home")
+        // The whole mix is what goes on playing.
+        tap("Play Picked for today"); see("Pause")
+        if isPad { tap("Now Playing") } else { app.buttons["mini"].firstMatch.tap() }
+        see("Playing from"); see("Picked for today"); picture("home-player")
+        if app.buttons["Remove from Favorites"].firstMatch.exists { tap("Remove from Favorites") }
+        tap("Add to Favorites"); see("Remove from Favorites")
+        let title = app.staticTexts["title"].firstMatch.label
+        tap("Close")
+        for _ in 0..<6 where !app.buttons["Favorites"].firstMatch.isHittable { app.swipeUp(velocity: .slow) }
+        picture("home-lower"); tap("Favorites"); see("4 songs"); see(title); picture("favorites")
+    }
+
     func testPagesAcross() throws {
         if !isPad || ProcessInfo.processInfo.environment["PICTURES"] == nil { throw XCTSkip("makes pictures of the iPad") }
         XCUIDevice.shared.orientation = .landscapeLeft

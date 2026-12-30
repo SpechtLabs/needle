@@ -4,94 +4,10 @@ import Library
 import OpenSubsonic
 import SwiftUI
 
-// Home, the library, playlists, albums and artists on iPhone and iPad. A page asks how wide it is: a wide one puts things side by
+// The library, playlists, albums and artists on iPhone and iPad. A page asks how wide it is: a wide one puts things side by
 // side instead of making them larger.
 
 // MARK: Parts
-
-/// The colour of a sleeve's edge, kept so that a page has it at once the second time.
-@MainActor private enum Grounds {
-    static var known: [String: Ground] = [:]
-}
-
-private struct Edge: ViewModifier {
-    var album: Album?
-    @Binding var ground: Ground?
-    @Environment(AppModel.self) private var model
-    func body(content: Content) -> some View {
-        content.task(id: album?.coverArt) {
-            guard let id = album?.coverArt else { ground = nil; return }
-            if let g = Grounds.known[id] { ground = g; return }
-            var i = Pictures.shared[id, .small]
-            if i == nil { i = await model.picture(id, .small) }
-            guard !Task.isCancelled, let g = i.flatMap(Ground.init) else { return }
-            Grounds.known[id] = g; ground = g
-        }
-    }
-}
-extension View { func edge(of a: Album?, _ g: Binding<Ground?>) -> some View { modifier(Edge(album: a, ground: g)) } }
-
-/// Four sleeves as one square, or one if the songs come from fewer albums. None of them is cropped.
-struct Mosaic: View {
-    var albums: [Album]
-    var body: some View {
-        if albums.count >= 4 {
-            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-                GridRow { Cover(album: albums[0]); Cover(album: albums[1]) }
-                GridRow { Cover(album: albums[2]); Cover(album: albums[3]) }
-            }
-            .aspectRatio(1, contentMode: .fit)
-        } else if let a = albums.first { Cover(album: a, size: .full) }
-        else { Rectangle().fill(Color.fill).overlay { Image(systemName: "music.note").font(.system(size: 34, weight: .medium)).foregroundStyle(.tertiary) }.aspectRatio(1, contentMode: .fit) }
-    }
-}
-
-extension AppModel {
-    /// The first albums the songs come from, each once.
-    func sleeves(_ songs: [Song], _ n: Int = 4) -> [Album] {
-        var seen = Set<String>(), out: [Album] = []
-        for s in songs { guard out.count < n else { break }; if let a = album(of: s), a.coverArt != nil, seen.insert(a.coverArt!).inserted { out.append(a) } }
-        return out
-    }
-    func newest(_ n: Int) -> [Album] { Array(catalogue.albums.sorted { ($0.created ?? .distantPast) > ($1.created ?? .distantPast) }.prefix(n)) }
-}
-
-extension EnvironmentValues {
-    /// The page is wide enough for a cover beside its title.
-    @Entry var isBroad = false
-}
-
-/// Tells a page how wide it is.
-struct Measured<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-    @State private var width = 0.0
-    var body: some View { content().environment(\.isBroad, width > 540).environment(\.isWide, width > 700).onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 } }
-}
-
-private func tiles(_ least: Double, _ gap: Double = 14) -> [GridItem] { [GridItem(.adaptive(minimum: least, maximum: least * 1.75), spacing: gap, alignment: .top)] }
-
-/// The two buttons a page is about, wide enough for a thumb.
-struct BigButton: ButtonStyle {
-    var ink: Color, ground: Color
-    var isPrimary: Bool
-    @Environment(\.isEnabled) private var isEnabled
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 8)
-            .foregroundStyle(isPrimary && isEnabled ? ground : ink.opacity(isEnabled ? 1 : 0.4)).background(isPrimary && isEnabled ? ink : ink.opacity(0.12), in: .capsule)
-            .opacity(c.isPressed ? 0.7 : 1).contentShape(.capsule)
-    }
-}
-private struct PlayButtons: View {
-    var ink = Color.primary, ground = Color.page
-    var play: () -> Void, shuffle: () -> Void
-    @Environment(\.dynamicTypeSize) private var type
-    var body: some View {
-        (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
-            Button("Play", systemImage: "play.fill", action: play).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: true))
-            Button("Shuffle", systemImage: "shuffle", action: shuffle).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false))
-        }
-    }
-}
 
 /// The head of a playlist, an album or an artist: a field in the colour of the sleeve, from the top of the screen to the first song.
 private struct Hero<Under: View>: View {
@@ -169,174 +85,6 @@ struct Toast: View {
             .padding(.horizontal, Fit.side).frame(minHeight: 46).glassEffect(.regular.interactive(), in: .capsule).padding(.horizontal, 24).padding(.bottom, 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
-    }
-}
-
-private struct ShelfTitle: View {
-    var text: String
-    var body: some View { Text(text).headline(24).padding(.horizontal, Fit.side).padding(.top, 30).padding(.bottom, 12).accessibilityAddTraits(.isHeader) }
-}
-
-private struct AlbumShelf: View {
-    var albums: [Album]
-    @Environment(\.isBroad) private var isBroad
-    @Environment(Place.self) private var place
-    var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: 14) {
-                ForEach(albums) { a in
-                    Button { place.open(.album(a.id)) } label: { AlbumTile(album: a).frame(width: isBroad ? 176 : 148) }.buttonStyle(.plain).contextMenu { SongMenu(songs: a.songs) }
-                }
-            }
-            .padding(.horizontal, Fit.side)
-        }
-        .scrollIndicators(.hidden)
-    }
-}
-private struct AlbumTile: View {
-    var album: Album
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Cover(album: album, size: .full).padding(.bottom, 6)
-            Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(album.artist ?? "").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .multilineTextAlignment(.leading).contentShape(.rect).accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: Home
-
-struct HomePage: View {
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    @Environment(\.isBroad) private var isBroad
-    @State private var deleting: SavedPlaylist?
-
-    var body: some View {
-        // The one put on last stands on top, the others follow.
-        let last = model.recent.first { r in r.kind == .playlist && model.playlists.contains { $0.id == r.id } }?.id
-        let top = model.playlists.first { $0.id == last } ?? model.playlists.first { !$0.songIDs.isEmpty }
-        let others = model.playlists.filter { $0.id != top?.id }, heard = model.recentSongs(6)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if !place.isPhone { Text("Home").headline(44).padding(.horizontal, Fit.side).padding(.bottom, 10).accessibilityAddTraits(.isHeader) }
-                if place.isPhone { Standing().padding(.horizontal, Fit.side - 16).padding(.top, -8) }
-                if let top { Feature(playlist: top, isLast: top.id == last, delete: { deleting = top }) } else { First() }
-                LazyVGrid(columns: tiles(isBroad ? 168 : 150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
-                    ForEach(others) { p in
-                        Button { place.open(.playlist(p.id)) } label: { tile(p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, delete: { deleting = p }) }
-                    }
-                    if top != nil, place.isPhone {
-                        Button { place.newPlaylist() } label: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Rectangle().fill(Color.fill).aspectRatio(1, contentMode: .fit).overlay { Image(systemName: "plus").font(.system(size: 34, weight: .medium)).foregroundStyle(.secondary) }
-                                Text("New Playlist").font(.subheadline.weight(.semibold))
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, Fit.side).padding(.top, top == nil ? 0 : 24)
-                if !heard.isEmpty {
-                    ShelfTitle(text: "Heard last")
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: isBroad ? 2 : 1), spacing: 0) {
-                        ForEach(heard) { s in Button { place.perform(.play, [s]) } label: { SongLine(song: s, isNow: model.isNow(s)).environment(\.isWide, false) }.buttonStyle(.plain).contextMenu { SongMenu(songs: [s]) } }
-                    }
-                    .padding(.horizontal, Fit.side - 8)
-                }
-                ShelfTitle(text: "New in your library")
-                AlbumShelf(albums: model.newest(12))
-            }
-            .padding(.bottom, 24)
-        }
-        .background(Color.page).navigationTitle(place.isPhone ? "Playlists" : "")
-        .pageBar(nil) { Button("New Playlist", systemImage: "plus") { place.newPlaylist() }; if place.isPhone { SettingsButton() } }
-        .deletes($deleting)
-    }
-
-    private func tile(_ p: SavedPlaylist) -> some View {
-        let songs = model.songs(p), plays = model.queue.source?.kind == .playlist && model.queue.source?.id == p.id
-        return VStack(alignment: .leading, spacing: 2) {
-            Mosaic(albums: model.sleeves(songs)).padding(.bottom, 6)
-            HStack(spacing: 5) { if plays { Bars().foregroundStyle(Color.needle) }; Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1) }
-            Text(Say.count(songs.count, "song")).font(.footnote).foregroundStyle(.secondary)
-        }
-        .contentShape(.rect).accessibilityElement(children: .combine)
-    }
-}
-
-/// The playlist put on last, in the colour of its first sleeve.
-private struct Feature: View {
-    var playlist: SavedPlaylist
-    var isLast: Bool
-    var delete: () -> Void
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.isBroad) private var isBroad
-    @Environment(\.isWide) private var isWide
-    @State private var edge: Ground?
-    var body: some View {
-        let songs = model.songs(playlist), albums = model.sleeves(songs), source = QueueSource(.playlist, id: playlist.id, title: playlist.name)
-        let g = (edge ?? .plain).fitting(isDark: scheme == .dark), plays = model.queue.source == source && model.isPlaying
-        Button { place.open(.playlist(playlist.id)) } label: {
-            Group {
-                if isBroad { HStack(spacing: 0) { Mosaic(albums: albums).frame(width: isWide ? 250 : 200, height: isWide ? 250 : 200); words(songs, g, isWide ? 44 : 34).padding(10) } }
-                else {
-                    VStack(alignment: .leading, spacing: 0) {
-                        // A row of sleeves, as they stand in the list.
-                        HStack(spacing: 0) { ForEach(albums.prefix(3)) { Cover(album: $0, size: .full) } }
-                        words(songs, g, 30)
-                    }
-                }
-            }
-            .foregroundStyle(g.ink).background(g.color).clipShape(.rect(cornerRadius: 22)).contentShape(.rect(cornerRadius: 22))
-        }
-        .buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: playlist, delete: delete) }
-        .overlay(alignment: .bottomTrailing) {
-            Button(plays ? "Pause \(playlist.name)" : "Play \(playlist.name)", systemImage: plays ? "pause.fill" : "play.fill") { run { if model.queue.source == source { await model.toggle() } else { await model.play(source, songs) } } }
-                .labelStyle(.iconOnly).font(.system(size: 22, weight: .semibold)).foregroundStyle(g.color).frame(width: 58, height: 58).background(g.ink, in: .circle).contentShape(.circle)
-                .buttonStyle(.plain).disabled(songs.isEmpty).padding(18)
-        }
-        .padding(.horizontal, Fit.side).padding(.top, 6).edge(of: albums.first, $edge).animation(.easeOut(duration: 0.3), value: edge)
-    }
-    private func words(_ songs: [Song], _ g: Ground, _ size: Double) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(isLast ? "Last played" : "Playlist").font(.footnote.weight(.medium)).opacity(0.75)
-                Text(playlist.name).headline(size).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
-                Text(AppModel.sum(songs)).font(.subheadline).opacity(0.75).monospacedDigit()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Color.clear.frame(width: 58, height: 58)
-        }
-        .padding(18)
-    }
-}
-
-/// Before there's a playlist, the library itself makes the invitation.
-private struct First: View {
-    @Environment(\.isBroad) private var isBroad
-    @Environment(\.isWide) private var isWide
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    var body: some View {
-        let albums = model.newest(9), all = model.catalogue.albums.flatMap(\.songs)
-        let layout = isBroad ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
-        layout {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 3), spacing: 0) { ForEach(albums.prefix(albums.count / 3 * 3)) { Cover(album: $0, size: .full) } }.clipShape(.rect(cornerRadius: 22)).frame(maxWidth: isWide ? 330 : isBroad ? 230 : .infinity).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Make your first playlist").headline(isBroad ? 44 : 34)
-                Text("Give it a name, then type the songs you want in it. Or let the whole library play.").foregroundStyle(.secondary).padding(.top, 4).padding(.bottom, 18)
-                (isBroad && !isWide ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
-                    Button("New Playlist", systemImage: "plus") { place.newPlaylist() }.buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: true))
-                    Button("Shuffle All", systemImage: "shuffle") { run { await model.shuffle(QueueSource(.songs, id: "all", title: "All songs"), all) } }.buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: false))
-                }
-            }
-        }
-        .padding(.horizontal, Fit.side).padding(.top, 6)
     }
 }
 
@@ -421,7 +169,7 @@ struct LibraryPage: View {
         ScrollView {
             head.padding(.horizontal, Fit.side)
             LazyVGrid(columns: tiles(isBroad ? 168 : 150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
-                ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { AlbumTile(album: a) }.buttonStyle(.plain).contextMenu { Button("Play") { run { await model.play(a) } }; SongMenu(songs: a.songs) } }
+                ForEach(albums) { a in Button { place.open(.album(a.id)) } label: { Tile(a.name, a.artist ?? "") { Cover(album: a, size: .full) } }.buttonStyle(.plain).contextMenu { Button("Play") { run { await model.play(a) } }; SongMenu(songs: a.songs) } }
             }
             .padding(.horizontal, Fit.side).padding(.top, 12).padding(.bottom, 24)
         }
@@ -541,6 +289,25 @@ struct TouchAlbum: View {
                 Button(model.isKept(source) ? "Don't Keep on This \(Say.device)" : "Keep on This \(Say.device)", systemImage: "arrow.down.circle") { run { if model.isKept(source) { await model.release(source) } else { await model.keep(source) } } }
             }
         })
+    }
+}
+
+/// Every song with a heart, the last one given on top.
+struct TouchFavorites: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @State private var edge: Ground?
+    var body: some View {
+        let songs = model.lovedSongs, albums = model.sleeves(songs), ground = (edge ?? .plain).fitting(isDark: scheme == .dark)
+        List {
+            Hero(albums: albums, title: "Favorites", meta: songs.isEmpty ? "Tap a heart in the player to keep a song here" : AppModel.sum(songs), ground: ground, hasSongs: !songs.isEmpty, play: { run { await model.play(HomePage.favorites, songs) } }, shuffle: { run { await model.shuffle(HomePage.favorites, songs) } }) { EmptyView() }.edgeRow()
+            ForEach(Array(songs.enumerated()), id: \.element.id) { i, s in
+                Button { run { await model.play(HomePage.favorites, songs, at: i) } } label: { SongLine(song: s, isNow: model.isNow(s)) }.buttonStyle(.plain).plainRow()
+                    .swipeActions(edge: .leading) { SwipeCommands(songs: [s]) }
+                    .swipeActions(edge: .trailing) { Button("Remove", systemImage: "heart.slash", role: .destructive) { model.love([s], false) } }.contextMenu { SongMenu(songs: [s]) }
+            }
+        }
+        .songList().edge(of: albums.first, $edge).modifier(HeroBar(title: "Favorites", ground: ground) { EmptyView() })
     }
 }
 

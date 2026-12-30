@@ -19,6 +19,8 @@ enum Staging {
             fill(m, "Sunday Morning, Slowly", Array(sunday.prefix(6)) + adagio + sunday.suffix(1))
             let coast = m.catalogue.albums.flatMap { a in a.songs.enumerated().filter { $0.offset % 5 == 1 }.map(\.element) }
             let drive = fill(m, "Drive to the Coast", coast)
+            for n in ["Winter timetable", "Night Ferry", "Hedgerow", "Paper Boats"] { if let a = m.catalogue.albums.first(where: { $0.name.lowercased().hasPrefix(n.lowercased()) }) { await m.play(a) } }
+            if let p = m.playlists.first(where: { $0.name.hasPrefix("Sunday") }) { await m.play(QueueSource(.playlist, id: p.id, title: p.name), m.songs(p)) }
             await m.play(QueueSource(.playlist, id: drive.id, title: drive.name), coast, at: coast.firstIndex { $0.title == "Salt Year" } ?? 6)
             await wait { m.now.phase == .playing }
             await m.pause(); await m.seek(to: 72)
@@ -41,6 +43,8 @@ enum Staging {
             case "new": place.newPlaylist()
             case "player": place.showsPlayer = true
             case "home": place.begin(.home)
+            case "favorites": place.begin(.favorites)
+            case "playlists": place.begin(.playlists)
             default: place.begin(.search)
             }
         }

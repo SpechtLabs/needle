@@ -55,7 +55,7 @@ struct SongLine: View {
 /// Sizes that differ between a pointer and a finger.
 @MainActor enum Fit {
     #if os(macOS)
-    static let row = 52.0, cover = 40.0, margin = 28.0
+    static let row = 52.0, cover = 40.0, margin = 28.0, side = 28.0
     #else
     static let row = 60.0, cover = 46.0, margin = UIDevice.current.userInterfaceIdiom == .pad ? 32.0 : 20.0
     /// From the edge of a page to what's on it, the same as the system's titles.

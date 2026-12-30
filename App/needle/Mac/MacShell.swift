@@ -40,7 +40,9 @@ struct Shell: View {
         case .search: SearchPage()
         case .upNext: UpNextPage()
         case .playlist(let id): if let p = model.playlists.first(where: { $0.id == id }) { PlaylistPage(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
-        case .home, .nowPlaying: SearchPage()
+        case .home, .nowPlaying: Measured { HomePage() }
+        case .playlists: Measured { PlaylistsPage() }
+        case .favorites: FavoritesPage()
         case .songs: SongsPage()
         case .albums: AlbumsPage()
         case .artists: ArtistsPage()

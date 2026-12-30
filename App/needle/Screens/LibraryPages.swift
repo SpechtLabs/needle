@@ -42,6 +42,21 @@ struct SongsPage: View {
     }
 }
 
+struct FavoritesPage: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let songs = model.lovedSongs
+        VStack(alignment: .leading, spacing: 0) {
+            Head(title: "Favorites", meta: AppModel.sum(songs)) {
+                Button("Play") { run { await model.play(HomePage.favorites, songs) } }.disabled(songs.isEmpty)
+                Button("Shuffle") { run { await model.shuffle(HomePage.favorites, songs) } }.disabled(songs.isEmpty)
+            }
+            if songs.isEmpty { Text("Give a song a heart and it stands here. ⇧⌘L does it for the one that plays.").foregroundStyle(.secondary).padding(.top, 8); Spacer() } else { SongTable(songs: songs, source: HomePage.favorites) }
+        }
+        .padding(.horizontal, Fit.margin)
+    }
+}
+
 struct AlbumsPage: View {
     @Environment(AppModel.self) private var model
     var body: some View { ScrollView { VStack(alignment: .leading, spacing: 0) { Head(title: "Albums", meta: Say.count(model.catalogue.albums.count, "album")); AlbumGrid(albums: model.catalogue.albums) }.padding(.horizontal, Fit.margin).padding(.bottom, Fit.margin) } }

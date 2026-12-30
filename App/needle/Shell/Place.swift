@@ -3,7 +3,7 @@ import OpenSubsonic
 import Suggestions
 import SwiftUI
 
-enum Page: Hashable { case home, nowPlaying, search, upNext, songs, albums, artists, playlist(String), album(String), artist(String) }
+enum Page: Hashable { case home, favorites, playlists, nowPlaying, search, upNext, songs, albums, artists, playlist(String), album(String), artist(String) }
 
 /// What can be done with a found song. In a playlist Return adds it, elsewhere it plays next.
 enum Verb { case add, next, queue, play }
@@ -13,8 +13,8 @@ enum Verb { case add, next, queue, play }
     struct Message: Equatable { var text: String; var canUndo = false; var again: [Song] = [] }
     struct Row: Identifiable, Equatable { var song: Song; var reason: String?; var id: String { song.id } }
 
-    /// The three stacks of pages on a phone. Wider devices have one page and a way back.
-    enum Tab: Hashable { case playlists, library, search }
+    /// The four stacks of pages on a phone. Wider devices have one page and a way back.
+    enum Tab: Hashable { case home, playlists, library, search }
 
     @ObservationIgnored weak var model: AppModel?
     private(set) var page = Page.home
@@ -37,7 +37,7 @@ enum Verb { case add, next, queue, play }
     var isPhone = false { didSet { if isPhone != oldValue { rearrange() } } }
     /// What the library shows on a phone.
     var shelf = Page.songs
-    var tab = Tab.playlists { didSet { if tab != oldValue { follow() } } }
+    var tab = Tab.home { didSet { if tab != oldValue { follow() } } }
     var paths: [Tab: [Page]] = [:] { didSet { follow() } }
     private(set) var back: [Page] = []
     /// The page asks for the name of a new playlist.
@@ -65,6 +65,7 @@ enum Verb { case add, next, queue, play }
             if p == .upNext { showsQueue = true; return }
             showsQueue = false; isNaming = false
             if [.songs, .albums, .artists].contains(p) { shelf = p; tab = .library; paths[.library] = []; return }
+            if p == .home || p == .playlists { tab = p == .home ? .home : .playlists; paths[tab] = []; return }
             if p == .search { tab = .search; focus() } else if p != paths[tab]?.last { paths[tab, default: []].append(p) }
             return
         }
@@ -77,17 +78,17 @@ enum Verb { case add, next, queue, play }
     private func clear() { text = ""; endSuggesting(); message = nil; isTyping = false }
     func begin(_ p: Page) {
         back = []
-        if isPhone { isNaming = false; paths[.playlists] = []; paths[.library] = []; if p != .home { open(p) } } else { show(p) }
+        if isPhone { isNaming = false; paths = [:]; tab = .home; if p != .home { open(p) } } else { show(p) }
     }
     /// On a phone the page is whatever lies on top.
     private func follow() {
         guard isPhone else { return }
-        let p = paths[tab]?.last ?? (tab == .search ? .search : .home)
+        let p = paths[tab]?.last ?? (tab == .search ? .search : tab == .playlists ? .playlists : .home)
         if p != page { page = p; clear() }
     }
     /// An iPad's window can become as narrow as a phone and wide again.
     private func rearrange() {
-        if isPhone { tab = page == .search ? .search : .playlists; paths = [.playlists: [.home, .search, .upNext].contains(page) ? [] : [page]]; follow() }
+        if isPhone { tab = page == .search ? .search : page == .playlists ? .playlists : .home; paths = [.home: [.home, .search, .playlists, .upNext].contains(page) ? [] : [page]]; follow() }
     }
     func endTyping() { isTyping = false; text = ""; endSuggesting() }
     func removeSelected() { removals += 1 }

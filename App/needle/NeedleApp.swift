@@ -83,18 +83,8 @@ import SwiftUI
             // Playlists somebody makes here go to the server. Everything else there stays as it is.
             let m = try AppModel(folder: folder, access: .playlists, transfers: Self.transfers)
             place.model = m; model = m; feedWidgets(m); await m.start()
-            place.begin(first(m))
+            place.begin(.home)
         } catch { problem = "needle can't write to its folder: \(error.localizedDescription)" }
-    }
-
-    /// The playlist put on last, otherwise the newest one, otherwise the search.
-    private func first(_ m: AppModel) -> Page {
-        #if os(iOS)
-        return .home
-        #else
-        let last = m.recent.first { r in r.kind == .playlist && m.playlists.contains { $0.id == r.id } }?.id
-        return (last ?? m.playlists.first?.id).map(Page.playlist) ?? .search
-        #endif
     }
 
     /// The demo keeps to a folder of its own that's thrown away, so it can't touch anything real.
@@ -109,7 +99,7 @@ import SwiftUI
             place.model = m; mock = server; isDemo = true; model = m; feedWidgets(m)
             await m.start()
             problem = await m.use(Server(address: try await server.start()), secret: nil)
-            place.begin(first(m))
+            place.begin(.home)
             await Staging.prepare(m, place, server)
         } catch { problem = error.localizedDescription }
     }
