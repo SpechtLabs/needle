@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/SpechtLabs/needle/compare/v0.1.0...v0.1.1) (2026-12-30)
+
+
+### Features
+
+* open the library on a phone as a set list, and give downloads a page ([0cd0cfc](https://github.com/SpechtLabs/needle/commit/0cd0cfc4f9bc4ce6d6a0c5f7a2be258ac27491fd))
+
 ## 0.1.0 (2026-12-30)
 
 
