@@ -18,7 +18,8 @@ grep -q "BEGIN PRIVATE KEY" "$p8" || { echo "$p8 isn't a .p8 key" >&2; exit 1; }
 # Apple puts the key's ID into the name of the file.
 key_id="$(basename "$p8" .p8)"; key_id="${key_id#AuthKey_}"
 [[ "$key_id" =~ ^[A-Z0-9]{10}$ ]] || read -rp "Key ID: " key_id
-read -rp "Issuer ID: " issuer
+issuer="${NOTARY_ISSUER_ID:-}"
+[ -n "$issuer" ] || read -rp "Issuer ID: " issuer
 read -rsp "Password of the certificate: " P12_PASSWORD; echo
 export P12_PASSWORD
 
