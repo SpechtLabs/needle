@@ -125,7 +125,9 @@ It's the scheme `needleTV`, with its views in `App/TV` and the same core as the 
 
 `App/TVTests` walks through it with a simulated remote (eight tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, and Back to the Home Screen. Looked at in light and dark.
 
-Missing: an icon, a build for TestFlight, a check in the pipeline, signing in by way of the iPhone as it's drawn, the Top Shelf, and larger text. Never tried: a real Apple TV, a real remote (touches, swipes and presses at the edge of the ring), VoiceOver itself, a real server, what happens after the system deleted the files, and how the resting picture gets along with the system's own.
+Build 0.1.2 (9) for Apple TV went to TestFlight on 2026-12-31. The team has no registered Apple TV, so it's archived with `CODE_SIGNING_ALLOWED=NO` and signed by the export. The icons of all devices come from `App/Support/icon/draw.py`.
+
+Missing: a check in the pipeline, signing in by way of the iPhone as it's drawn, the Top Shelf, and larger text. Never tried: a real Apple TV, a real remote (touches, swipes and presses at the edge of the ring), VoiceOver itself, a real server, what happens after the system deleted the files, and how the resting picture gets along with the system's own.
 
 ## Untested
 
