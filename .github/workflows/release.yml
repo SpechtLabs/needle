@@ -88,8 +88,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$P12" ]; then
-            echo "::warning::No Developer ID, so macOS will ask people to allow the app"
-            exit 0
+            # A run sees the secrets as they were when it started, so an old one
+            # that waited for a Mac could publish an unsigned app over a signed one.
+            echo "::error::No Developer ID. Set it with scripts/release-secrets.sh and run this again"
+            exit 1
           fi
           umask 077
           keychain="$RUNNER_TEMP/signing.keychain-db"
