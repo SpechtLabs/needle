@@ -11,7 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TV = os.path.join(HERE, "../../TV/Assets.xcassets")
 APP = os.path.join(HERE, "../../needle/Assets.xcassets/AppIcon.appiconset")
 DISC, INK, NEEDLE = "#1b1917", "#fff4e6", "#ff7a33"
-CX, CY, TIP = 250, 850, (536, 608)
+# The middle of the record is the middle of the icon's round corner, so the label keeps the same distance all around.
+CX, CY, TIP = 228, 796, (536, 608)
 PITCH, GAP, SONG, INNER = 31, 62, 5, 196     # units a turn, units between songs, turns a song, where it ends
 
 def radius(turns):
@@ -54,12 +55,12 @@ def label(plain=False):
     if not plain:
         bird = open(os.path.join(HERE, "woodpecker.svg")).read().split(">", 1)[1].rsplit("</svg>", 1)[0]
         out += f'<circle cx="{CX}" cy="{CY}" r="{LABEL - 10}" fill="none" stroke="{PRINT}" stroke-opacity=".35" stroke-width="2.5"/>'
-        out += f'<g transform="translate({CX + 20} {CY - 63}) scale(.63)">{bird}</g>'
-        out += line(LABS_TEXT, -72, 43, PRINT) + line(NEEDLE_TEXT, 114, 70, PRINT)
+        out += f'<g transform="translate({CX + 5} {CY - 69}) scale(.75)">{bird}</g>'
+        out += line(NEEDLE_TEXT, -66, 70, PRINT) + line(LABS_TEXT, 111, 43, PRINT)
     return out + f'<circle cx="{CX}" cy="{CY}" r="{22 if plain else 13}" fill="{DISC}"/>'
 
 def record(outer, plain=False): return f'<rect x="-6000" y="-6000" width="12000" height="12000" fill="{DISC}"/>' + groove(outer) + label(plain)
-LIGHT = '<path d="M250 850L770 -390L1130 -160Z" fill="url(#l)"/>'
+LIGHT = f'<path d="M{CX} {CY}L770 -390L1130 -160Z" fill="url(#l)"/>'
 ARM = f'<path d="M1264 -367L1382 -249L604 548L540 612L532 604L586 532Z" fill="{NEEDLE}"/><circle cx="{TIP[0]}" cy="{TIP[1]}" r="15" fill="{INK}"/>'
 DEFS = f'<defs><linearGradient id="l" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="{INK}" stop-opacity="0"/><stop offset="1" stop-color="{INK}" stop-opacity=".16"/></linearGradient><clipPath id="c"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath></defs>'
 
@@ -99,7 +100,7 @@ def tv():
         for l in ("front", "back"):
             d = os.path.join(stack, l.title() + ".imagestacklayer"); write(d, {}); d = os.path.join(d, "Content.imageset")
             write(d, {"images": [{"filename": f"{l}-{s}x.png", "idiom": "tv", "scale": f"{s}x"} for s in scales]})
-            for s in scales: layer(os.path.join(d, f"{l}-{s}x.png"), w * s, h * s, 1280, (540, 440), .66, ARM if l == "front" else record(2000), l == "front")
+            for s in scales: layer(os.path.join(d, f"{l}-{s}x.png"), w * s, h * s, 1280, (448, 416), .8, ARM if l == "front" else record(2000), l == "front")
     for name, w in (("wide", 2320), ("shelf", 1920)):
         d = os.path.join(brand, name.title() + ".imageset")
         write(d, {"images": [{"filename": f"{name}-{s}x.png", "idiom": "tv", "scale": f"{s}x"} for s in (1, 2)]})
