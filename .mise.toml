@@ -4,6 +4,7 @@ actionlint = "1.7.12"
 shellcheck = "0.12.0"
 markdownlint-cli2 = "0.25.0"
 node = "24.24.0"
+bun = "1.5.0"
 # Only makes the MP3, Opus and Vorbis test fixtures, which Core Audio can't write (task "fixtures").
 "conda:ffmpeg" = "9.1.0"
 
@@ -23,7 +24,7 @@ run = [
 ]
 
 [tasks.proof]
-description = "Measure what AVFoundation does with FLAC (see docs/playback.md)"
+description = "Measure what AVFoundation does with FLAC (see docs/understanding/playback.md)"
 dir = "Core"
 run = "for part in files avplayer avplayer-precise engine renderer; do swift run playback-proof $part; done"
 
@@ -45,6 +46,21 @@ run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'platfor
 [tasks.docs-lint]
 description = "Lint the documentation"
 run = "markdownlint-cli2 'docs/**/*.md' '*.md' '!CHANGELOG.md'"
+
+[tasks.docs-dev]
+description = "Serve the documentation website locally with hot reload"
+dir = "docs"
+run = ["bun install", "bun run dev"]
+
+[tasks.docs-build]
+description = "Build the documentation website"
+dir = "docs"
+run = ["bun install --frozen-lockfile", "bun run build"]
+
+[tasks.docs-check]
+description = "Open every built documentation page in Chrome and fail on script errors"
+dir = "docs"
+run = "bun check-pages.ts"
 
 [tasks.package]
 description = "Build needle.app and the disk image into dist/"

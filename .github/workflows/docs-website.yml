@@ -1,0 +1,51 @@
+# Builds the documentation in docs/ and puts it on needle.specht-labs.de. Pull
+# requests are checked by test.yml.
+name: docs website
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [docs/**, .markdownlint-cli2.yaml, .mise.toml, .github/workflows/docs-website.yml]
+permissions:
+  contents: read
+concurrency:
+  group: docs-website
+  cancel-in-progress: false
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          install_args: node bun markdownlint-cli2
+      - run: mise run docs-lint
+      - run: mise run docs-build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: mise run docs-check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs
+          path: docs/.vuepress/dist
+          retention-days: 1
+  # The host knows this repository by its OIDC token.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      pages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs
+          path: ./dist
+      - uses: SpechtLabs/StaticPages-Upload@5e2de5f87aa5bc3f58f5c67f619f2f5a5743a29e # main
+        with:
+          endpoint: https://pages.specht-labs.de
+          site-dir: dist/

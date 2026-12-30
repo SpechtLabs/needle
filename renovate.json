@@ -63,6 +63,32 @@
       "platformAutomerge": true
     },
     {
+      "description": "The docs site ships nothing, so a fix(deps) there would cut a release for a dependency nobody gets. chore keeps its bumps out of the changelog and the version.",
+      "matchFileNames": [
+        "docs/**"
+      ],
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Group docs site dependencies together.",
+      "matchFileNames": [
+        "docs/package.json",
+        "docs/bun.lock"
+      ],
+      "groupName": "docs dependencies",
+      "groupSlug": "docs-dependencies"
+    },
+    {
+      "description": "Hold the docs site on TypeScript 6 and below. TypeScript 7 is the native compiler and has no JavaScript API, and @vue/compiler-sfc reads files through that API (ts.sys) to resolve the imported prop types in the theme's components, so the docs build fails on it. Lift this once @vue/compiler-sfc no longer needs it.",
+      "matchFileNames": [
+        "docs/package.json"
+      ],
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
+    },
+    {
       "description": "Keep major updates explicit: no pull request until it's approved on the dependency dashboard, and never automerged. This rule is last so that no group rule overrides it.",
       "matchUpdateTypes": [
         "major"

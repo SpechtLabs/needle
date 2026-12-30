@@ -15,9 +15,48 @@ concurrency:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 jobs:
+  # Which parts a pull request needs, so that an update of the docs doesn't wait
+  # for a Mac. Whatever isn't listed counts as code. Everything else that starts
+  # this runs all of it.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+      docs: ${{ steps.files.outputs.docs }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          code=false
+          docs=false
+          if [ -z "$PR" ]; then
+            code=true
+            docs=true
+          else
+            files="$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')"
+            while IFS= read -r file; do
+              case "$file" in
+                docs/* | .markdownlint-cli2.yaml) docs=true ;;
+                .mise.toml | .github/workflows/*) code=true docs=true ;;
+                README.md | PROGRESS.md | QUESTIONS.md) ;;
+                *) code=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
   # One job on purpose: Macs are scarce, and GitHub gives up on a job that finds
   # none for a quarter of an hour. Three jobs fail three times as often.
   mac:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -55,15 +94,35 @@ jobs:
       - run: mise run lint && mise run docs-lint
         env:
           MISE_TASK_RUN_AUTO_INSTALL: "false"
-  # The one check main requires, so that jobs can change without the rule.
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          install_args: bun
+      - run: mise run docs-build
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+          GITHUB_TOKEN: ${{ github.token }}
+      # A build that succeeds can still show visitors a blank page.
+      - run: mise run docs-check
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # The one check main requires, so that jobs can change without the rule. A job
+  # that wasn't needed is fine, but only if somebody looked.
   passed:
     name: CI passed
     if: always()
-    needs: [mac, scripts]
+    needs: [changes, mac, scripts, docs]
     runs-on: ubuntu-latest
     steps:
       - env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+          echo "$RESULTS" | jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' > /dev/null
