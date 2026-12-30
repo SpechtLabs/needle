@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>needle on Apple TV: three concepts</title>
+<meta name="claude:search" content="Three drawn concepts for needle, a music player for your own Navidrome server, on Apple TV: The sleeve, The set list and The crate. Pick a concept and a screen with the buttons. Then use the arrow keys, Return, Escape and Space as the Siri Remote, or the remote drawn under the screen. The music and the covers are invented.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body>
+<div class="chrome">
+  <h1 class="cond">needle on Apple TV: three concepts</h1>
+  <p>Drawings to choose from, not an app. The screen below is 1920 by 1080 points, the size tvOS lays out in, scaled to fit. The music and the covers are invented. The three differ in what the main screen is and in what the remote's ring does there.</p>
+
+  <div class="bar"><span class="l">Concept</span>
+    <button data-c="a">1 · The sleeve</button><button data-c="b">2 · The set list</button><button data-c="c">3 · The crate</button>
+  </div>
+  <div class="bar" id="states"></div>
+  <div class="bar"><span class="l">Look</span>
+    <button data-th="dark">Dark</button><button data-th="light">Light</button>
+    <button id="far" class="wide-only" title="About the size of a 43-inch TV from 3 m, if you sit 60 cm from a laptop">From the sofa</button>
+  </div>
+</div>
+
+<div class="frame" id="frame"><div class="wrap" id="wrap"><div class="stage" id="stage"></div></div></div>
+
+<div class="remote" id="remote" role="group" aria-label="The remote">
+  <div class="pad">
+    <button class="u" data-k="up" aria-label="Up">▲&#xFE0E;</button>
+    <button class="le" data-k="left" aria-label="Left">◀&#xFE0E;</button>
+    <button class="c" data-k="select" aria-label="Centre">Press</button>
+    <button class="r" data-k="right" aria-label="Right">▶&#xFE0E;</button>
+    <button class="d" data-k="down" aria-label="Down">▼&#xFE0E;</button>
+  </div>
+  <div class="rside">
+    <button data-k="back">Back</button><button data-k="pp">Play/Pause</button>
+    <button data-k="hold" style="grid-column:1/-1">Hold the centre</button>
+    <small>Keeping a finger on the centre is a held press too. In concept 1, keeping it on left or right winds through the song.</small>
+  </div>
+</div>
+
+<div class="chrome">
+  <p class="keys">With a keyboard: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> the ring · <kbd>Return</kbd> the centre, held for half a second it's a held press · <kbd>Esc</kbd> Back · <kbd>Space</kbd> Play/Pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> concept · <kbd>T</kbd> light or dark · <kbd>F</kbd> from the sofa.</p>
+  <p>Leave it alone for five seconds while it plays and the controls go. After twenty-five the resting picture comes; on a real TV that would be three minutes.</p>
+
+  <div class="notes" data-n="a">
+    <h2 class="cond">1 · The sleeve</h2>
+    <div>
+      <p><b>The player is the app, and the screen shows the ring you hold.</b> Left and right change the song, the centre plays, down turns the page to what's next, up goes to the playlists. One picture of the ring teaches all five, and goes away when the remote rests.</p>
+      <h3>What's good</h3>
+      <ul><li>Next song in one press, from anywhere in the room, without looking.</li>
+      <li>It's how Apple's own Music app treats left and right while a song shows, so nobody learns it twice.</li>
+      <li>The room takes the colour of the sleeve's edge, as on the Mac, the iPad and the phone.</li></ul>
+      <h3>What's weak</h3>
+      <ul><li>The player takes the remote's presses itself, so VoiceOver and Switch Control need a second layout with real buttons. It's drawn as "With VoiceOver", and it's a second thing to build and keep right.</li>
+      <li>A brushed thumb must never skip. Only a press counts, and on the old remote a press at the edge. That needs testing on a device.</li></ul>
+    </div>
+    <div><h3>The remote</h3><table>
+      <tr><td>Left, right</td><td>Player: start over or previous, next. Held: wind through the song. In what's next: left goes back</td></tr>
+      <tr><td>Up</td><td>Player: playlists. Lists: the row above</td></tr>
+      <tr><td>Down</td><td>Player: what's next. Lists: the row below</td></tr>
+      <tr><td>Centre</td><td>Player: play or pause. Lists: play that song or playlist</td></tr>
+      <tr><td>Centre, held</td><td>Heart, add to a playlist, play next, add to queue</td></tr>
+      <tr><td>Back</td><td>One page back. On the player: the Home Screen, and the music plays on</td></tr>
+      <tr><td>Play/Pause</td><td>Play or pause, everywhere</td></tr>
+    </table></div>
+  </div>
+
+  <div class="notes" data-n="b" hidden>
+    <h2 class="cond">2 · The set list</h2>
+    <div>
+      <p><b>The list is the app.</b> What plays stands large in orange, what comes next stands under it in the order it will play, and you walk down the list and press. There's no player to leave and no queue to open, because they're the same page.</p>
+      <h3>What's good</h3>
+      <ul><li>Nothing is taken over. Every move is the focus moving, so VoiceOver, Switch Control, a keyboard and the Remote app on an iPhone work without extra work.</li>
+      <li>You can read the next four songs from the sofa without touching anything.</li>
+      <li>It's needle's own idea, the set list, at the size of a wall.</li></ul>
+      <h3>What's weak</h3>
+      <ul><li>The next song costs two presses: down, then the centre.</li>
+      <li>The sleeve is small until you go right. A room full of type is less of a picture to leave on.</li></ul>
+    </div>
+    <div><h3>The remote</h3><table>
+      <tr><td>Up, down</td><td>Walk the list: the playing song, the queue, the rest of the playlist</td></tr>
+      <tr><td>Left</td><td>Playlists and search</td></tr>
+      <tr><td>Right</td><td>The sleeve, alone</td></tr>
+      <tr><td>Centre</td><td>On the playing song: play or pause. On another: play it</td></tr>
+      <tr><td>Centre, held</td><td>Play next, add to queue, heart, add to a playlist</td></tr>
+      <tr><td>Back</td><td>To the playing song. From there: the Home Screen</td></tr>
+      <tr><td>Play/Pause</td><td>Play or pause, everywhere</td></tr>
+    </table></div>
+  </div>
+
+  <div class="notes" data-n="c" hidden>
+    <h2 class="cond">3 · The crate</h2>
+    <div>
+      <p><b>The songs stand in a row like sleeves in a crate, in the order they'll play.</b> Left and right flip through them, the centre plays the one you stopped at. Up is what you can do with that song, down is the row of playlists.</p>
+      <h3>What's good</h3>
+      <ul><li>Also nothing taken over: it's the focus moving along a row.</li>
+      <li>No menu behind a held press. The things you can do with a song are buttons above it.</li>
+      <li>You see the covers of what's coming, which is how many people know their songs.</li></ul>
+      <h3>What's weak</h3>
+      <ul><li>It's the nearest to Apple's own queue row. Drawn to show what the other two buy.</li>
+      <li>Two presses for the next song, and only a few songs ahead fit on screen.</li>
+      <li>Titles under small sleeves are the smallest type of the three.</li></ul>
+    </div>
+    <div><h3>The remote</h3><table>
+      <tr><td>Left, right</td><td>Flip through the songs in playing order</td></tr>
+      <tr><td>Up</td><td>The buttons for the song you're on</td></tr>
+      <tr><td>Down</td><td>The row of playlists</td></tr>
+      <tr><td>Centre</td><td>On the playing song: play or pause. On another: play it</td></tr>
+      <tr><td>Back</td><td>To the playing song. From there: the Home Screen</td></tr>
+      <tr><td>Play/Pause</td><td>Play or pause, everywhere</td></tr>
+    </table></div>
+  </div>
+
+  <div class="facts">
+    <h2 class="cond">What tvOS decides</h2>
+    <ul>
+      <li><b>Back at the top leaves the app.</b> Apple asks for it. The TV button, the Siri button and the volume aren't an app's to use.</li>
+      <li><b>A touch isn't a press.</b> Thumbs brush the remote by accident, so in every concept only a press changes the sound.</li>
+      <li><b>Passwords don't come over from the iPhone.</b> tvOS doesn't sync an app's keychain. That's why signing in is a handover from the phone, with typing as the second way.</li>
+      <li><b>Little is kept for sure.</b> Apple's guide promises an app about 500 KB. Anything else may be deleted when space runs low, so there's no Downloaded here.</li>
+      <li><b>The sound goes out at 48 kHz</b> on every Apple TV up to tvOS 26, whatever the file is. The sound line says so. This rests on what owners and developers report, not on a statement from Apple, and needs measuring on a device. Whether tvOS 27 lets another company's app follow the file isn't known yet.</li>
+      <li><b>The screen saver is the owner's setting.</b> needle can't count on stopping it, and shouldn't burn a still picture into the TV either. Hence the resting picture.</li>
+      <li><b>Sizes.</b> Content stays 60 points from top and bottom and 80 from the sides. Apple's smallest type for TV is 23 points; the smallest here is 24.</li>
+    </ul>
+    <p style="margin-top:14px;font-size:14px">Signing in is the same in all three. The code on that screen is a drawing and can't be scanned; <code>music.example.com</code> stands in for a server. The condensed type is the system's where the browser can narrow it, and a stand-in where it can't.</p>
+  </div>
+</div>
+<script src="data.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

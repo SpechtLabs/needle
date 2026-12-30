@@ -9,7 +9,7 @@ const description = "Plays the music on your own Navidrome server. For Mac, iPho
 
 export default defineUserConfig({
   // The research is for whoever works on needle. It stays on GitHub.
-  pagePatterns: ["**/*.md", "!ui/research.md", "!.vuepress", "!node_modules"],
+  pagePatterns: ["**/*.md", "!ui/research.md", "!ui/tv-research.md", "!.vuepress", "!node_modules"],
 
   base: "/",
   lang: "en-US",
