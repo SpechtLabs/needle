@@ -496,17 +496,19 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
     @Test func anAnswerThatNeverCameIsntSomebodyElsesChange() async throws {
         let b = try await Bench(), m = try await b.signedIn(), songs = m.catalogue.albums[0].songs.map(\.id)
         let id = m.makePlaylist("Tunnel").id; m.changePlaylist(id) { $0.songIDs = Array(songs[0..<3]) }
+        // Every change syncs by itself half a second later. On a slow machine that lands in the middle of the next step.
+        m.sending?.cancel()
         await m.syncPlaylists()
         // The server took a change, and the answer got lost.
         let there = try #require(m.allPlaylists.first { $0.id == id }?.server?.id), writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal)
         try await writer.replacePlaylist(id: there, songIDs: [songs[2], songs[4]])
         let i = try #require(m.allPlaylists.firstIndex { $0.id == id }); m.allPlaylists[i].sent = .init(id: there, name: "Tunnel", songIDs: [songs[2], songs[4]], changed: nil)
-        m.changePlaylist(id) { $0.songIDs = [] }
+        m.changePlaylist(id) { $0.songIDs = [] }; m.sending?.cancel()
         await m.syncPlaylists()
         #expect(b.mock.playlists.first { $0.id == there }?.songIDs == [])
         // The same for a new one: it isn't made twice.
         let new = m.makePlaylist("Tunnel two").id; m.sending?.cancel(); _ = try await writer.createPlaylist(name: "Tunnel two", songIDs: [songs[0]])
-        m.changePlaylist(new) { $0.songIDs = [songs[0], songs[1]]; $0.wasSent = true }
+        m.changePlaylist(new) { $0.songIDs = [songs[0], songs[1]]; $0.wasSent = true }; m.sending?.cancel()
         await m.syncPlaylists()
         #expect(b.mock.playlists.filter { $0.name == "Tunnel two" }.map(\.songIDs) == [[songs[0], songs[1]]])
         m.stop()
