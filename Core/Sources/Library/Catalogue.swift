@@ -27,7 +27,8 @@ public struct Catalogue: Sendable {
 
     public init(albums: [Album], scanned: Date? = nil, fetched: Date? = nil) {
         self.scanned = scanned; self.fetched = fetched
-        let key: (Album) -> (String, Int, String) = { (Self.fold($0.artists.first?.name ?? $0.artist ?? ""), $0.originalReleaseDate?.year ?? $0.year ?? 9999, Self.fold($0.sortName ?? $0.name)) }
+        // The ID settles ties, so two editions of an album don't swap places between looks.
+        let key: (Album) -> (String, Int, String, String) = { (Self.fold($0.artists.first?.name ?? $0.artist ?? ""), $0.originalReleaseDate?.year ?? $0.year ?? 9999, Self.fold($0.sortName ?? $0.name), $0.id) }
         self.albums = albums.map { ($0, key($0)) }.sorted { $0.1 < $1.1 }.map(\.0)
         var byArtist: [String: ArtistEntry] = [:]
         for (i, a) in self.albums.enumerated() {
@@ -36,7 +37,7 @@ public struct Catalogue: Sendable {
             let id = a.artistID ?? a.artists.first?.id ?? a.artist ?? "", name = a.artist ?? a.artists.first?.name ?? "Unknown artist"
             byArtist[id, default: ArtistEntry(id: id, name: name, sortName: Self.fold(name), albumIDs: [])].albumIDs.append(a.id)
         }
-        artists = byArtist.values.sorted { $0.sortName < $1.sortName }
+        artists = byArtist.values.sorted { ($0.sortName, $0.id) < ($1.sortName, $1.id) }
         for a in artists { words.append((a.sortName, .artist(a.id))) }
         for a in self.albums {
             words.append((Self.fold(a.name + " " + (a.artist ?? "")), .album(a.id)))

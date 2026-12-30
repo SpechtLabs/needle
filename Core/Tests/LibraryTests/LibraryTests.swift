@@ -26,6 +26,17 @@ private func fetched() async throws -> (MockNavidrome, Client, CatalogueStore, C
         await #expect(throws: ClientError.self) { try await store.refresh(from: client, current: again) }
     }
 
+    @Test func twoEditionsKeepTheirOrder() async throws {
+        let (_, _, _, c) = try await fetched()
+        let names = c.albums.map { ($0.artist ?? "") + $0.name + String($0.year ?? 0) }
+        #expect(Set(names).count < names.count, "the invented library has no two editions left")
+        for _ in 0..<20 {
+            let again = Catalogue(albums: c.albums.shuffled())
+            #expect(again.albums.map(\.id) == c.albums.map(\.id))
+            #expect(again.artists.map(\.id) == c.artists.map(\.id))
+        }
+    }
+
     @Test func searchFindsByBeginningsInAnyOrder() async throws {
         let (_, _, _, c) = try await fetched()
         func names(_ q: String) -> [String] { c.search(q).compactMap { if case .album(let id) = $0 { c.album(id)?.name } else { nil } } }
