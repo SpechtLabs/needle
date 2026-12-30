@@ -109,7 +109,8 @@ struct MockLibrary: Sendable {
                 }
                 let artists = track.artist.map { [$0] } ?? album.artists
                 for name in artists { _ = artistID(name) }
-                let plays = h % 3 == 0 ? 0 : Int(h % 23)
+                // As in real life, some records were bought and never put on.
+                let plays = h % 3 == 0 || Self.hash(album.id) % 3 == 0 ? 0 : Int(h % 23)
                 songIndex[id] = songs.count
                 songs.append(MockSong(
                     id: id, title: track.t, albumID: album.id, artists: artists, composer: track.composer, conductor: track.conductor,

@@ -32,7 +32,7 @@ public struct Taste: Sendable {
     public struct Picks: Sendable, Equatable {
         /// Songs in the order they're meant to be heard, by song id.
         public var songs: [Pick] = []
-        /// Albums nobody has played here yet, by album id.
+        /// Albums of which at most a quarter was ever played, by album id.
         public var albums: [Pick] = []
         public init() {}
     }
@@ -132,19 +132,19 @@ public struct Taste: Sendable {
         let c = evidence.catalogue, day = Int(evidence.now.timeIntervalSince1970 / 86400)
         var out = Picks(), pool: [(song: Song, album: Album, score: Double, reason: Reason)] = [], shelf: [(album: Album, score: Double, reason: Reason)] = []
         for a in c.albums {
-            var sum = 0.0, best: (score: Double, reason: Reason)?, isNew = true
+            var sum = 0.0, best: (score: Double, reason: Reason)?, heard = 0
             // Three months after it came into the library an album isn't news any more.
             let age = a.created.map { evidence.now.timeIntervalSince($0) / 86400 } ?? .infinity, news = max(0, 1 - max(0, age) / 90)
             for s in a.songs {
                 let f = fit(s, a), wish = appetite(s.id)
                 sum += f.score; if f.score > best?.score ?? -.infinity { best = f }
-                if last[s.id] != nil || s.playCount ?? 0 > 0 { isNew = false }
+                if last[s.id] != nil || s.playCount ?? 0 > 0 { heard += 1 }
                 guard (s.userRating ?? 3) > 2 else { continue }
                 let known = plays[s.id, default: 0] > 0 || evidence.loved.contains(s.id)
                 let luck = Self.chance(s.id, day)
                 pool.append((s, a, (f.score + 0.12 * news + 0.25) * wish * (0.75 + 0.5 * luck), known && f.score > 0 ? .again : news > 0.3 && f.score > 0.1 ? .fresh : f.reason))
             }
-            if isNew, !a.songs.isEmpty, let best { shelf.append((a, sum / Double(a.songs.count) + 0.3 * news + 0.15 * Self.chance(a.id, day), news > 0.3 ? .fresh : best.reason)) }
+            if heard * 4 <= a.songs.count, !a.songs.isEmpty, let best { shelf.append((a, sum / Double(a.songs.count) + 0.3 * news + 0.15 * Self.chance(a.id, day), news > 0.3 ? .fresh : best.reason)) }
         }
 
         // Interludes and hour-long mixes don't belong between songs, unless there's hardly anything else.
@@ -188,12 +188,12 @@ public struct Taste: Sendable {
 
     private static func who(_ s: Song, _ a: Album) -> String { traits(s, a).artists.first ?? "" }
 
-    /// The same artist not twice in a row, where that's possible.
+    /// The same artist not again within four songs, where that's possible.
     private static func spread(_ p: [Pick], _ who: (String) -> String) -> [Pick] {
         var left = p, out: [Pick] = []
         while !left.isEmpty {
-            let before = out.last.map { who($0.id) }
-            out.append(left.remove(at: left.firstIndex { who($0.id) != before } ?? 0))
+            let before = out.suffix(3).map { who($0.id) }
+            out.append(left.remove(at: left.firstIndex { !before.contains(who($0.id)) } ?? left.firstIndex { who($0.id) != before.last } ?? 0))
         }
         return out
     }
