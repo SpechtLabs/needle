@@ -395,3 +395,29 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(Server.address(from: "ftp://x") == nil && Server.address(from: "") == nil)
     }
 }
+
+@MainActor @Suite struct HeartTests {
+    @Test func favoritesStayHereAndTheServerIsLeftAlone() async throws {
+        let b = try await Bench(), m = try await b.signedIn()
+        let stars = m.lovedSongs
+        #expect(!stars.isEmpty, "the server's stars are read")
+        let plain = try #require(m.catalogue.albums.flatMap(\.songs).first { !m.isLoved($0) })
+        m.love([plain], true); m.love([stars[0]], false)
+        #expect(m.lovedSongs.first == plain && !m.isLoved(stars[0]) && m.lovedSongs.count == stars.count)
+        await m.refresh(force: true)
+        #expect(m.isLoved(plain) && !m.isLoved(stars[0]), "what was changed here wins over the server")
+        await m.flush()
+        let again = try await b.open()
+        #expect(again.lovedSongs.map(\.id) == m.lovedSongs.map(\.id))
+        #expect(try await m.client?.starred().songs.count == stars.count)
+    }
+
+    @Test func picksAreMadeOnceADay() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), day = Date(timeIntervalSince1970: 1_800_000_000)
+        await m.pick(now: day)
+        let first = m.picks
+        #expect(!m.pickedSongs.isEmpty && !first.albums.isEmpty)
+        await m.pick(now: day + 60); #expect(m.picks == first)
+        await m.pick(now: day + 86400); #expect(m.picks.songs != first.songs)
+    }
+}

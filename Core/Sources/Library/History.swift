@@ -11,7 +11,12 @@ public struct History: Sendable, Codable, Equatable {
 
     /// Oldest first.
     public private(set) var plays: [Play] = []
+    /// Songs somebody left soon after they began. Files from before this was counted don't have it.
+    public var skips: [Play] { left ?? [] }
+    private var left: [Play]?
     public init() {}
+
+    public mutating func addSkip(_ p: Play) { left = Array((skips + [p]).suffix(2000)) }
 
     public mutating func add(_ p: Play) {
         plays.append(p)

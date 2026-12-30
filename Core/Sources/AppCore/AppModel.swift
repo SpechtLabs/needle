@@ -31,6 +31,12 @@ import Storage
     public private(set) var queue = PlayQueue()
     /// Playlists and albums that were put on, last one first.
     public private(set) var recent: [QueueSource] = []
+    /// Favorites, the newest first: the server's stars and the ones given here. needle doesn't send its own to the server.
+    public internal(set) var hearts = Hearts()
+    /// What somebody might want to hear next, worked out on this device.
+    public internal(set) var picks = Taste.Picks()
+    @ObservationIgnored var picked: PickedFor?
+    @ObservationIgnored let heartsFile: Keeper<Hearts>
     public private(set) var output: OutputInfo?
     /// What stays on this device: "album:…", "playlist:…" and "songs:…".
     public private(set) var kept: Set<String>
@@ -114,6 +120,7 @@ import Storage
         keptFile = Keeper(folder.appending(path: "kept.json")); sessionFile = Keeper(folder.appending(path: "session.json"))
         playlistsFile = Keeper(folder.appending(path: "playlists.json")); allPlaylists = playlistsFile.load() ?? []
         recentFile = Keeper(folder.appending(path: "recent.json")); recent = recentFile.load() ?? []
+        heartsFile = Keeper(folder.appending(path: "hearts.json")); hearts = heartsFile.load() ?? Hearts()
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
         self.network = network; self.secrets = secrets
@@ -163,7 +170,7 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address || settings.server?.user != server.user
         change { $0.server = server }
-        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
+        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); picks = .init(); picked = nil; await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
         await connect(secret: secret)
         return nil
     }
@@ -182,7 +189,7 @@ import Storage
         do {
             let new = try await catalogues.refresh(from: client, current: catalogue, force: force) { done, of in Task { @MainActor [weak self] in self?.progress = done < of ? (done, of) : nil } }
             if let new { catalogue = new }
-            await syncPlaylists()
+            await syncPlaylists(); await readStars()
             connection = .connected; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
             await loadByItself()
         } catch {
@@ -454,8 +461,12 @@ import Storage
     /// Writes a song into the history once half of it or four minutes were heard. Skipping past one doesn't count.
     private func remember(_ item: QueueItem, _ seconds: Double) {
         let length = item.song.duration
-        guard seconds >= min(240, length / 2), let a = catalogue.album(ofSong: item.song.id) else { return }
-        history.add(.init(songID: item.song.id, albumID: a.id, at: .now, isWhole: seconds > length * 0.9))
+        guard let a = catalogue.album(ofSong: item.song.id) else { return }
+        if seconds < min(240, length / 2) {
+            // Left within half a minute while the music went on: that says something. Stopping doesn't.
+            guard seconds < 30, isPlaying, now.current?.song.id != item.song.id else { return }
+            history.addSkip(.init(songID: item.song.id, albumID: a.id, at: .now, isWhole: false))
+        } else { history.add(.init(songID: item.song.id, albumID: a.id, at: .now, isWhole: seconds > length * 0.9)) }
         let copy = history
         Task { await historyFile.save(copy) }
     }
@@ -543,6 +554,6 @@ import Storage
         // The volume waits a moment before it's saved.
         savingVolume?.cancel(); await settingsFile.save(settings)
         await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
-        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }
