@@ -52,7 +52,10 @@ private func failed(_ code: Int) -> HTTPResponse {
         let (mock, client) = try await setUp(timeout: 0.4)
         mock.setDelay(.seconds(2))
         #expect(await failure { try await client.ping() } == .timedOut)
-        let work = Task { await failure { try await client.ping() } }
+        // With all the time in the world, or a slow machine times out before it's stopped.
+        let (slow, patient) = try await setUp(timeout: 60)
+        slow.setDelay(.seconds(30))
+        let work = Task { await failure { try await patient.ping() } }
         try await Task.sleep(for: .milliseconds(100))
         work.cancel()
         #expect(await work.value == .cancelled)
