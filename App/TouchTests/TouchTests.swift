@@ -6,12 +6,14 @@ import XCTest
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     override func setUp() async throws { continueAfterFailure = false; XCUIDevice.shared.orientation = .portrait }
-    override func tearDown() async throws { picture("last"); app?.terminate(); XCUIDevice.shared.orientation = .portrait }
+    override func tearDown() async throws { picture("last-" + (name.split(separator: " ").last ?? "").dropLast()); app?.terminate(); XCUIDevice.shared.orientation = .portrait }
 
     private func launch(_ arguments: String...) {
         app = XCUIApplication()
         app.launchArguments = ["-demo", "YES"] + arguments
+        let staged = XCTDarwinNotificationExpectation(notificationName: "de.specht-labs.needle.staged")
         app.launch()
+        XCTAssertEqual(XCTWaiter.wait(for: [staged], timeout: 40), .completed, "the demo isn't ready")
     }
     private func picture(_ name: String) {
         let shot = XCUIScreen.main.screenshot()
@@ -49,7 +51,7 @@ import XCTest
         tap("Add Salt Bin")
         see("Added as number 9"); picture("typing")
         tap("Undo")
-        see("Add taken back")
+        see("Undone: add")
         tap("Done"); see("8 songs")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Shuffle"].waitForExistence(timeout: 4), "the head should be back")
@@ -124,10 +126,36 @@ import XCTest
         see("Added to the queue, after 4 songs")
     }
 
+    func testSearchFindsArtists() {
+        launch("-open", "search")
+        startTyping(); app.textFields["line"].typeText("kiln")
+        see("11 songs")
+        let artist = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kiln & Tide' AND label CONTAINS 'Artist'")).firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: 4) && artist.isHittable, "the artist should be there without scrolling"); picture("search-artist")
+        artist.tap(); see("1 album"); see("Mooring, Kiln"); picture("artist")
+    }
+
+    /// The field keeps the keyboard when the page makes room for the results.
+    func testTypeIntoQueue() throws {
+        launch("-open", "queue")
+        see("Rest of Drive")
+        if isPad, app.windows.firstMatch.frame.width > 1080 { throw XCTSkip("the results have a column") }
+        app.textFields["line"].firstMatch.tap(); keyboard()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4)); sleep(1)
+        app.textFields["line"].firstMatch.typeText("salt bin")
+        tap("Add to queue"); see("Added to the queue"); picture("queue-typing")
+    }
+
+    func testRemoveFromMenus() {
+        launch("-open", "queue")
+        tap("More for Canal Lights"); tap("Remove from Queue")
+        see("2 songs"); XCTAssertTrue(text("Canal Lights").waitForNonExistence(timeout: 4)); picture("queue-removed")
+    }
+
     func testNewPlaylist() throws {
         launch("-open", "home")
         if isPad { throw XCTSkip("the iPad names it on a page of its own") }
-        see("Sunday Morning"); picture("home")
+        see("Picked for today"); tap("Playlists"); see("Favorites"); see("Sunday Morning"); picture("playlists")
         tap("New Playlist")
         let f = app.textFields["Name this playlist"]; XCTAssertTrue(f.waitForExistence(timeout: 5)); keyboard(); f.typeText("Rainy Trams"); tap("Make Playlist")
         XCTAssertTrue(app.textFields["line"].waitForExistence(timeout: 5))
@@ -143,8 +171,7 @@ import XCTest
     func testHome() {
         launch("-open", "home")
         see("Picked for today")
-        // The demo puts a few records on first.
-        sleep(3); picture("home")
+        sleep(1); picture("home")
         // The whole mix is what goes on playing.
         tap("Play Picked for today"); see("Pause")
         if isPad { tap("Now Playing") } else { app.buttons["mini"].firstMatch.tap() }
@@ -175,7 +202,7 @@ import XCTest
         if !isPad || ProcessInfo.processInfo.environment["PICTURES"] == nil { throw XCTSkip("makes pictures of the iPad") }
         XCUIDevice.shared.orientation = .landscapeLeft
         for page in ["home", "playlist:Sunday", "songs", "albums", "artists", "album:Glasshouse", "queue", "search", "artist:Odile Marrow", "player", "new", "settings"] {
-            app?.terminate(); launch("-open", page); sleep(3); picture("side-" + page.prefix { $0 != ":" })
+            app?.terminate(); launch("-open", page); sleep(2); picture("side-" + page.prefix { $0 != ":" })
         }
     }
 
