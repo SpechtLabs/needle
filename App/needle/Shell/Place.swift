@@ -62,9 +62,10 @@ enum Verb { case add, next, queue, play }
 
     func open(_ p: Page) {
         if p == .nowPlaying { showsPlayer = true; return }
+        // Over the player if that's open, and closing it leads back there.
+        if isPhone, p == .upNext { showsQueue = true; return }
         showsPlayer = false
         if isPhone {
-            if p == .upNext { showsQueue = true; return }
             showsQueue = false; isNaming = false
             if [.songs, .albums, .artists].contains(p) { shelf = p; tab = .library; paths[.library] = []; return }
             if p == .home || p == .playlists { tab = p == .home ? .home : .playlists; paths[tab] = []; return }
