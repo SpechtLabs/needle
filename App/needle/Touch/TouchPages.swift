@@ -25,7 +25,7 @@ struct LineField: View {
             .task {
                 guard startsFocused || place.message != nil else { return }
                 // A sheet on its way out keeps the keyboard for a moment, so a second try follows.
-                for wait in [80, 600] { try? await Task.sleep(for: .milliseconds(wait)); if !isFocused, !Task.isCancelled { isFocused = true } }
+                for wait in [80, 600] { try? await Task.sleep(for: .milliseconds(wait)); if !isFocused, !Task.isCancelled, !place.isSuggesting { isFocused = true } }
             }
             .accessibilityIdentifier("line")
     }

@@ -10,7 +10,6 @@ struct Sidebar: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var renaming: SavedPlaylist?
     @State private var deleting: SavedPlaylist?
-    @State private var name = ""
 
     var body: some View {
         List(selection: Binding<Page?> { place.isNaming ? nil : place.showsPlayer ? .nowPlaying : place.page } set: { if let p = $0 { Self.go(place, p) } }) {
@@ -33,31 +32,14 @@ struct Sidebar: View {
                     }
                     .tag(Page.playlist(p.id))
                     .dropDestination(for: Dragged.self) { d, _ in !p.isReadOnly && d.first?.playlist != p.id && drop(d) { place.add($0, to: p) } }
-                    .contextMenu {
-                        let source = QueueSource(.playlist, id: p.id, title: p.name), songs = model.songs(p)
-                        Button("Play") { run { await model.play(source, songs) } }.disabled(songs.isEmpty)
-                        Button("Shuffle") { run { await model.shuffle(source, songs) } }.disabled(songs.isEmpty)
-                        Button("Play Next") { place.perform(.next, songs) }.disabled(songs.isEmpty)
-                        Button("Add to Queue") { place.perform(.queue, songs) }.disabled(songs.isEmpty)
-                        Divider()
-                        Button(model.isKept(source) ? "Don't Keep on This \(Say.device)" : "Keep on This \(Say.device)") { run { if model.isKept(source) { await model.release(source) } else { await model.keep(source) } } }
-                        Button("Duplicate") { place.open(.playlist(model.makePlaylist(p.name + " copy", songs).id)) }
-                        if !p.isReadOnly { Button("Rename…") { name = p.name; renaming = p }; Divider(); Button("Delete…") { deleting = p } }
-                    }
+                    .contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
                 }
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
         }
         .tint(.gray).foregroundStyle(.primary)
         .safeAreaInset(edge: .bottom) { Standing() }
-        .alert("Rename playlist", isPresented: Binding { renaming != nil } set: { if !$0 { renaming = nil } }) {
-            TextField("Name", text: $name)
-            Button("Rename") { if let p = renaming, !name.isEmpty { model.changePlaylist(p.id, "Rename") { $0.name = name } } }
-            Button("Cancel", role: .cancel) {}
-        }
-        .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }) {
-            Button("Delete Playlist", role: .destructive) { if let p = deleting { run { await model.deletePlaylist(p.id); if place.page == .playlist(p.id) { place.begin(.search) } } } }
-        } message: { Text("It goes from the server and from your other devices as well. The songs stay in your library.") }
+        .renames($renaming).deletes($deleting)
     }
     private static func go(_ place: Place, _ p: Page) {
         #if os(iOS)

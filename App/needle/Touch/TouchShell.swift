@@ -156,14 +156,15 @@ private struct PadShell: View {
         } detail: {
             GeometryReader { g in
                 // Upright, even the largest iPad has one column. The keyboard takes height, so only the width counts.
-                let hasColumn = window.size.width > 1080 && g.size.width > 680
+                // Very large text needs the room of a third column itself.
+                let hasColumn = window.size.width > 1080 && g.size.width > 680 && !type.isAccessibilitySize
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         Measured { page }.frame(maxWidth: .infinity, maxHeight: .infinity)
                             // Shelves end at the column; the colour of a sleeve goes on under the status bar.
                             .clipShape(OpenAbove())
                             .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
-                        if !hasColumn, !place.isTyping { Dock(space: space, isLarge: g.size.width > 700 && !place.isNaming && place.page != .search && place.page != .upNext) }
+                        if !hasColumn, !place.isTyping { Dock(space: space, isLarge: g.size.width > 700 && !type.isAccessibilitySize && !place.isNaming && place.page != .search && place.page != .upNext) }
                     }
                     .environment(\.rowInset, Fit.side - 8)
                     if hasColumn {
@@ -200,11 +201,17 @@ struct ResultsColumn: View {
                     .padding(.horizontal, 14).frame(minHeight: 44).background(Color.fill, in: .capsule)
                 Button("Done") { place.endTyping() }.buttonStyle(CapsuleButton())
             }
-            HStack {
-                Text(place.isSuggesting ? "Might fit" : place.isSplit ? Say.count(place.found.count, "song") : " "); Spacer()
-                Text(place.playlist.map { "into \($0.name)" } ?? "into the queue").lineLimit(1)
+            // What was just done stands here, so that it doesn't cover the row it talks about.
+            Group {
+                if place.message != nil { HStack { Said(); Spacer(minLength: 0) } } else {
+                    HStack {
+                        Text(place.isSuggesting ? "Might fit" : place.isSplit ? Say.count(place.found.count, "song") : " "); Spacer()
+                        Text(place.playlist.map { "into \($0.name)" } ?? "into the queue").lineLimit(1)
+                    }
+                    .small()
+                }
             }
-            .small().padding(.top, 10).padding(.bottom, 4)
+            .frame(minHeight: 24).padding(.top, 10).padding(.bottom, 4)
             TouchResults()
         }
         .padding(.horizontal, 16).padding(.top, 8)
@@ -238,6 +245,8 @@ private struct PageBar<Buttons: View>: ViewModifier {
                 }
                 .padding(.horizontal, Fit.side - 6).padding(.top, 6).padding(.bottom, 4).environment(\.colorScheme, scheme ?? outside)
             }
+            // Under a name the list has to end; under nothing it may fade.
+            .scrollEdgeEffectStyle(title == nil ? .automatic : .hard, for: .top)
         }
     }
     private func words(_ t: (String, String)) -> some View { VStack(spacing: 0) { Text(t.0).headline(18).lineLimit(1); if !t.1.isEmpty { Text(t.1).font(.caption).foregroundStyle(.secondary) } } }

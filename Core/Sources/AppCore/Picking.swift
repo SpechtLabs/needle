@@ -17,7 +17,9 @@ public struct Hearts: Codable, Sendable, Equatable {
 }
 
 /// What the picks were made for: the day and the library. While little is known yet, each bit more counts as well.
-struct PickedFor: Equatable { var day: Int, library: Date?, plays: Int, hearts: Int, lists: Int }
+struct PickedFor: Equatable, Codable { var day: Date, library: Int, added: Date?, plays: Int, hearts: Int, lists: Int }
+/// The picks of a day, kept so that they're still the same after a restart.
+struct Picked: Codable, Sendable { var made: PickedFor, picks: Taste.Picks }
 
 extension AppModel {
     public func isLoved(_ s: Song) -> Bool { hearts.contains(s.id) }
@@ -38,12 +40,13 @@ extension AppModel {
 
     /// Works out what to propose. Costs nothing if nothing changed since the last time.
     public func pick(now: Date = .now) async {
-        let f = PickedFor(day: Int(now.timeIntervalSince1970 / 86400), library: catalogue.fetched, plays: min(5, history.plays.count / 10), hearts: min(3, hearts.ids.count), lists: min(5, playlists.reduce(0) { $0 + $1.songIDs.count } / 10))
+        let f = PickedFor(day: Calendar.current.startOfDay(for: now), library: catalogue.albums.reduce(0) { $0 + $1.songs.count }, added: catalogue.albums.compactMap(\.created).max(), plays: min(5, history.plays.count / 10), hearts: min(3, hearts.ids.count), lists: min(5, playlists.reduce(0) { $0 + $1.songIDs.count } / 10))
         guard f != picked, !catalogue.isEmpty else { return }
         picked = f
         let e = Taste.Evidence(catalogue: catalogue, history: history, playlists: playlists.map(\.songIDs), loved: Set(hearts.ids), now: now)
         let p = await Task.detached(priority: .userInitiated) { Taste(e).picks() }.value
-        if picked == f { picks = p }
+        guard picked == f else { return }
+        picks = p; await picksFile.save(Picked(made: f, picks: p))
     }
     public var pickedSongs: [Song] { picks.songs.compactMap { catalogue.song($0.id) } }
 

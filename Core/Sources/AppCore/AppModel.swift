@@ -37,6 +37,7 @@ import Storage
     public internal(set) var picks = Taste.Picks()
     @ObservationIgnored var picked: PickedFor?
     @ObservationIgnored let heartsFile: Keeper<Hearts>
+    @ObservationIgnored let picksFile: Keeper<Picked?>
     public private(set) var output: OutputInfo?
     /// What stays on this device: "album:…", "playlist:…" and "songs:…".
     public private(set) var kept: Set<String>
@@ -123,6 +124,7 @@ import Storage
         playlistsFile = Keeper(folder.appending(path: "playlists.json")); allPlaylists = playlistsFile.load() ?? []
         recentFile = Keeper(folder.appending(path: "recent.json")); recent = recentFile.load() ?? []
         heartsFile = Keeper(folder.appending(path: "hearts.json")); hearts = heartsFile.load() ?? Hearts()
+        picksFile = Keeper(folder.appending(path: "picks.json")); if let p = picksFile.load() ?? nil { picks = p.picks; picked = p.made }
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
         self.network = network; self.secrets = secrets
@@ -172,7 +174,7 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address || settings.server?.user != server.user
         change { $0.server = server }
-        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); picks = .init(); picked = nil; await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
+        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); picks = .init(); picked = nil; await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
         await connect(secret: secret)
         return nil
     }
@@ -557,6 +559,6 @@ import Storage
         // The volume waits a moment before it's saved.
         savingVolume?.cancel(); await settingsFile.save(settings)
         await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
-        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await picksFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }

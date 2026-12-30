@@ -203,22 +203,35 @@ struct Heart: View {
 
 struct PlaylistMenu: View {
     var playlist: SavedPlaylist
-    var delete: () -> Void
+    var rename: () -> Void, delete: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {
         let source = QueueSource(.playlist, id: playlist.id, title: playlist.name), songs = model.songs(playlist)
         Button("Play", systemImage: "play") { run { await model.play(source, songs) } }.disabled(songs.isEmpty)
         Button("Shuffle", systemImage: "shuffle") { run { await model.shuffle(source, songs) } }.disabled(songs.isEmpty)
-        Button("Play Next") { place.perform(.next, songs) }.disabled(songs.isEmpty)
-        Button("Add to Queue") { place.perform(.queue, songs) }.disabled(songs.isEmpty)
+        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { place.perform(.next, songs) }.disabled(songs.isEmpty)
+        Button("Add to Queue", systemImage: "text.append") { place.perform(.queue, songs) }.disabled(songs.isEmpty)
         Divider()
         Button(model.isKept(source) ? "Don't Keep on This \(Say.device)" : "Keep on This \(Say.device)", systemImage: "arrow.down.circle") { run { if model.isKept(source) { await model.release(source) } else { await model.keep(source) } } }
-        Button("Duplicate", systemImage: "plus.square.on.square") { place.open(.playlist(model.makePlaylist(playlist.name + " copy", songs).id)) }
-        if !playlist.isReadOnly { Button("Delete…", systemImage: "trash", role: .destructive, action: delete) }
+        Button("Duplicate", systemImage: "plus.square.on.square") { place.open(.playlist(model.makePlaylist(playlist.name + " copy", songs).id)); place.say("This is the copy") }
+        if !playlist.isReadOnly { Button("Rename…", systemImage: "pencil", action: rename); Divider(); Button("Delete…", systemImage: "trash", role: .destructive, action: delete) }
     }
 }
 
+private struct Renames: ViewModifier {
+    @Binding var playlist: SavedPlaylist?
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+    func body(content: Content) -> some View {
+        content.onChange(of: playlist?.id) { if let p = playlist { name = p.name } }
+            .alert("Rename playlist", isPresented: Binding { playlist != nil } set: { if !$0 { playlist = nil } }) {
+                TextField("Name", text: $name)
+                Button("Rename") { if let p = playlist, !name.isEmpty { model.changePlaylist(p.id, "Rename") { $0.name = name } } }
+                Button("Cancel", role: .cancel) {}
+            }
+    }
+}
 private struct Deletes: ViewModifier {
     @Binding var playlist: SavedPlaylist?
     @Environment(AppModel.self) private var model
@@ -230,4 +243,7 @@ private struct Deletes: ViewModifier {
         } message: { Text("It goes from the server and from your other devices as well. The songs stay in your library.") }
     }
 }
-extension View { func deletes(_ p: Binding<SavedPlaylist?>) -> some View { modifier(Deletes(playlist: p)) } }
+extension View {
+    func deletes(_ p: Binding<SavedPlaylist?>) -> some View { modifier(Deletes(playlist: p)) }
+    func renames(_ p: Binding<SavedPlaylist?>) -> some View { modifier(Renames(playlist: p)) }
+}

@@ -69,7 +69,7 @@ import XCTest
         launch("-open", "playlist:Sunday")
         see("8 songs")
         tap("More")
-        let entry = app.buttons["Move and Remove Songs"]
+        let entry = app.buttons["Edit Songs"]
         XCTAssertTrue(entry.waitForExistence(timeout: 4)); entry.tap()
         let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'"))
         XCTAssertTrue(handles.firstMatch.waitForExistence(timeout: 4)); picture("moving")

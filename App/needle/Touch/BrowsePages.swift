@@ -76,9 +76,8 @@ private struct HeroBar<Buttons: View>: ViewModifier {
 /// What was just done, with the way back. Stands above the tabs on every page.
 struct Toast: View {
     @Environment(Place.self) private var place
-    @Environment(\.hasColumn) private var hasColumn
     var body: some View {
-        if let m = place.message, hasColumn || !(place.isTyping || place.isSplit) {
+        if let m = place.message, !(place.isTyping || place.isSplit) {
             HStack(spacing: 14) {
                 Text(m.text).font(.subheadline.weight(.medium)).lineLimit(2)
                 if m.canUndo { Button("Undo") { place.undo() }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
@@ -114,8 +113,7 @@ struct LibraryPage: View {
         }
         .background(Color.page).navigationTitle(place.isPhone ? "Library" : "")
         .pageBar(nil) {
-            if shelf != .artists { Menu("Sort", systemImage: "arrow.up.arrow.down") { Picker("Sort", selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.rawValue) } } } }
-            if place.isPhone { SettingsButton() }
+            if place.isPhone { if shelf != .artists { sorting }; SettingsButton() }
         }
         .task(id: Key(order: order, fetched: model.catalogue.fetched)) { arrange() }
     }
@@ -144,8 +142,15 @@ struct LibraryPage: View {
     @ViewBuilder private var head: some View {
         @Bindable var place = place
         if place.isPhone { Picker("Show", selection: $place.shelf) { Text("Songs").tag(Page.songs); Text("Albums").tag(Page.albums); Text("Artists").tag(Page.artists) }.pickerStyle(.segmented) }
-        else { Text(shelf == .songs ? "Songs" : shelf == .albums ? "Albums" : "Artists").headline(44).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader) }
+        else {
+            // On the line of the title, so that every page has its title at the same height.
+            HStack {
+                Text(shelf == .songs ? "Songs" : shelf == .albums ? "Albums" : "Artists").headline(44).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                if shelf != .artists { sorting.labelStyle(.iconOnly).buttonStyle(RoundButton()).frame(height: 44) }
+            }
+        }
     }
+    private var sorting: some View { Menu("Sort", systemImage: "arrow.up.arrow.down") { Picker("Sort", selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.rawValue) } } } }
     private var songPage: some View {
         List {
             head.padding(.horizontal, 8).padding(.bottom, 4).plainRow()
@@ -209,8 +214,7 @@ struct TouchPlaylist: View {
     @State private var edge: Ground?
     @State private var edit = EditMode.inactive
     @State private var deleting: SavedPlaylist?
-    @State private var isRenaming = false
-    @State private var name = ""
+    @State private var renaming: SavedPlaylist?
     @ScaledMetric(relativeTo: .body) private var row = Fit.row
 
     var body: some View {
@@ -243,17 +247,12 @@ struct TouchPlaylist: View {
             } else {
                 if !playlist.isReadOnly { Button("Add Songs", systemImage: "plus") { type() } }
                 Menu("More", systemImage: "ellipsis") {
-                    if !playlist.isReadOnly { Button("Move and Remove Songs", systemImage: "line.3.horizontal") { edit = .active }; Button("Rename…", systemImage: "pencil") { name = playlist.name; isRenaming = true } }
-                    PlaylistMenu(playlist: playlist, delete: { deleting = playlist })
+                    if !playlist.isReadOnly { Button("Edit Songs", systemImage: "line.3.horizontal") { edit = .active }; Divider() }
+                    PlaylistMenu(playlist: playlist, rename: { renaming = playlist }, delete: { deleting = playlist })
                 }
             }
         })
-        .alert("Rename playlist", isPresented: $isRenaming) {
-            TextField("Name", text: $name)
-            Button("Rename") { if !name.isEmpty { model.changePlaylist(playlist.id, "Rename") { $0.name = name } } }
-            Button("Cancel", role: .cancel) {}
-        }
-        .deletes($deleting)
+        .renames($renaming).deletes($deleting)
     }
     private func type() { place.isTyping = true }
     private var ending: some View {

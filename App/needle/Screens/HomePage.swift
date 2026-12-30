@@ -9,6 +9,7 @@ struct HomePage: View {
     @Environment(Place.self) private var place
     @Environment(\.isBroad) private var isBroad
     @Environment(\.scenePhase) private var phase
+    @State private var renaming: SavedPlaylist?
     @State private var deleting: SavedPlaylist?
 
     static let mix = QueueSource(.songs, id: "picks", title: "Picked for today"), favorites = QueueSource(.songs, id: "favorites", title: "Favorites")
@@ -19,7 +20,7 @@ struct HomePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 heading
-                if let top { Feature(playlist: top, isLast: top.id == last, delete: { deleting = top }) } else { First() }
+                if let top { Feature(playlist: top, isLast: top.id == last, rename: { renaming = top }, delete: { deleting = top }) } else { First() }
                 picked
                 heard(top)
                 loved
@@ -29,7 +30,7 @@ struct HomePage: View {
             }
             .padding(.bottom, 28)
         }
-        .background(Color.page).deletes($deleting)
+        .background(Color.page).renames($renaming).deletes($deleting)
         #if os(iOS)
         .navigationTitle(place.isPhone ? "Home" : "").pageBar(nil) { if place.isPhone { SettingsButton() } }
         #endif
@@ -75,7 +76,7 @@ struct HomePage: View {
             Shelf {
                 ForEach(all, id: \.id) { s in
                     if s.kind == .playlist, let p = model.playlists.first(where: { $0.id == s.id }) {
-                        Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p, says: "Playlist").onShelf(isBroad) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, delete: { deleting = p }) }
+                        Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p, says: "Playlist").onShelf(isBroad) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
                     } else if let a = model.catalogue.album(s.id) { album(a) }
                 }
             }
@@ -126,13 +127,14 @@ struct PlaylistsPage: View {
     @Environment(AppModel.self) fileprivate var model
     @Environment(Place.self) fileprivate var place
     @Environment(\.isBroad) private var isBroad
+    @State private var renaming: SavedPlaylist?
     @State private var deleting: SavedPlaylist?
     var body: some View {
         ScrollView {
             if model.playlists.isEmpty { First() } else {
                 LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
                     if place.isPhone { favorites }
-                    ForEach(model.playlists) { p in Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, delete: { deleting = p }) } }
+                    ForEach(model.playlists) { p in Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) } }
                     Button { place.newPlaylist() } label: {
                         VStack(alignment: .leading, spacing: 8) {
                             Rectangle().fill(Color.fill).aspectRatio(1, contentMode: .fit).overlay { Image(systemName: "plus").font(.system(size: 34, weight: .medium)).foregroundStyle(.secondary) }
@@ -145,7 +147,7 @@ struct PlaylistsPage: View {
                 .padding(.horizontal, Fit.side).padding(.top, 6).padding(.bottom, 24)
             }
         }
-        .background(Color.page).deletes($deleting)
+        .background(Color.page).renames($renaming).deletes($deleting)
         #if os(iOS)
         .navigationTitle(place.isPhone ? "Playlists" : "").pageBar(nil) { Button("New Playlist", systemImage: "plus") { place.newPlaylist() }; if place.isPhone { SettingsButton() } }
         #endif
@@ -170,7 +172,7 @@ extension PlaylistsPage {
 private struct Feature: View {
     var playlist: SavedPlaylist
     var isLast: Bool
-    var delete: () -> Void
+    var rename: () -> Void, delete: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @Environment(\.colorScheme) private var scheme
@@ -193,7 +195,7 @@ private struct Feature: View {
             }
             .foregroundStyle(g.ink).background(g.color).clipShape(.rect(cornerRadius: 22)).contentShape(.rect(cornerRadius: 22))
         }
-        .buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: playlist, delete: delete) }
+        .buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: playlist, rename: rename, delete: delete) }
         .overlay(alignment: .bottomTrailing) {
             Button(plays ? "Pause \(playlist.name)" : "Play \(playlist.name)", systemImage: plays ? "pause.fill" : "play.fill") { run { if model.queue.source == source { await model.toggle() } else { await model.play(source, songs) } } }
                 .labelStyle(.iconOnly).font(.system(size: 22, weight: .semibold)).foregroundStyle(g.color).frame(width: 58, height: 58).background(g.ink, in: .circle).contentShape(.circle)
@@ -205,7 +207,11 @@ private struct Feature: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(isLast ? "Last played" : "Playlist").font(.footnote.weight(.medium)).opacity(0.75)
-                Text(playlist.name).headline(size).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                // Rather a little smaller than on two lines.
+                ViewThatFits(in: .horizontal) {
+                    ForEach([1, 0.88, 0.76], id: \.self) { Text(playlist.name).headline(size * $0).lineLimit(1) }
+                    Text(playlist.name).headline(size).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                }
                 Text(AppModel.sum(songs)).font(.subheadline).opacity(0.75).monospacedDigit()
             }
             .frame(maxWidth: .infinity, alignment: .leading)

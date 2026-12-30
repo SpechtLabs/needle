@@ -440,6 +440,11 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         let first = m.picks
         #expect(!m.pickedSongs.isEmpty && !first.albums.isEmpty)
         await m.pick(now: day + 60); #expect(m.picks == first)
-        await m.pick(now: day + 86400); #expect(m.picks.songs != first.songs)
+        // They're the same after a restart, also if a few songs were heard in between.
+        await m.flush(); m.stop()
+        let again = try await b.open(); #expect(again.picks == first)
+        await again.pick(now: day + 120); #expect(again.picks == first)
+        await again.pick(now: day + 86400); #expect(again.picks.songs != first.songs)
+        again.stop()
     }
 }

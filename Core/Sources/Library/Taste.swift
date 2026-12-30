@@ -12,7 +12,7 @@ public struct Taste: Sendable {
         }
     }
     /// Why something was picked, for a line under it.
-    public enum Reason: Sendable, Hashable {
+    public enum Reason: Sendable, Hashable, Codable {
         /// More of an artist that's played a lot.
         case artist(String)
         case genre(String)
@@ -25,11 +25,11 @@ public struct Taste: Sendable {
         /// Outside of the usual, on purpose.
         case detour
     }
-    public struct Pick: Sendable, Hashable, Identifiable {
+    public struct Pick: Sendable, Hashable, Identifiable, Codable {
         public var id: String, reason: Reason
         public init(id: String, reason: Reason) { self.id = id; self.reason = reason }
     }
-    public struct Picks: Sendable, Equatable {
+    public struct Picks: Sendable, Equatable, Codable {
         /// Songs in the order they're meant to be heard, by song id.
         public var songs: [Pick] = []
         /// Albums of which at most a quarter was ever played, by album id.
