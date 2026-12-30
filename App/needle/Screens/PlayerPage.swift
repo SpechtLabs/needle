@@ -323,7 +323,7 @@ struct PlayerPage: View {
     }
 }
 
-private struct Switched: ViewModifier {
+struct Switched: ViewModifier {
     var isOn: Bool
     func body(content: Content) -> some View {
         content.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect)

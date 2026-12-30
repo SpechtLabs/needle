@@ -30,7 +30,15 @@ struct PlayingColumn: View {
                 }
                 .contextMenu { SongMenu(songs: [s]) }.draggable(Dragged(songs: [s.id]))
                 SeekBar().padding(.top, 12)
-                HStack { Transport(); Spacer(); SoundControls() }.padding(.top, 4)
+                HStack(spacing: 0) {
+                    Transport(); Spacer(minLength: 8)
+                    #if os(iOS)
+                    Button("Shuffle", systemImage: "shuffle") { run { await model.setShuffled(!model.queue.isShuffled) } }.modifier(Switched(isOn: model.queue.isShuffled))
+                    Button("Repeat", systemImage: model.now.repeat == .one ? "repeat.1" : "repeat") { run { await model.setRepeat(model.now.repeat == .off ? .all : model.now.repeat == .all ? .one : .off) } }.modifier(Switched(isOn: model.now.repeat != .off))
+                    #endif
+                    SoundControls()
+                }
+                .padding(.top, 4)
                 if let p = model.soundPath { ViewThatFits(in: .horizontal) { Text(p.line + (p.isCopyChanged ? "" : ", as it is on the server")).lineLimit(1); Text(p.line) }.font(.callout).foregroundStyle(.secondary).padding(.top, 8).help(p.steps.map { "\($0.title): \($0.text)" + ($0.note.map { ". \($0)" } ?? "") }.joined(separator: "\n")) }
                 // Away from the controls, so nobody adds a song when they meant to skip it.
                 HStack { into(s); Spacer(minLength: 8); Heart(song: s, size: 16).foregroundStyle(model.isLoved(s) ? .primary : .secondary).frame(height: 28) }.padding(.top, 14)
@@ -56,7 +64,7 @@ struct PlayingColumn: View {
         if let p = place.playlist, !p.isReadOnly {
             if let n = p.songIDs.firstIndex(of: s.id) { Text("Number \(n + 1) in this list").small() } else { Button("Add to \(p.name)") { place.perform(.add, [s]) }.buttonStyle(QuietButton()) }
         } else {
-            Menu("Add to Playlist") { ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add([s], to: p) } } }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().foregroundStyle(.secondary).disabled(model.playlists.isEmpty)
+            Menu("Add to Playlist") { ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add([s], to: p) } } }.menuStyle(.button).buttonStyle(QuietButton()).menuIndicator(.hidden).fixedSize().disabled(model.playlists.isEmpty)
         }
     }
 }

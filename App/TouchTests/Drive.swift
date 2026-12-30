@@ -27,7 +27,9 @@ import XCTest
                 app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: e.frame.midX - app.frame.minX, dy: e.frame.midY - app.frame.minY)).tap(); return "tapped \(e.label) at \(e.frame)"
             case "hold" where w.count == 4: at(w[1], w[2]).press(forDuration: Double(w[3]) ?? 1); return "held"
             case "drag" where w.count >= 5: at(w[1], w[2]).press(forDuration: w.count > 5 ? Double(w[5]) ?? 0.05 : 0.05, thenDragTo: at(w[3], w[4]), withVelocity: .default, thenHoldForDuration: 0.1); return "dragged"
-            case "type": app.typeText(rest); return "typed"
+            // Typing into nothing would end the test.
+            case "type": guard app.keyboards.firstMatch.waitForExistence(timeout: 2) else { return "no keyboard is up, nothing typed" }; app.typeText(rest); return "typed"
+            case "swipe" where w.count == 4: at(w[2], w[3]).press(forDuration: 0.02, thenDragTo: at(String((Double(w[2]) ?? 0.5) + (w[1] == "left" ? -0.3 : 0.3)), w[3]), withVelocity: 700, thenHoldForDuration: 0); return "swiped"
             case "turn": XCUIDevice.shared.orientation = rest == "side" ? .landscapeLeft : .portrait; return "turned"
             case "list": return all().filter { !$0.label.isEmpty && screen.intersects($0.frame) }.prefix(200).map { "\($0.elementType.rawValue) “\($0.label)” \($0.frame)" }.joined(separator: "\n")
             case "shot": try? app.screenshot().pngRepresentation.write(to: folder.appending(path: rest + ".png")); return "saved \(rest).png"

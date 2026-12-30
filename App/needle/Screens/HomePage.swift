@@ -182,7 +182,7 @@ private struct Feature: View {
         let g = (edge ?? .plain).fitting(isDark: scheme == .dark), plays = model.queue.source == source && model.isPlaying
         Button { place.open(.playlist(playlist.id)) } label: {
             Group {
-                if isBroad { HStack(spacing: 0) { Mosaic(albums: albums).frame(width: isWide ? 250 : 200, height: isWide ? 250 : 200); words(songs, g, isWide ? 44 : 34).padding(10) } }
+                if isBroad { HStack(spacing: 0) { Mosaic(albums: albums).frame(width: isWide ? 250 : 200, height: isWide ? 250 : 200); words(songs, g, isWide ? 44 : 30).padding(10) } }
                 else {
                     VStack(alignment: .leading, spacing: 0) {
                         // A row of sleeves, as they stand in the list.
