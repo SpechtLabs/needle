@@ -76,7 +76,7 @@ release-please keeps a pull request open with the next version and the notes, ma
 
 Signing needs six secrets, listed at the top of the workflow. Without them the disk image is still published, macOS asks people to allow the app in System Settings, and the tap stays as it is. The tests build a disk image too, install it with Homebrew on GitHub's Mac, and keep it for a week. They use one Mac job, because GitHub drops jobs that find no free Mac within 15 minutes.
 
-`scripts/package.sh` was tried here for nobody and with a development certificate, and the packaged app started both ways. With the certificate it only started under another bundle id, because this Mac's container belongs to the unsigned builds and macOS asks before another signature may use it. Notarizing and the tap haven't run yet.
+`scripts/package.sh` was tried here for nobody and with a development certificate, and the packaged app started both ways. With the certificate it only started under another bundle id, because this Mac's container belongs to the unsigned builds and macOS asks before another signature may use it. Version 0.1.0 was signed, notarized and put into the tap on GitHub on 30 December 2026. macOS accepts the published disk image; nobody has installed it through Homebrew yet.
 
 ## Dependencies
 
