@@ -24,7 +24,7 @@ struct Connect: View {
                 if let problem { Text(problem).font(.subheadline).foregroundStyle(.red).padding(.bottom, 16).accessibilityLabel("Problem: \(problem)") }
                 field("Username") { TextField("Username", text: $user, prompt: Text("Leave empty if the server knows you")).focused($focus, equals: .user).submitLabel(.next).onSubmit { focus = .password }.plainName() }
                 field("Password") { SecureField("Password", text: $password, prompt: Text("")).focused($focus, equals: .password).submitLabel(.go).onSubmit(connect).textContentType(.password) }
-                Text("needle writes the playlists you make to the server. It changes nothing else there.").small()
+                Text("needle writes your playlists, hearts, ratings and plays to the server. It changes nothing else there.").small()
                 #if os(iOS)
                 VStack(spacing: 10) {
                     Button(isTrying ? "Connecting…" : problem == nil ? "Connect" : "Try Again", action: connect).buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: true)).disabled(isTrying || Server.address(from: address) == nil).keyboardShortcut(.defaultAction)
