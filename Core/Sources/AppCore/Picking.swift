@@ -56,8 +56,7 @@ extension AppModel {
     public var lovedSongs: [Song] { hearts.ids.compactMap { catalogue.song($0) } }
     public func love(_ songs: [Song], _ on: Bool) {
         for s in songs { hearts.set(on, s.id, .now) }
-        let copy = hearts
-        Task { await heartsFile.save(copy) }
+        Task { await heartsFile.save(hearts) }
         sendMarks()
     }
 
@@ -72,7 +71,7 @@ extension AppModel {
         guard access != .readOnly else { return }
         outbox.plays.append(.init(songID: id, at: d)); saveOutbox(); sendMarks()
     }
-    private func saveOutbox() { let copy = outbox; Task { await outboxFile.save(copy) } }
+    private func saveOutbox() { Task { await outboxFile.save(outbox) } }
 
     /// A moment later, so that a heart given by mistake and taken back never leaves the device.
     private func sendMarks() {
@@ -90,7 +89,7 @@ extension AppModel {
             defer { syncingMarks = nil }
             for _ in 0..<5 {
                 marksAgain = false
-                guard let client, !prefersOffline else { return }
+                guard let client, !prefersOffline, !Task.isCancelled else { return }
                 let before = hearts
                 // Each on its own: a server that refuses one of them may still take the others.
                 try? await exchangeHearts(client)

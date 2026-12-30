@@ -172,7 +172,7 @@ import Storage
         await pick()
     }
 
-    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); sendingMarks?.cancel(); device?.restore() }
+    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); sendingMarks?.cancel(); syncingMarks?.cancel(); device?.restore() }
 
     // MARK: Server
 
@@ -351,14 +351,12 @@ import Storage
     private func arrange() async { if preview == nil { await player.arrange(queue.items) } }
     func forget(_ playlist: String) {
         recent.removeAll { $0.kind == .playlist && $0.id == playlist }
-        let copy = recent
-        Task { await recentFile.save(copy) }
+        Task { await recentFile.save(recent) }
     }
     private func note(_ s: QueueSource) {
         guard s.kind == .playlist || s.kind == .album else { return }
         recent.removeAll { $0.kind == s.kind && $0.id == s.id }; recent.insert(s, at: 0); recent = Array(recent.prefix(30))
-        let copy = recent
-        Task { await recentFile.save(copy) }
+        Task { await recentFile.save(recent) }
     }
 
     // While somebody listens into a song, every control first goes back to the music.
@@ -488,8 +486,7 @@ import Storage
             // A server wants to know when it began.
             count(item.song.id, at: p.at.addingTimeInterval(-seconds))
         }
-        let copy = history
-        Task { await historyFile.save(copy) }
+        Task { await historyFile.save(history) }
     }
 
     /// Songs heard last, each once.
@@ -575,6 +572,8 @@ import Storage
         // The volume waits a moment before it's saved.
         savingVolume?.cancel(); await settingsFile.save(settings)
         await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
+        // What just changed may still be on its way to the files.
+        await playlistsFile.save(allPlaylists); await recentFile.save(recent); await historyFile.save(history); await heartsFile.save(hearts); await outboxFile.save(outbox)
         await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }

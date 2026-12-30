@@ -133,7 +133,7 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         try await Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal).scrobble([.init(songID: s[0].id, date: then)])
         let again = try await b.open()
         #expect(await soon { again.outbox.plays.isEmpty })
-        #expect(b.mock.scrobbles.map(\.songID) == [s[0].id, s[1].id] && b.mock.scrobbles.last?.time == 1_900_000_200_000)
+        #expect(b.mock.scrobbles.map { [$0.songID, "\($0.time ?? 0)"] } == [[s[0].id, "1900000000000"], [s[1].id, "1900000200000"]])
         // A song that's gone doesn't hold up the next one.
         again.count("gone", at: then + 400); again.count(s[2].id, at: then + 600); await again.syncMarks()
         #expect(again.outbox.plays.isEmpty && b.mock.scrobbles.last?.songID == s[2].id)

@@ -111,7 +111,7 @@ extension AppModel {
             if !Task.isCancelled, connection == .connected { Task { await syncPlaylists() } }
         }
     }
-    private func savePlaylists() { let copy = allPlaylists; Task { await playlistsFile.save(copy) } }
+    private func savePlaylists() { Task { await playlistsFile.save(allPlaylists) } }
 
     // MARK: With the server
 
