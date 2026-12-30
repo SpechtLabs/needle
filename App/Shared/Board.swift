@@ -10,7 +10,8 @@ struct Board: Codable, Equatable {
 
     #if os(macOS)
     // Names that start with "group." need a provisioning profile on the Mac, and needle is signed for this Mac only.
-    static let group = "de.specht-labs.needle.shared"
+    /// `scripts/package.sh` puts the team in front, which macOS wants from an app that comes in a disk image.
+    static let group = Bundle.main.object(forInfoDictionaryKey: "SharedGroup") as? String ?? "de.specht-labs.needle.shared"
     #else
     static let group = "group.de.specht-labs.needle"
     #endif
