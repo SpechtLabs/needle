@@ -32,7 +32,9 @@ Staging for pictures: `needle -demo YES -open "playlist:Sunday" -do "type:salt;e
 
 `mise run app:ios` builds it for the simulator. Same pages and rules as on the Mac, laid out for touch.
 
-`mise run test:touch` runs `App/TouchTests` on `needle-iPhone` and `needle-iPad`, with real touches in the demo: adding a song and taking it back, removing by swipe, moving songs in a playlist and in the queue, the player, search, a new playlist, the iPad on its side, and accessibility text size. All pass. Pictures of these states were looked at, the main ones in dark as well.
+`mise run test:touch` runs `App/TouchTests` on `needle-iPhone` and `needle-iPad`, with real touches in the demo: adding a song and taking it back, removing by swipe, moving songs in a playlist and in the queue, the player, search, a new playlist, the iPad on its side, and accessibility text size. All passed on 2026-12-30, spread over iPhone 17 Pro, 17 Pro Max, both iPad sizes and the Duo's stage. More than three simulators at once overload this Mac and make tests fail for no reason.
+
+Two reviewers who hadn't seen the app before went through it that night. What they found is fixed, except what's meant to be so: sleeves keep their shape and their square corners. Tapping "Add a song to the queue" on an iPhone used to lose the keyboard, and search hid artists and albums above the first row.
 
 ### Home, picks and favorites
 

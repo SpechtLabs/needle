@@ -34,9 +34,9 @@ Three columns: where to go, the page, and what plays with what comes next. Below
 | Command-Return | Plays it next |
 | Shift-Return | Adds it to the queue |
 | Option-Return | Plays it now |
-| Option-Space | Listens into it without changing what plays |
+| Option-Space | Previews it without changing what plays |
 | Up, Down, with Shift | Picks a song, or several |
-| Escape | Gives back one thing: the listening, the suggestions, the text, the keyboard |
+| Escape | Gives back one thing: the preview, the suggestions, the text, the keyboard |
 
 Command-Z takes back whatever was done last to a playlist or the queue, up to 50 steps. Command-F searches from anywhere, Command-L goes to the line of the open list, Command-J asks for suggestions.
 
