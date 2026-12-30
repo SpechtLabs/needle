@@ -16,6 +16,8 @@ public struct Catalogue: Sendable {
     /// When the server last looked through its folders, by its own account.
     public var scanned: Date?
     public var fetched: Date?
+    /// Songs the server had at that look.
+    var counted: Int?
     private var albumAt: [String: Int] = [:]
     private var songAt: [String: (album: Int, song: Int)] = [:]
     private var words: [(text: String, hit: Hit)] = []
@@ -111,7 +113,7 @@ public extension Song {
 
 /// Fetches the catalogue and keeps it on disk.
 public actor CatalogueStore {
-    private struct Saved: Codable { var albums: [Album]; var scanned: Date?; var fetched: Date? }
+    private struct Saved: Codable { var albums: [Album]; var scanned: Date?; var fetched: Date?; var counted: Int? }
 
     private let file: URL
     public init(folder: URL) throws {
@@ -121,14 +123,18 @@ public actor CatalogueStore {
 
     public func load() -> Catalogue {
         guard let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: d) else { return Catalogue() }
-        return Catalogue(albums: s.albums, scanned: s.scanned, fetched: s.fetched)
+        var c = Catalogue(albums: s.albums, scanned: s.scanned, fetched: s.fetched); c.counted = s.counted
+        return c
     }
 
     /// Looks whether the library changed, and if so fetches all of it. Nil if there's nothing new. An album's page
     /// doesn't say when its tags changed, so after a scan every album is read again; 250 of them take a few seconds.
-    public func refresh(from client: Client, current: Catalogue, force: Bool = false, progress: @Sendable (Int, Int) -> Void = { _, _ in }) async throws -> Catalogue? {
+    /// A quiet look happens every few seconds, and some servers scan every few minutes. If the number of songs is the same,
+    /// it reads the albums again after a quarter of an hour at the earliest.
+    public func refresh(from client: Client, current: Catalogue, force: Bool = false, isQuiet: Bool = false, progress: @Sendable (Int, Int) -> Void = { _, _ in }) async throws -> Catalogue? {
         let status = try await client.scanStatus()
         if !force, !current.isEmpty, let last = status.lastScan, last == current.scanned { return nil }
+        if isQuiet, !current.isEmpty, status.isScanning || status.count == current.counted && current.fetched.map({ Date.now.timeIntervalSince($0) < 900 }) == true { return nil }
         var list: [Album] = []
         for try await a in client.allAlbums() { list.append(a) }
         progress(0, list.count)
@@ -140,8 +146,8 @@ public actor CatalogueStore {
                 if let n = next.next() { g.addTask { try await client.album(id: n.id) } }
             }
         }
-        let c = Catalogue(albums: full, scanned: status.lastScan, fetched: .now)
-        try JSONEncoder().encode(Saved(albums: full, scanned: status.lastScan, fetched: c.fetched)).write(to: file, options: .atomic)
+        var c = Catalogue(albums: full, scanned: status.lastScan, fetched: .now); c.counted = status.count
+        try JSONEncoder().encode(Saved(albums: full, scanned: status.lastScan, fetched: c.fetched, counted: status.count)).write(to: file, options: .atomic)
         return c
     }
 }

@@ -449,6 +449,50 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         phone.stop(); mac.stop()
     }
 
+    @Test func changesFromElsewhereShowUpByThemselves() async throws {
+        let b = try await Bench(), mac = try await b.signedIn(), songs = mac.catalogue.albums[0].songs.map(\.id)
+        let id = mac.makePlaylist("Shared").id; mac.changePlaylist(id) { $0.songIDs = Array(songs[0..<2]) }
+        await mac.syncPlaylists()
+        let phone = try await b.open(b.folder.appending(path: "phone")); #expect(await phone.use(b.server, secret: "demo") == nil)
+        func there() -> SavedPlaylist? { phone.playlists.first { $0.name.hasPrefix("Shared") } }
+        #expect(there()?.songIDs == Array(songs[0..<2]))
+        phone.watch(every: .milliseconds(50))
+        // Added to, renamed, loved and deleted on the Mac. Nobody touches the phone.
+        mac.changePlaylist(id) { $0.name = "Shared list"; $0.songIDs.append(songs[2]) }
+        await mac.syncPlaylists()
+        #expect(await soon { there()?.name == "Shared list" && there()?.songIDs == Array(songs[0..<3]) })
+        let writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal)
+        try await writer.star(songs: [songs[3]])
+        #expect(await soon { phone.hearts.ids.contains(songs[3]) })
+        await mac.deletePlaylist(id); await mac.syncPlaylists()
+        #expect(await soon { there() == nil })
+        // The server goes away and comes back.
+        b.mock.setReachable(false); #expect(await soon { phone.connection.isUnreachable })
+        b.mock.setReachable(true); phone.watch(every: .milliseconds(50)); #expect(await soon { phone.connection == .connected })
+        // Nobody looks, so nobody asks.
+        mac.stop(); phone.watch(every: nil); try await Task.sleep(for: .milliseconds(300)); b.mock.clearRequests()
+        try await Task.sleep(for: .milliseconds(400)); #expect(b.mock.requests.isEmpty)
+        phone.stop()
+    }
+
+    @Test func aQuietLookReadsTheAlbumsOnlyWhenItHasTo() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), n = m.catalogue.songCount
+        func scan(_ day: Int, _ count: Int, scanning: Bool = false) {
+            let s = "{\"subsonic-response\":{\"status\":\"ok\",\"version\":\"1.16.1\",\"type\":\"navidrome\",\"openSubsonic\":true,\"scanStatus\":{\"scanning\":\(scanning),\"count\":\(count),\"lastScan\":\"2026-12-\(day)T03:00:00Z\"}}}"
+            b.mock.setResponse(HTTPResponse(type: "application/json", body: Data(s.utf8)), for: "getScanStatus")
+        }
+        func look() async -> Int { b.mock.clearRequests(); await m.refresh(isQuiet: true); return b.mock.requests.count { $0.endpoint == "getAlbum" } }
+        #expect(await look() == 0)
+        // A scan that found as many songs as before can wait; one that's still running too.
+        scan(29, n); #expect(await look() == 0)
+        scan(29, n + 1, scanning: true); #expect(await look() == 0)
+        scan(29, n + 1); #expect(await look() > 0)
+        #expect(await look() == 0)
+        // Whoever asks by hand gets the changed tags at once.
+        scan(30, n + 1); b.mock.clearRequests(); await m.refresh(); #expect(b.mock.requests.contains { $0.endpoint == "getAlbum" })
+        m.stop()
+    }
+
     @Test func anAnswerThatNeverCameIsntSomebodyElsesChange() async throws {
         let b = try await Bench(), m = try await b.signedIn(), songs = m.catalogue.albums[0].songs.map(\.id)
         let id = m.makePlaylist("Tunnel").id; m.changePlaylist(id) { $0.songIDs = Array(songs[0..<3]) }

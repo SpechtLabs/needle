@@ -30,7 +30,7 @@ struct HomePage: View {
             }
             .padding(.bottom, 28)
         }
-        .background(Color.page).renames($renaming).deletes($deleting)
+        .pulls().background(Color.page).renames($renaming).deletes($deleting)
         #if os(iOS)
         .navigationTitle(place.isPhone ? "Home" : "").pageBar(nil) { if place.isPhone { SettingsButton() } }
         #endif
@@ -147,7 +147,7 @@ struct PlaylistsPage: View {
                 .padding(.horizontal, Fit.side).padding(.top, 6).padding(.bottom, 24)
             }
         }
-        .background(Color.page).renames($renaming).deletes($deleting)
+        .pulls().background(Color.page).renames($renaming).deletes($deleting)
         #if os(iOS)
         .navigationTitle(place.isPhone ? "Playlists" : "").pageBar(nil) { Button("New Playlist", systemImage: "plus") { place.newPlaylist() }; if place.isPhone { SettingsButton() } }
         #endif

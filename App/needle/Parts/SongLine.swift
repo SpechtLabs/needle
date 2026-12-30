@@ -96,6 +96,15 @@ private struct SongListLook: ViewModifier {
 extension View {
     func plainRow() -> some View { modifier(PlainRow()) }
     func songList() -> some View { modifier(SongListLook()) }
+    /// Pulling the page down asks the server now. `everything` reads the albums again too, with the ratings from elsewhere.
+    func pulls(everything: Bool = false) -> some View { modifier(Pulls(everything: everything)) }
+}
+
+private struct Pulls: ViewModifier {
+    var everything: Bool
+    @Environment(AppModel.self) private var model
+    // In a task of its own: a page that's drawn again would stop it halfway.
+    func body(content: Content) -> some View { content.refreshable { await Task { await model.refresh(force: everything) }.value } }
 }
 
 /// The identity of a row in a list that can be reordered by touch. It has to stay the same through `onMove`: iOS counts on exactly one

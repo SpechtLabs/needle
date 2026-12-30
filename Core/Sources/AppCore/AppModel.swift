@@ -13,6 +13,7 @@ import Storage
         case unreachable(String)
         /// The server answered and won't let us in.
         case refused(String)
+        var isUnreachable: Bool { if case .unreachable = self { true } else { false } }
     }
 
     /// What a song or album looks like in a list.
@@ -103,6 +104,9 @@ import Storage
     @ObservationIgnored private var work: [Task<Void, Never>] = []
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
+    @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var refreshes = 0
+    @ObservationIgnored private var looked: ContinuousClock.Instant?
     @ObservationIgnored private var savingVolume: Task<Void, Never>?
 
     @ObservationIgnored private var interrupted: (position: Double, wasPlaying: Bool, mode: Player.Repeat)?
@@ -178,7 +182,7 @@ import Storage
         await pick()
     }
 
-    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); sendingMarks?.cancel(); syncingMarks?.cancel(); device?.restore() }
+    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); sendingMarks?.cancel(); syncingMarks?.cancel(); watching?.cancel(); device?.restore() }
 
     // MARK: Server
 
@@ -188,7 +192,11 @@ import Storage
         if server.signIn != .none { secrets.set(secret, for: server) }
         let isOther = settings.server?.address != server.address || settings.server?.user != server.user
         change { $0.server = server }
-        if isOther { await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([]) }
+        if isOther {
+            // What's on its way still belongs to the old one.
+            client = nil; syncing?.cancel(); await syncing?.value; syncingMarks?.cancel(); await syncingMarks?.value
+            await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
+        }
         await connect(secret: secret)
         return nil
     }
@@ -200,19 +208,57 @@ import Storage
         await refresh()
     }
 
-    /// Looks for new music and for the server itself.
-    public func refresh(force: Bool = false) async {
+    /// Asks the server at once and then again and again, so that what another device changed shows up by itself. Nil stops
+    /// it: a phone in a pocket has nobody to show it to.
+    public func watch(every pause: Duration?) {
+        let before = watching
+        before?.cancel()
+        guard let pause else { watching = nil; return }
+        watching = Task { [weak self] in
+            await before?.value
+            var isBack = true
+            while !Task.isCancelled {
+                await self?.look(isBack: isBack); isBack = false
+                try? await Task.sleep(for: pause)
+            }
+        }
+    }
+
+    /// A server that doesn't answer is asked at once when somebody comes back; in between `tryAgainLater` does that.
+    private func look(isBack: Bool) async {
+        guard isRestored, refreshes == 0, connection == .connected || isBack && connection.isUnreachable else { return }
+        if isBack, connection == .connected, let looked, .now - looked < .seconds(5) { return }
+        await refresh(isQuiet: true)
+    }
+
+    /// Looks for new music and for the server itself. A quiet look shows only what it finds and leaves the rest alone.
+    public func refresh(force: Bool = false, isQuiet: Bool = false) async {
         guard let client, !prefersOffline else { return }
-        if connection != .connected { connection = .connecting }
+        refreshes += 1; defer { refreshes -= 1 }
+        let wasConnected = connection == .connected, lists = allPlaylists, loved = hearts
+        if !wasConnected, !isQuiet { connection = .connecting }
         let rated = outbox.rated
         do {
-            let new = try await catalogues.refresh(from: client, current: catalogue, force: force) { done, of in Task { @MainActor [weak self] in self?.progress = done < of ? (done, of) : nil } }
+            let new = try await catalogues.refresh(from: client, current: catalogue, force: force, isQuiet: isQuiet) { done, of in
+                if !isQuiet { Task { @MainActor [weak self] in self?.progress = done < of ? (done, of) : nil } }
+            }
+            // Somebody chose another server in the meantime.
+            guard client === self.client else { return }
             // It has every rating that was on the server before it was read.
             if let new { catalogue = new; for (id, stars) in rated where outbox.rated[id] == stars { outbox.rated[id] = nil } }
             await syncPlaylists(); await syncMarks()
+            guard client === self.client else { return }
+            looked = .now
+            if isQuiet, wasConnected, connection == .connected {
+                if new != nil || lists != allPlaylists || loved != hearts { await loadByItself(); await pick() }
+                return
+            }
             connection = .connected; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
             await loadByItself()
         } catch {
+            guard client === self.client else { return }
+            // Stopped because the app went away. That says nothing about the server.
+            if isQuiet, Task.isCancelled { return }
             progress = nil
             switch error as? ClientError {
             case .signedOut, .notAllowed, .notSubsonic: connection = .refused(Self.sentence(error))

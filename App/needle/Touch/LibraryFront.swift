@@ -34,7 +34,7 @@ struct LibraryFront: View {
             }
             .padding(.bottom, 28)
         }
-        .background(Color.page).navigationTitle("Library").pageBar(nil) { SettingsButton() }
+        .pulls(everything: true).background(Color.page).navigationTitle("Library").pageBar(nil) { SettingsButton() }
     }
 
     private func line(_ name: String, _ n: Int, _ page: Page) -> some View {

@@ -129,9 +129,10 @@ extension AppModel {
         // The limit is for a server that never gives back what it was given.
         for _ in 0..<5 {
             syncsAgain = false
-            guard let client, !prefersOffline else { return }
-            do { try await exchange(client) } catch { savePlaylists(); return }
-            savePlaylists()
+            guard let client, !prefersOffline, !Task.isCancelled else { return }
+            let before = allPlaylists
+            defer { if before != allPlaylists { savePlaylists() } }
+            do { try await exchange(client) } catch { return }
             if !syncsAgain { return }
         }
     }

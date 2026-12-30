@@ -91,10 +91,10 @@ extension AppModel {
             for _ in 0..<5 {
                 marksAgain = false
                 guard let client, !prefersOffline, !Task.isCancelled else { return }
-                let before = hearts
+                let before = hearts, waiting = outbox
                 // Each on its own: a server that refuses one of them may still take the others.
                 try? await exchangeHearts(client)
-                if client.access != .readOnly { try? await sendRatings(client); try? await sendPlays(client); saveOutbox() }
+                if client.access != .readOnly { try? await sendRatings(client); try? await sendPlays(client); if outbox != waiting { saveOutbox() } }
                 if hearts != before { await heartsFile.save(hearts) }
                 if !marksAgain { return }
             }
@@ -106,7 +106,9 @@ extension AppModel {
     private func exchangeHearts(_ client: Client) async throws {
         let r = try await client.starred()
         guard client === self.client else { return }
-        hearts.settle(on: Dictionary(r.songs.map { ($0.id, $0.starred ?? .distantPast) }) { a, _ in a })
+        var now = hearts
+        now.settle(on: Dictionary(r.songs.map { ($0.id, $0.starred ?? .distantPast) }) { a, _ in a })
+        if now != hearts { hearts = now }
         guard client.access != .readOnly else { return }
         let wanted = hearts
         // The oldest first, so that the server has them in the same order.

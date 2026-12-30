@@ -11,11 +11,14 @@ import SwiftUI
         // One player, so one main window.
         Window("needle", id: "main") { Root(stage: stage).frame(minWidth: 760, minHeight: 480) }
             .defaultSize(width: 1360, height: 860).windowStyle(.hiddenTitleBar).commands { MusicCommands(stage: stage) }
-            .onChange(of: phase) { _, new in if new != .active { flush() } }
+            .onChange(of: phase, initial: true) { _, new in stage.pause = new == .active ? .seconds(30) : .seconds(300); if new != .active { flush() } }
         SwiftUI.Settings { if let model = stage.model { SettingsPage().environment(model).frame(width: 520, height: 560) } }
         #else
         WindowGroup { Root(stage: stage) }.commands { MusicCommands(stage: stage) }
-            .onChange(of: phase) { _, new in if new != .active { flush() } }
+            .onChange(of: phase, initial: true) { _, new in
+                if new != .inactive { stage.pause = new == .active ? .seconds(30) : nil }
+                if new != .active { flush() }
+            }
             // Songs arrived while needle wasn't running.
             .backgroundTask(.urlSession(Stage.transfersID)) { await stage.collect() }
         #endif
@@ -25,7 +28,9 @@ import SwiftUI
 
 /// Which library is on: the real one, or the demo with invented music from a server inside the app.
 @Observable final class Stage {
-    private(set) var model: AppModel?
+    private(set) var model: AppModel? { didSet { model?.watch(every: pause) } }
+    /// How long needle waits before it asks the server again for changes from other devices.
+    @ObservationIgnored var pause: Duration? { didSet { if pause != oldValue { model?.watch(every: pause) } } }
     private(set) var problem: String?
     private(set) var isDemo = false
     let place = Place()

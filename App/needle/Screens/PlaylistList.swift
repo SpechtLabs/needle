@@ -53,7 +53,9 @@ struct PlaylistList<Header: View>: View {
                 .dropDestination(for: Dragged.self) { d, to in for x in d { drop(x, at: to) } }
                 if let ending { ending.plainRow().selectionDisabled() }
             }
-            .songList()
+            .songList().pulls()
+            // The selection counts rows, and another device just moved them.
+            .onChange(of: playlist.songIDs) { if !playlist.isWaiting { selection = [] } }
             .contextMenu(forSelectionType: Int.self) { menu($0, source) } primaryAction: { play($0, source) }
             #if os(macOS)
             .onDeleteCommand { removeSelected() }
