@@ -1,0 +1,203 @@
+# release-please keeps a pull request open with the next version and its notes.
+# Merging it tags the release, the dmg job adds the disk image, and the homebrew
+# job tells SpechtLabs/homebrew-tap about it.
+#
+# With the six secrets below the app is signed with a Developer ID and notarized
+# by Apple, and opens like any other. Without them it's still published, and
+# macOS asks people to allow it in System Settings.
+#
+#   DEVELOPER_ID_P12           the certificate with its key, base64
+#   DEVELOPER_ID_P12_PASSWORD
+#   DEVELOPER_ID_NAME          "Developer ID Application: Name (TEAMID)"
+#   NOTARY_KEY                 App Store Connect API key, the .p8 file's text
+#   NOTARY_KEY_ID
+#   NOTARY_ISSUER_ID
+#
+# HOMEBREW_TAP_GITHUB_TOKEN, the organization's secret, may write to the tap.
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to build the disk image for again, such as v0.1.0. Empty builds one from main and publishes nothing.
+        required: false
+        type: string
+permissions:
+  contents: read
+# Never cancelled: that could leave a release without its disk image.
+concurrency:
+  group: release-${{ inputs.tag || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  release-please:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # A pull request opened with GITHUB_TOKEN has to be approved before its
+      # tests run. RELEASE_PLEASE_TOKEN, a personal access token, avoids that.
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          config-file: .release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  dmg:
+    needs: [test, release-please]
+    if: >-
+      always() && needs.test.result == 'success' &&
+      (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    outputs:
+      sha256: ${{ steps.publish.outputs.sha256 }}
+      notarized: ${{ steps.publish.outputs.notarized }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG || github.sha }}
+          fetch-depth: 0 # the build number counts commits
+          persist-credentials: false
+
+      - name: Unlock the signing certificate
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          IDENTITY: ${{ secrets.DEVELOPER_ID_NAME }}
+          KEY: ${{ secrets.NOTARY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$P12" ]; then
+            echo "::warning::No Developer ID, so macOS will ask people to allow the app"
+            exit 0
+          fi
+          umask 077
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          base64 --decode <<<"$P12" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          if [ -n "$KEY" ]; then
+            printf '%s' "$KEY" > "$RUNNER_TEMP/notary.p8"
+            echo "NOTARY_KEY_PATH=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build, sign and notarize
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: scripts/package.sh "${TAG:-0.0.0}"
+
+      - name: Remove the certificate and the key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
+
+      - name: Install and remove it with Homebrew
+        if: env.TAG == ''
+        run: scripts/cask-check.sh 0.0.0 dist/needle-0.0.0.dmg
+
+      - name: Keep a trial build for a week
+        if: env.TAG == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: needle
+          path: dist/*.dmg
+          retention-days: 7
+
+      # Lets anyone check that this file came from this workflow:
+      # gh attestation verify needle-….dmg --repo SpechtLabs/needle
+      - name: Attest where the disk image came from
+        if: env.TAG != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.dmg
+
+      # The second copy has no version in its name, so that the link to the
+      # newest release never changes.
+      - name: Add it to the release
+        id: publish
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp "dist/needle-${TAG#v}.dmg" dist/needle.dmg
+          gh release upload "$TAG" dist/*.dmg dist/*.sha256 --clobber
+          echo "sha256=$(cut -d' ' -f1 "dist/needle-${TAG#v}.dmg.sha256")" >> "$GITHUB_OUTPUT"
+          echo "notarized=$([ -n "${NOTARY_KEY_PATH:-}" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  # Only a notarized app: Homebrew marks what it installs as downloaded, and
+  # macOS would refuse to open another one.
+  homebrew:
+    needs: [release-please, dmg]
+    if: always() && needs.dmg.result == 'success' && needs.dmg.outputs.notarized == 'true'
+    runs-on: ubuntu-latest
+    # Two releases in a row must not push to the tap at the same time.
+    concurrency:
+      group: homebrew-tap
+      cancel-in-progress: false
+    env:
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+      SHA256: ${{ needs.dmg.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SpechtLabs/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          path: tap
+      - name: Update the cask
+        run: |
+          set -euo pipefail
+          cask=tap/Casks/needle.rb
+          version="${TAG#v}"
+          # Building an old release again must not take people back to it.
+          current="$(sed -n 's/^  version "\(.*\)"$/\1/p' "$cask" 2>/dev/null || true)"
+          newest="$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -1)"
+          if [ "$newest" != "$version" ]; then
+            echo "::warning::The tap has $current already, so $version stays out of it"
+            exit 0
+          fi
+          scripts/cask.sh "$version" "$SHA256" > "$RUNNER_TEMP/needle.rb"
+          mv "$RUNNER_TEMP/needle.rb" "$cask"
+          cd tap
+          git add Casks/needle.rb
+          if git diff --cached --quiet; then
+            echo "The tap has $version already"
+            exit 0
+          fi
+          git config user.name "needle release"
+          git config user.email "bot@specht-labs.de"
+          git commit -m "Brew cask update for needle version $TAG"
+          git push

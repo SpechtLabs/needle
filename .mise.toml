@@ -1,5 +1,7 @@
 # Swift comes with Xcode 26. These are the tools around it.
 [tools]
+actionlint = "1.7.12"
+shellcheck = "0.12.0"
 markdownlint-cli2 = "0.25.0"
 node = "24.24.0"
 # Only makes the MP3, Opus and Vorbis test fixtures, which Core Audio can't write (task "fixtures").
@@ -43,3 +45,11 @@ run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'platfor
 [tasks.docs-lint]
 description = "Lint the documentation"
 run = "markdownlint-cli2 'docs/**/*.md' '*.md'"
+
+[tasks.package]
+description = "Build needle.app and the disk image into dist/"
+run = "scripts/package.sh"
+
+[tasks.lint]
+description = "Lint the scripts and the workflows"
+run = ["shellcheck scripts/*.sh", "actionlint"]
