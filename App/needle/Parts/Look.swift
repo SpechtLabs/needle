@@ -1,3 +1,5 @@
+import AppCore
+import OpenSubsonic
 import SwiftUI
 
 #if os(macOS)
@@ -19,23 +21,38 @@ extension Color {
     static let fill = Color.primary.opacity(0.055)
     static let chosen = Color.primary.opacity(0.085)
 
-    init(light: Int, dark: Int) {
+    /// The system asks for the colour on whatever thread draws, for gradients also beside the main one.
+    nonisolated init(light: Int, dark: Int) {
         #if os(macOS)
-        self.init(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .hex(dark) : .hex(light) })
+        self.init(nsColor: NSColor(name: nil) { @Sendable a in a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .hex(dark) : .hex(light) })
         #else
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .hex(dark) : .hex(light) })
+        self.init(uiColor: UIColor { @Sendable t in t.userInterfaceStyle == .dark ? .hex(dark) : .hex(light) })
         #endif
     }
 }
 
 private extension NativeColor {
-    static func hex(_ v: Int) -> NativeColor { .init(red: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+    nonisolated static func hex(_ v: Int) -> NativeColor { .init(red: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
 }
 
 extension View {
     func small() -> some View { font(.subheadline).foregroundStyle(.secondary) }
     /// Names of playlists, albums and the song that plays: the narrow cut of the system's typeface.
-    func headline(_ size: Double) -> some View { font(.system(size: size, weight: .bold).width(.condensed)) }
+    func headline(_ size: Double) -> some View { modifier(Headline(size: size)) }
+}
+
+/// Grows with the text size somebody chose. The large ones grow less, they're easy to read as they are.
+private struct Headline: ViewModifier {
+    var size: Double
+    @ScaledMetric(relativeTo: .title2) private var step = 100.0
+    func body(content: Content) -> some View { content.font(.system(size: size * (1 + (step / 100 - 1) * min(1, 22 / size)), weight: .bold).width(.condensed)) }
+}
+
+/// The small sleeve of a song in a list.
+struct Thumb: View {
+    var album: Album?
+    @ScaledMetric(relativeTo: .body) private var scaled = Fit.cover
+    var body: some View { let side = min(scaled, Fit.cover * 1.5); Cover(album: album).frame(width: side, height: side).clipShape(.rect(cornerRadius: 3)) }
 }
 
 /// Runs something in the model from a button.
