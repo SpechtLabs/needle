@@ -250,6 +250,14 @@ import XCTest
         tap("Shuffle"); tap("More"); XCTAssertTrue(app.buttons["Play Next"].waitForExistence(timeout: 4)); picture("album-menu")
     }
 
+    /// The song somebody wants to add is the first one of the playlist they make for it.
+    func testNewPlaylistForASong() {
+        launch("-open", "player")
+        tap("More"); tap("Add to Playlist"); tap("New Playlist")
+        let f = app.textFields["Name this playlist"]; XCTAssertTrue(f.waitForExistence(timeout: 8)); keyboard(); f.typeText("Rainy Trams\n")
+        see("Starts with 1 song"); see("Salt Year"); picture("new-for-song")
+    }
+
     /// Every page of the iPad on its side. Only worth it when somebody wants the pictures.
     func testHome() {
         launch("-open", "home")

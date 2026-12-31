@@ -118,8 +118,11 @@ enum Verb { case add, next, queue, play }
     func removeSelected() { removals += 1 }
     func focus() { focusCalls += 1 }
 
-    func newPlaylist() {
-        text = ""; endSuggesting(); message = nil
+    /// The songs the new playlist starts with, for "Add to Playlist".
+    @ObservationIgnored private var firstSongs: [Song] = []
+
+    func newPlaylist(with songs: [Song] = []) {
+        firstSongs = songs; text = ""; endSuggesting(); message = nil
         guard showsPlayer else { isNaming = true; return }
         // The page that asks for the name lies below the player, so that has to be gone first.
         showsPlayer = false; showsQueue = false
@@ -127,12 +130,13 @@ enum Verb { case add, next, queue, play }
     }
     func name(_ name: String) {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let songs = firstSongs; firstSongs = []
         guard let model, !n.isEmpty else { isNaming = false; return }
-        let p = model.makePlaylist(n)
+        let p = model.makePlaylist(n, songs)
         isNaming = false
         if isPhone { tab = .playlists; paths[.playlists] = [.playlist(p.id)] } else { show(.playlist(p.id)) }
         if isPhone { isTyping = true }
-        message = Message(text: "Now type a song"); focus()
+        message = Message(text: songs.isEmpty ? "Now type a song" : "Starts with \(Say.count(songs.count, "song"))"); focus()
     }
 
     var playlist: SavedPlaylist? { if case .playlist(let id) = page, !isNaming, !showsQueue { model?.playlists.first { $0.id == id } } else { nil } }

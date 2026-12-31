@@ -153,7 +153,7 @@ struct SongMenu: View {
         Menu("Add to Playlist") {
             ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add(songs, to: p) } }
             if !model.playlists.isEmpty { Divider() }
-            Button("New Playlist") { place.newPlaylist() }
+            Button("New Playlist") { place.newPlaylist(with: songs) }
         }
         if songs.count == 1, let a = model.album(of: songs[0]) {
             Divider()
