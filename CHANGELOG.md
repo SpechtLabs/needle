@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.5](https://github.com/SpechtLabs/needle/compare/v0.1.4...v0.1.5) (2026-12-31)
+
+
+### Features
+
+* pick the same songs on every device, and steer them with ratings ([1bdbabe](https://github.com/SpechtLabs/needle/commit/1bdbabe11002037d1698a172e561cf0f9fc96073))
+* suggest songs and artists more, less or never on every device ([2890513](https://github.com/SpechtLabs/needle/commit/28905139c72e0ac1bd7e630df101f19a0c4dd6f6))
+
+
+### Bug Fixes
+
+* clear away what earlier demos left on the disk ([3760857](https://github.com/SpechtLabs/needle/commit/376085783afd7ebc1f2545e27a1c9483b89d23d0))
+
 ## [0.1.4](https://github.com/SpechtLabs/needle/compare/v0.1.3...v0.1.4) (2026-12-31)
 
 
