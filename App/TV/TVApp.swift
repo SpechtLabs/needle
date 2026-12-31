@@ -20,7 +20,11 @@ import SwiftUI
 /// Which library is on. On an Apple TV every file may be deleted while needle isn't running, so the little that has to
 /// stay is kept a second time where the system leaves it alone.
 @Observable final class TVStage {
-    private(set) var model: AppModel? { didSet { model?.watch(every: pause) } }
+    private(set) var model: AppModel? { didSet { model?.watch(every: pause); shelf?.stop(); shelf = model.map(ShelfFeed.init) } }
+    @ObservationIgnored private var shelf: ShelfFeed?
+    /// Where a press on the Home Screen leads.
+    struct Visit: Equatable { var spot: Spot, list: String? = nil, at = UUID() }
+    private(set) var visit: Visit?
     @ObservationIgnored var pause: Duration? { didSet { if pause != oldValue { model?.watch(every: pause) } } }
     private(set) var problem: String?
     private(set) var isDemo = false
@@ -45,6 +49,25 @@ import SwiftUI
             m.change { $0.cacheLimit = min($0.cacheLimit, 4 << 30); $0.loadsRecent = false }
             folder = f; model = m; await m.start()
         } catch { problem = "needle can't write to its folder: \(error.localizedDescription)" }
+    }
+
+    /// The buttons under the pictures on the Home Screen. needle may only just be starting, so the library comes first.
+    func open(_ u: URL) async {
+        guard u.scheme == "needle" else { return }
+        for _ in 0..<100 where model == nil || model!.catalogue.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+        guard let model, !model.catalogue.isEmpty else { return }
+        let id = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
+        switch u.host() {
+        case "play":
+            if let id {
+                if id == "favorites" { await model.play(QueueSource(.songs, id: id, title: "Favorites"), model.lovedSongs) }
+                else if let p = model.playlists.first(where: { $0.id == id }) { await model.play(QueueSource(.playlist, id: p.id, title: p.name), model.songs(p)) }
+            } else if !model.isPlaying { await model.toggle() }
+            visit = Visit(spot: .player)
+        case "player": visit = Visit(spot: .player)
+        case "list": visit = Visit(spot: .lists, list: id)
+        default: break
+        }
     }
 
     func save() async {
@@ -94,13 +117,14 @@ struct TVRoot: View {
                 Group {
                     if model.settings.server == nil, !stage.isDemo { SignIn(demo: { run { await stage.demo() } }) }
                     else if model.catalogue.isEmpty { Reading() }
-                    else { Home() }
+                    else { Home(visit: stage.visit) }
                 }
                 .environment(model)
             } else if let p = stage.problem { ContentUnavailableView("needle can't start", systemImage: "exclamationmark.triangle", description: Text(p)) } else { Color.page }
         }
         .preferredColorScheme(UserDefaults.standard.string(forKey: "theme").map { $0 == "light" ? .light : .dark })
         .task { await stage.start() }
+        .onOpenURL { u in run { await stage.open(u) } }
     }
 }
 

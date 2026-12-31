@@ -111,6 +111,31 @@ import XCTest
         XCTAssertTrue(text("Canal Lights").waitForExistence(timeout: 5))
     }
 
+    /// The pictures above the apps on the Home Screen, and the button under them. The simulator has needle in the top row.
+    func testHomeScreen() {
+        launch(); see("Salt Year"); sleep(12)
+        remote.press(.home); sleep(2)
+        for _ in 0..<2 { remote.press(.right); sleep(2) }
+        sleep(2); picture("shelf-home")
+        remote.press(.up); sleep(3); picture("shelf-full")
+        remote.press(.right); sleep(3); picture("shelf-favorites")
+        remote.press(.right); sleep(3); picture("shelf-list")
+        remote.press(.select); sleep(4); picture("shelf-played")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8)); XCTAssertTrue(text("Playing from").waitForExistence(timeout: 8))
+    }
+
+    /// The buttons on the Home Screen while needle isn't running yet.
+    func testLinksStartNeedle() {
+        app = XCUIApplication(); app.launchArguments = ["-demo", "YES"]; app.terminate()
+        app.open(URL(string: "needle://list?id=favorites")!)
+        XCTAssertTrue(text("Press to play it. Hold").waitForExistence(timeout: 30)); sleep(1); picture("link-list")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favorites'")).firstMatch.hasFocus)
+        app.terminate(); app.open(URL(string: "needle://play?id=favorites")!)
+        XCTAssertTrue(text("Playing from").waitForExistence(timeout: 30)); XCTAssertTrue(text("Favorites").exists); picture("link-play")
+        app.terminate(); app.open(URL(string: "needle://play")!)
+        XCTAssertTrue(text("Playing from").waitForExistence(timeout: 30)); see("Salt Year")
+    }
+
     func testPictures() {
         launch("-theme", "light"); see("Salt Year"); picture("player-light")
         remote.press(.up); sleep(2); picture("lists-light"); remote.press(.menu); see("Salt Year"); remote.press(.down); sleep(2); picture("next-light")

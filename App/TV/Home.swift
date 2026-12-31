@@ -7,11 +7,14 @@ enum Spot: Equatable { case player, next, lists, search }
 
 /// The player with a page above and one below it.
 struct Home: View {
+    var visit: TVStage.Visit?
     @Environment(AppModel.self) private var model
     @State private var spot = Spot.player
     /// Where the last page came from, so that it moves the way the ring was pressed.
     @State private var edge = Edge.bottom
     @State private var note: String?
+    /// The playlist somebody chose on the Home Screen.
+    @State private var visited: String?
 
     var body: some View {
         ZStack {
@@ -19,7 +22,7 @@ struct Home: View {
             switch model.currentSong == nil && spot == .player ? .lists : spot {
             case .player: PlayerScreen(go: go, say: say).transition(way)
             case .next: NextScreen(go: go, say: say).transition(way)
-            case .lists: ListsScreen(go: go, say: say).transition(way)
+            case .lists: ListsScreen(first: visited, go: go, say: say).id(visited).transition(way)
             case .search: SearchScreen(go: go, say: say).transition(way)
             }
         }
@@ -30,6 +33,7 @@ struct Home: View {
             }
         }
         .background(Color.page).ignoresSafeArea()
+        .onChange(of: visit, initial: true) { if let visit { visited = visit.list; go(visit.spot) } }
         .task(id: note) { if note != nil { try? await Task.sleep(for: .seconds(2.6)); withAnimation { note = nil } } }
     }
 
@@ -38,6 +42,7 @@ struct Home: View {
 
     private func go(_ to: Spot) {
         if to == .player, model.currentSong == nil { return }
+        if to != .lists { visited = nil }
         edge = switch (spot, to) { case (_, .lists): .top; case (.lists, .player): .bottom; case (_, .next): .bottom; default: .top }
         withAnimation(.easeOut(duration: 0.26)) { spot = to }
     }

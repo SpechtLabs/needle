@@ -83,6 +83,8 @@ struct NextScreen: View {
 
 /// Above the player: every playlist, and the search as the first row.
 struct ListsScreen: View {
+    /// The playlist to begin at, by its ID on the server.
+    var first: String?
     var go: (Spot) -> Void, say: (String) -> Void
     @Environment(AppModel.self) private var model
     @FocusState private var focus: String?
@@ -118,7 +120,7 @@ struct ListsScreen: View {
             }
             .scrollClipDisabled().frame(width: 1120).focusSection()
             // The system would take the first row, which is the search.
-            .task { let first = all.first { $0.source == model.queue.source }?.id ?? all.first?.id ?? "search"; try? await Task.sleep(for: .milliseconds(50)); focus = first }
+            .task { let first = all.first { $0.source.id == self.first }?.id ?? all.first { $0.source == model.queue.source }?.id ?? all.first?.id ?? "search"; try? await Task.sleep(for: .milliseconds(50)); focus = first }
             Group {
                 if let big {
                     VStack(alignment: .leading, spacing: 26) {

@@ -127,7 +127,11 @@ It's the scheme `needleTV`, with its views in `App/TV` and the same core as the 
 
 Build 0.1.2 (9) for Apple TV went to TestFlight on 2026-12-31 and ran on the owner's Apple TV with a real library; it closed the playlists when the last one was reached. 0.1.3 (10), for Apple TV and iOS, fixes that and has the new icon. tvOS shows its own card in the corner at every new song; no public way to switch it off was found. The team has no registered Apple TV, so it's archived with `CODE_SIGNING_ALLOWED=NO` and signed by the export. The icons of all devices come from `App/Support/icon/draw.py`.
 
-Missing: a check in the pipeline, signing in by way of the iPhone as it's drawn, the Top Shelf, and larger text. Not tried by hand: every gesture on the real remote (touches, swipes, holding, presses at the edge of the ring), VoiceOver itself, what happens after the system deleted the files, and how the resting picture gets along with the system's own.
+The Home Screen shows covers while needle is selected in the top row: the song to carry on with, then Favorites and the playlists, up to nine. A swipe up makes them full screen, with Play and More Info. The app draws the pictures and leaves them in the shared folder, and the extension NeedleShelf hands them to the system, so they're as new as the last time needle ran. Checked in the simulator with the invented music, buttons and a start from cold included. Once, after many reinstalls, the simulator showed the plain picture until it was restarted. Uploaded as TV build 11; not yet seen on the real Apple TV.
+
+An archive for the TV has to be signed ad hoc with `Support/needle-ios.entitlements` (extension first, then the app) before the export, or the shared folder is missing from the result.
+
+Missing: a check in the pipeline, signing in by way of the iPhone as it's drawn, and larger text. Not tried by hand: every gesture on the real remote (touches, swipes, holding, presses at the edge of the ring), VoiceOver itself, what happens after the system deleted the files, and how the resting picture gets along with the system's own.
 
 ## Untested
 
