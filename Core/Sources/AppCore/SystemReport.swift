@@ -29,11 +29,12 @@ import Foundation
 
     /// True if a message went out.
     @discardableResult private func send(always: Bool) -> Bool {
-        guard var (info, motion) = read() else {
+        guard let (music, motion) = read() else {
             checking?.cancel(); checking = nil; waitingSince = nil; wasMoving = false
             if sent != nil || always { sent = nil; write(nil); return true }
             return false
         }
+        var info = music
         let now = ContinuousClock.now
         switch motion {
         case .playing: waitingSince = nil; wasMoving = true; info.isPlaying = true

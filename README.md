@@ -77,7 +77,7 @@ Or download **needle.dmg** from the [releases](https://github.com/SpechtLabs/nee
 
 ## Work on it
 
-The app is SwiftUI in `App/`, and everything without a view is a Swift package in `Core/`, without third-party code. You need Xcode 26.2 and [mise](https://mise.jdx.dev):
+The app is SwiftUI in `App/`, and everything without a view is a Swift package in `Core/`, without third-party code. You need Xcode 26.2 or newer and [mise](https://mise.jdx.dev):
 
 ```bash
 mise run test       # the core, against an invented server

@@ -17,9 +17,9 @@ struct Sidebar: View {
             Label("Home", systemImage: "house").tag(Page.home)
             Label("Search", systemImage: "magnifyingglass").tag(Page.search)
             Label("Queue", systemImage: "list.bullet").badge(model.queue.added.count).tag(Page.upNext)
-                .dropDestination(for: Dragged.self) { d, _ in drop(d) { place.perform(.queue, $0) } }
+                .dropDestination(for: Dragged.self) { (d: [Dragged], _: CGPoint) -> Bool in drop(d) { place.perform(.queue, $0) } }
             HStack { Label("Favorites", systemImage: "heart"); Spacer(minLength: 4); DownloadMark(state: model.mark(HomePage.favorites)) }.tag(Page.favorites)
-                .dropDestination(for: Dragged.self) { d, _ in drop(d) { model.love($0, true); place.say("Added \(Say.count($0.count, "song")) to Favorites") } }
+                .dropDestination(for: Dragged.self) { (d: [Dragged], _: CGPoint) -> Bool in drop(d) { model.love($0, true); place.say("Added \(Say.count($0.count, "song")) to Favorites") } }
             Label("Songs", systemImage: "music.note").tag(Page.songs)
             Label("Albums", systemImage: "square.stack").tag(Page.albums)
             Label("Artists", systemImage: "music.microphone").tag(Page.artists)
@@ -33,7 +33,7 @@ struct Sidebar: View {
                         DownloadMark(state: model.mark(.init(.playlist, id: p.id, title: "")))
                     }
                     .tag(Page.playlist(p.id))
-                    .dropDestination(for: Dragged.self) { d, _ in !p.isReadOnly && d.first?.playlist != p.id && drop(d) { place.add($0, to: p) } }
+                    .dropDestination(for: Dragged.self) { (d: [Dragged], _: CGPoint) -> Bool in !p.isReadOnly && d.first?.playlist != p.id && drop(d) { place.add($0, to: p) } }
                     .contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
                 }
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)

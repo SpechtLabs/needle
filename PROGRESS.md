@@ -104,7 +104,7 @@ Build 0.1.0 (6) shows what's downloaded and has a button for it; before, that wa
 
 Build 0.1.2 (9) tells the system about a jump once. A scrub or "back" used to go out as a pause at the new place and as playing again about half a second later, and the owner's car went on counting from the old place. A cover that arrived late could also send an old position again. Read from the simulator's system log before and after: two messages became one. The report itself is covered by `aJumpIsToldOnceAndWithoutAPause`. No car has seen it yet.
 
-For the next one, archive with `-allowProvisioningUpdates` and export with the method `app-store-connect` and the destination `upload`. From April 2027 Apple only takes builds made with Xcode 27.
+For the next one, archive with `-allowProvisioningUpdates` and export with the method `app-store-connect` and the destination `upload`. From April 2027 Apple only takes builds made with Xcode 27. needle builds with Xcode 26.2 and 27.3: on 2026-12-31 the core tests and the iPhone, iPad and Apple TV suites passed with 27.3 on the 26.2 simulators. GitHub's Macs only have 26.x, so releases still use 26.2. No archive has been made with 27.3 yet.
 
 `.github/workflows/test.yml` runs the core tests and builds both apps, for pull requests and before every release. It needs no secrets, and GitHub's Mac runners are free for public repositories. Xcode Cloud isn't set up yet. It's meant to build and sign for TestFlight; 25 hours a month come with the developer membership. The touch tests run on this Mac only.
 

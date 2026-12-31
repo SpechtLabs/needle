@@ -9,7 +9,7 @@ import SwiftUI
 
 enum Folio {
     /// Two pages side by side, each about as wide as a phone.
-    static func isOpen(_ s: CGSize) -> Bool { s.width >= 740 && s.width < 1000 && s.width > s.height && s.height > 500 }
+    nonisolated static func isOpen(_ s: CGSize) -> Bool { s.width >= 740 && s.width < 1000 && s.width > s.height && s.height > 500 }
     /// Too narrow for a sidebar next to a page.
     static func isNarrow(_ s: CGSize) -> Bool { s.width > 0 && s.width < 740 }
     /// Nothing that's touched lies closer to the hinge than this.

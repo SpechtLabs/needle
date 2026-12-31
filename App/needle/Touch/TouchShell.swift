@@ -171,7 +171,7 @@ private struct Solid: View {
 
 // MARK: iPad
 
-private struct OpenAbove: Shape { func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY - 200, width: r.width, height: r.height + 200)) } }
+nonisolated private struct OpenAbove: Shape { func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY - 200, width: r.width, height: r.height + 200)) } }
 
 private struct PadShell: View {
     var space: Namespace.ID

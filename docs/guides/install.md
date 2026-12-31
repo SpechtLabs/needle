@@ -47,7 +47,7 @@ gh attestation verify ~/Downloads/needle.dmg --repo SpechtLabs/needle
 ```
 
 @tab iPhone and iPad
-You need a Mac with Xcode 26.2 and an Apple Account.
+You need a Mac with Xcode 26.2 or newer and an Apple Account.
 
 ::::: steps
 
@@ -72,7 +72,7 @@ You need a Mac with Xcode 26.2 and an Apple Account.
 With a free account, you have to trust your own certificate the first time, on the device under **Settings > General > VPN & Device Management**. The app then runs for seven days; after that, press **Run** again. Your downloads stay.
 
 @tab Apple TV
-You need a Mac with Xcode 26.2 and an Apple Account, on the same network as the Apple TV.
+You need a Mac with Xcode 26.2 or newer and an Apple Account, on the same network as the Apple TV.
 
 ::::: steps
 
