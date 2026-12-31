@@ -1,7 +1,7 @@
 config:
   MD013: false
   MD024: { siblings_only: true }
-  MD033: { allowed_elements: [div, img, kbd, picture, source] }
+  MD033: { allowed_elements: [Badge, CardGrid, LinkCard, ListCompare, Releases, div, img, kbd, picture, source] }
   # The README opens with the logo.
   MD041: false
   MD060: false

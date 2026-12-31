@@ -10,6 +10,7 @@ const docs = join(import.meta.dirname, "..");
 
 const sections = [
   { text: "Start here", icon: "mdi:rocket-launch", files: pagesIn("getting-started") },
+  { text: "Devices", icon: "mdi:devices", files: pagesIn("devices") },
   { text: "Guides", icon: "mdi:compass", files: pagesIn("guides") },
   { text: "Reference", icon: "mdi:book", files: pagesIn("reference") },
   { text: "Understanding", icon: "mdi:lightbulb", files: [...pagesIn("understanding"), "ui/design.md"] },

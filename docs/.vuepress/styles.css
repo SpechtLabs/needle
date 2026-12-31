@@ -1,13 +1,111 @@
+/* The colours of the app: white or warm black pages, the paper tone of its
+   sidebar, and the teal of the label on the record. */
+:root {
+  --vp-c-brand-1: #0a7479;
+  --vp-c-brand-2: #0b8388;
+  --vp-c-brand-3: #0a7479;
+  --vp-c-brand-soft: rgb(11 131 136 / 14%);
+  --vp-c-bg-alt: #f6f5f2;
+  --vp-c-bg-soft: #f6f5f2;
+  --vp-c-bg-safe: #f6f5f2;
+  --vp-c-gray-1: #dedbd5;
+  --vp-c-gray-2: #e6e3dd;
+  --vp-c-gray-3: #eeece7;
+  --vp-c-gray-soft: rgb(120 110 95 / 12%);
+  --vp-c-divider: #e6e3dd;
+  --vp-c-border: #cbc6bd;
+  --vp-c-text-1: #1b1917;
+  --vp-c-text-2: #5c5853;
+  --needle: #d94e00;
+}
+[data-theme="dark"] {
+  --vp-button-brand-bg: #0a7479;
+  --vp-button-brand-hover-bg: #0b8388;
+  --vp-button-brand-active-bg: #0a7479;
+  --vp-c-brand-1: #5cc4c8;
+  --vp-c-brand-2: #4fb9bd;
+  --vp-c-brand-3: #0a7479;
+  --vp-c-brand-soft: rgb(79 185 189 / 16%);
+  --vp-c-bg: #181716;
+  --vp-c-bg-alt: #201f1d;
+  --vp-c-bg-soft: #201f1d;
+  --vp-c-bg-elv: #201f1d;
+  --vp-c-bg-safe: #201f1d;
+  --vp-c-gray-1: #56514b;
+  --vp-c-gray-2: #45413c;
+  --vp-c-gray-3: #35322e;
+  --vp-c-gray-soft: rgb(150 140 125 / 18%);
+  --vp-c-divider: #33302d;
+  --vp-c-border: #4a4641;
+  --vp-c-text-1: #f3efe9;
+  --vp-c-text-2: #b3ada5;
+  --needle: #ff8a47;
+}
+
+/* Orange means "this one", as in the app. */
+.vp-sidebar .is-active > .item > .indicator {
+  background-color: var(--needle) !important;
+}
+
 /* Screenshots come in pairs, name-light.png and name-dark.png. Only the one that
    matches the theme shows. */
 [data-theme="dark"] :is(figure, p):has(> img[src*="-light"]),
 [data-theme="light"] :is(figure, p):has(> img[src*="-dark"]) {
-  display: none;
+  display: none !important;
 }
 
+/* A click makes them large. */
 .vp-doc :is(figure, p) > img {
   border: 1px solid var(--vp-c-divider);
   border-radius: 6px;
+}
+
+/* The scroll position says it already, and on a phone the button covers text. */
+.vp-back-to-top {
+  display: none !important;
+}
+
+/* The space was for the date and the reading time. */
+.vp-doc-title .page-title {
+  padding-bottom: 20px !important;
+}
+
+/* The app shows itself without scrolling. */
+@media (min-width: 960px) {
+  .vp-home-doc-hero.has-image {
+    padding-top: 104px !important;
+    padding-bottom: 8px !important;
+  }
+}
+
+/* The page has a title of its own. */
+.releases > h2 {
+  display: none;
+}
+
+/* Phones sit side by side, and two by two where that's too narrow. The picture
+   has the round corners already. */
+.vp-doc p:has(> img[src*="/phone-"]) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.vp-doc p:has(> img[src*="/phone-"]) > br {
+  display: none;
+}
+.vp-doc p > img[src*="/phone-"] {
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+.vp-doc p:has(> img[src*="/phone-"]):not(:has(> img ~ img)) {
+  grid-template-columns: minmax(0, 260px);
+}
+@media (max-width: 639px) {
+  .vp-doc p:has(> img[src*="/phone-"] ~ img) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .vp-doc kbd {
@@ -26,4 +124,29 @@
 /* The keys of one combination stay together. */
 .vp-doc td:first-child:has(kbd) {
   white-space: nowrap;
+}
+
+/* Three buttons don't fit next to each other on a phone. */
+@media (max-width: 639px) {
+  .actions > .action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    max-width: 100%;
+  }
+}
+
+/* Diagrams in the colours of the page, and never wider than it. */
+[class*="mermaid"] svg {
+  max-width: 100% !important;
+  height: auto !important;
+}
+[class*="mermaid"] svg .node :is(rect, polygon, circle, path) {
+  fill: var(--vp-c-bg-soft) !important;
+  stroke: var(--vp-c-border) !important;
+  filter: none !important;
+}
+[class*="mermaid"] svg .nodeLabel {
+  color: var(--vp-c-text-1) !important;
 }

@@ -5,7 +5,7 @@ import { plumeTheme } from "vuepress-theme-plume";
 
 import { menu } from "./sections";
 
-const description = "Plays the music on your own Navidrome server. For Mac, iPhone and iPad.";
+const description = "Plays the music on your own Navidrome server. For Mac, iPhone, iPad and Apple TV.";
 
 export default defineUserConfig({
   // The research is for whoever works on needle. It stays on GitHub.
@@ -31,8 +31,8 @@ export default defineUserConfig({
     docsKitPlugin({
       github: {
         // Listed repositories are fetched from the GitHub API at build time, and
-        // in CI a failed fetch fails the build. No page shows them yet.
-        repos: [],
+        // in CI a failed fetch fails the build. The page with the releases shows this one.
+        repos: ["SpechtLabs/needle"],
       },
     }),
   ],
@@ -57,9 +57,11 @@ export default defineUserConfig({
     markdown: {
       collapse: true,
       mermaid: true,
-      image: { figure: true, lazyload: true, size: true },
+      // The alt texts describe the pictures; as captions they'd only repeat them.
+      image: { figure: false, lazyload: true, size: true },
     },
 
+    readingTime: false,
     watermark: false,
   }),
 });

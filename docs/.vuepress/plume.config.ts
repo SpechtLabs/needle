@@ -20,7 +20,8 @@ export default defineThemeConfig({
 
   prevPage: true,
   nextPage: true,
-  createTime: true,
+  createTime: false,
+  backToTop: false,
 
   footer: {
     message:
@@ -43,7 +44,7 @@ export default defineThemeConfig({
   },
 
   navbar: [
-    ...menu.map(({ text, icon, items }) => ({ text, icon, link: items[0].link })),
-    { text: "Releases", icon: "mdi:tag", link: "https://github.com/SpechtLabs/needle/releases" },
+    // Without icons, or the bar doesn't fit on a small laptop.
+    ...menu.map(({ text, items }) => ({ text, link: items[0].link })),
   ],
 });
