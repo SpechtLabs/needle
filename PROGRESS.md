@@ -119,7 +119,7 @@ TestFlight has two groups. New builds go to the developer's by themselves. "Dist
 
 needle gets a release after a major piece of work, once a day at most. The pull request with the next version stays open and collects until then.
 
-The groups were split on 2026-12-31. The group script ran against a pretend App Store Connect. The job itself hasn't run yet.
+The groups were split on 2026-12-31. Build 16 was the first one after that, and App Store Connect shows it for the developer's group only. The group script ran against a pretend App Store Connect; building without a signature and the signed export ran on this Mac. The job itself hasn't run yet: it needs the secrets `ASC_KEY`, `ASC_KEY_ID` and `ASC_ISSUER_ID`, which `scripts/testflight-secrets.sh` sets.
 
 From April 2027 Apple only takes builds made with Xcode 27. needle builds with Xcode 26.2 and 27.3: on 2026-12-31 the core tests and the iPhone, iPad and Apple TV suites passed with 27.3 on the 26.2 simulators. GitHub's Macs only have 26.x, so releases still use 26.2.
 
