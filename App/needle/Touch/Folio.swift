@@ -22,6 +22,14 @@ enum Folio {
 }
 
 extension View {
+    /// The clock lies on the right page, so it takes the ink that can be read there.
+    @ViewBuilder func clock(isDark: Bool) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) { toolbarColorScheme(isDark ? .dark : .light, for: .statusBar) } else { self }
+        #else
+        self
+        #endif
+    }
     /// A ground up to the edges of the screen, by numbers. A page that's turning isn't given the room outside the safe area.
     func ground(_ c: Color, _ i: EdgeInsets) -> some View { background { c.padding(.top, -i.top).padding(.bottom, -i.bottom).padding(.trailing, -i.trailing) } }
 }
@@ -134,7 +142,7 @@ private struct RightPage: View {
                         .buttonStyle(.plain).matchedTransitionSource(id: "sleeve", in: space).accessibilityLabel("Now Playing")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.title).headline(28).lineLimit(3).minimumScaleFactor(0.7)
-                        Button(s.artist ?? "") { if let id = model.artistID(s) { place.open(.artist(id)) } }.buttonStyle(.plain).foregroundStyle(.secondary).lineLimit(2)
+                        Button(s.artist ?? "") { if let id = model.artistID(s) { place.open(.artist(id)) } }.buttonStyle(.plain).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Heart(song: s, size: 20).padding(.leading, -11).padding(.bottom, -8)
                     }
@@ -153,7 +161,7 @@ private struct RightPage: View {
         }
         .padding(.leading, Folio.gutter).padding(.trailing, Folio.gutter).padding(.top, Self.top).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .foregroundStyle(g.ink, g.ink.opacity(0.75), g.ink.opacity(0.3)).tint(g.ink)
-        .ground(known == nil ? Color.side : g.color, insets).environment(\.colorScheme, g.isDark ? .dark : .light)
+        .ground(known == nil ? Color.side : g.color, insets).environment(\.colorScheme, g.isDark ? .dark : .light).clock(isDark: known == nil ? scheme == .dark : g.isDark)
         .edge(of: model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
     }
 }

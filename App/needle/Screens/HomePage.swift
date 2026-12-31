@@ -11,6 +11,7 @@ struct HomePage: View {
     @Environment(\.scenePhase) private var phase
     @State private var renaming: SavedPlaylist?
     @State private var deleting: SavedPlaylist?
+    @State private var isAtTop = true
 
     static let mix = QueueSource(.songs, id: "picks", title: "Picked for today"), favorites = QueueSource(.songs, id: "favorites", title: "Favorites")
 
@@ -32,6 +33,9 @@ struct HomePage: View {
         }
         .pulls().background(Color.page).renames($renaming).deletes($deleting)
         #if os(iOS)
+        // iOS 27 draws the header's edge here even before anything has moved.
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { isAtTop = $1 }
+        .scrollEdgeEffectHidden(place.isPhone && isAtTop, for: .top)
         .navigationTitle(place.isPhone ? "Home" : "").pageBar(nil) { if place.isPhone { SettingsButton() } }
         #endif
         .task(id: [model.catalogue.fetched, phase == .active ? Calendar.current.startOfDay(for: .now) : nil]) { await model.pick() }

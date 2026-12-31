@@ -5,6 +5,12 @@ import XCTest
     private var app: XCUIApplication!
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
+    /// The player shows the queue itself: on an iPad, and on an iPhone Duo that's open.
+    private var hasQueue: Bool { app.windows.firstMatch.frame.width >= 740 }
+    /// The outer screen of an iPhone Duo is too short for the line with the next song. A button leads to the queue instead.
+    private var isShort: Bool { !hasQueue && app.windows.firstMatch.frame.height < 700 }
+    private func openQueue() { app.buttons.matching(NSPredicate(format: isShort ? "label == 'Queue'" : "label BEGINSWITH 'Next: '")).firstMatch.tap() }
+
     override func setUp() async throws { continueAfterFailure = false; XCUIDevice.shared.orientation = .portrait }
     override func tearDown() async throws { picture("last-" + (name.split(separator: " ").last ?? "").dropLast()); app?.terminate(); XCUIDevice.shared.orientation = .portrait }
 
@@ -120,9 +126,9 @@ import XCTest
         launch("-open", "playlist:Sunday")
         see("8 songs"); see("Salt Year")
         app.buttons.matching(NSPredicate(format: "label == 'Now Playing' OR label BEGINSWITH 'Salt Year, Vesper'")).firstMatch.tap()
-        see("Playing from"); see(isPad ? "Rest of Drive" : "Next: 赤いポスト"); picture("player")
+        see("Playing from"); if !isShort { see(hasQueue ? "Rest of Drive" : "Next: 赤いポスト") }; picture("player")
         tap("Next Song")
-        see(isPad ? "2 songs" : "Next: Canal Lights"); picture("player-next")
+        if isShort { see("赤いポスト") } else { see(hasQueue ? "2 songs" : "Next: Canal Lights") }; picture("player-next")
         text("FLAC").tap(); see("In your library"); picture("player-sound")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         tap("Close")
@@ -132,18 +138,21 @@ import XCTest
     /// The queue lies over the player, and closing it leads back to the player and from there to the page before.
     func testQueueOverPlayer() throws {
         launch("-open", "home")
-        if isPad { throw XCTSkip("the iPad's player shows the queue itself") }
+        if hasQueue { throw XCTSkip("the player shows the queue itself") }
         see("Picked for today"); app.buttons["mini"].firstMatch.tap(); see("Playing from")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch.tap()
+        openQueue()
         see("Added by you")
         // It used to close with the player and come up again from the page below.
         for _ in 0..<10 { XCTAssertTrue(text("Added by you").exists); RunLoop.current.run(until: .now + 0.1) }
-        picture("queue-over-player"); tap("Close")
+        picture("queue-over-player")
+        // The player under it has a button of the same name.
+        let close = app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex.last { $0.isHittable }; XCTAssertNotNil(close); close?.tap()
         XCTAssertTrue(text("Added by you").waitForNonExistence(timeout: 4)); sleep(1)
         XCTAssertTrue(text("Playing from").isHittable, "the player is gone"); picture("queue-closed")
         // The queue also leads to a page, and then both make room.
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch.tap(); see("Added by you")
-        tap("Save as Playlist"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 4)); keyboard(); f.typeText("Over the Player"); tap("Save")
+        // A tap while the queue still slides in is lost. The queue has a field of its own, so the alert is asked for its one.
+        openQueue(); see("Added by you"); sleep(1)
+        tap("Save as Playlist"); let f = app.alerts.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 4)); keyboard(); f.typeText("Over the Player"); tap("Save")
         see("4 songs"); XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4)); picture("queue-saved")
     }
 
@@ -341,8 +350,10 @@ import XCTest
     /// Puts both widgets on the simulator's home screen and presses play in one.
     func testWidgets() {
         launch("-open", "playlist:Sunday"); see("8 songs"); sleep(2)
-        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), isDuo = isShort
         XCUIDevice.shared.press(.home); sleep(1)
+        // On an iPhone Duo with iOS 27.3 the simulated button does nothing.
+        if app.state == .runningForeground { home.activate(); sleep(2) }
         func button(_ names: String...) -> XCUIElement { home.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch }
         for (page, name) in ["Now Playing", "Playlists"].enumerated() {
             let shown = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@", page == 0 ? "Next Song" : "Play Drive to the Coast")).firstMatch
@@ -364,11 +375,14 @@ import XCTest
             sleep(2)
         }
         picture("widgets")
+        // In a widget on an iPhone Duo (iOS 27.3) a tap on the element lands beside it, so there it goes to the place on the screen.
         let play = home.buttons["Play"].firstMatch
-        XCTAssertTrue(play.waitForExistence(timeout: 6)); play.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 6)); sleep(1)
+        func press(_ b: XCUIElement) { if isDuo { home.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.565)).tap() } else { b.tap() } }
+        press(play)
         XCTAssertTrue(home.buttons["Pause"].firstMatch.waitForExistence(timeout: 10), "the widget still says play")
         picture("widgets-playing")
-        home.buttons["Pause"].firstMatch.tap()
+        press(home.buttons["Pause"].firstMatch)
     }
 
     func testLargeText() {
