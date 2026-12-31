@@ -381,7 +381,7 @@ private extension AppModel {
         place = 0; motion = .waiting; r.changed(); r.changed(); motion = .playing; r.changed()
         #expect(told.map(\.?.position) == [60, 0] && told[1]?.isPlaying == true)
         // The sound came back later than the system counts: that's put right, once.
-        try await Task.sleep(for: .seconds(0.6)); #expect(told.count == 3 && told[2]?.position == 0)
+        #expect(await soon { told.count == 3 }); try await Task.sleep(for: .seconds(0.6)); #expect(told.count == 3 && told.last??.position == 0)
         // A wait that lasts is a pause after all.
         place = 50; motion = .waiting; r.changed(); #expect(told.last??.isPlaying == true && told.count == 4)
         #expect(await soon { told.last??.isPlaying == false }); #expect(told.count == 5)
