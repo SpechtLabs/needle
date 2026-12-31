@@ -357,7 +357,8 @@ import XCTest
         func button(_ names: String...) -> XCUIElement { home.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch }
         for (page, name) in ["Now Playing", "Playlists"].enumerated() {
             let shown = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@", page == 0 ? "Next Song" : "Play Drive to the Coast")).firstMatch
-            if shown.waitForExistence(timeout: 2) { continue }
+            // After an update of the app the Home Screen takes a while until it tells what's in a widget.
+            if shown.waitForExistence(timeout: 10) { continue }
             home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 1.6)
             let edit = button("Edit"); XCTAssertTrue(edit.waitForExistence(timeout: 5)); edit.tap()
             let add = button("Add Widget"); XCTAssertTrue(add.waitForExistence(timeout: 5)); add.tap()
