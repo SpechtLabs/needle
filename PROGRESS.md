@@ -46,9 +46,10 @@ Songs and artists have a Suggest menu: More Often, Less Often, Never. It's kept 
 
 ### iPhone Duo
 
-The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/ui/design.md`. This Mac's Xcode 26.2 has no simulator of the Duo, so it was built on a stage: a window with the sizes of both screens on `needle-Duo`, an iPad simulator (`-duo closed`, steps `unfold` and `fold`). The sizes and safe areas (466 × 678 and 951 × 669 points, the status bar at the right) are what others measured in Apple's simulator; Apple publishes no points. `testOpensLikeABook` opens and closes it. Still open, and all of it needs Xcode 27.1:
+The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/ui/design.md`. It was built on a stage in an iPad simulator (`needle-Duo`, `-duo closed`, steps `unfold` and `fold`), because Xcode 26.2 has no Duo. Since 2026-12-31 it also runs in Apple's own simulator, `needle-iPhoneDuo` with iOS 27.3 and Xcode 27.3: looked at closed and open, in light, dark and with large text, and while it opens. The fold lies where needle expected it. The touch tests pass there on the outer screen. What was wrong and is fixed: the clock was hard to read on the right page, a line stood under Home's title before anybody scrolled, and long artist names were cut off. Still open:
 
-- Built with the iOS 26 SDK, needle stands at iPhone size in the middle of the open screen, with empty space around it. Only apps built with 27.1 get all of it. Its simulator needs macOS 26.6; this Mac has 26.2.
+- Builds from GitHub, such as the disk image, use the iOS 26 SDK. An iPhone app built that way stands at iPhone size in the middle of the open screen. TestFlight builds come from this Mac and Xcode 27.3 from build 15 on, and get all of it.
+- Nobody has held needle on a real Duo.
 - The page turns by itself when the window changes size. With `onHingeChange` it could follow the hinge.
 - Half opened, as on a table, there's no special layout.
 
@@ -104,13 +105,15 @@ Build 0.1.0 (6) shows what's downloaded and has a button for it; before, that wa
 
 Build 0.1.2 (9) tells the system about a jump once. A scrub or "back" used to go out as a pause at the new place and as playing again about half a second later, and the owner's car went on counting from the old place. A cover that arrived late could also send an old position again. Read from the simulator's system log before and after: two messages became one. The report itself is covered by `aJumpIsToldOnceAndWithoutAPause`. No car has seen it yet.
 
-For the next one, archive with `-allowProvisioningUpdates` and export with the method `app-store-connect` and the destination `upload`. From April 2027 Apple only takes builds made with Xcode 27. needle builds with Xcode 26.2 and 27.3: on 2026-12-31 the core tests and the iPhone, iPad and Apple TV suites passed with 27.3 on the 26.2 simulators. GitHub's Macs only have 26.x, so releases still use 26.2. No archive has been made with 27.3 yet.
+Build 0.1.5 (15) is the first one made with Xcode 27.3. It has Suggest with "More Often", "Less Often" and "Never", the same picks on every device, and the fixes for the iPhone Duo.
+
+For the next one, archive with `-allowProvisioningUpdates` and export with the method `app-store-connect` and the destination `upload`. From April 2027 Apple only takes builds made with Xcode 27. needle builds with Xcode 26.2 and 27.3: on 2026-12-31 the core tests and the iPhone, iPad and Apple TV suites passed with 27.3 on the 26.2 simulators. GitHub's Macs only have 26.x, so releases still use 26.2.
 
 `.github/workflows/test.yml` runs the core tests and builds both apps, for pull requests and before every release. It needs no secrets, and GitHub's Mac runners are free for public repositories. Xcode Cloud isn't set up yet. It's meant to build and sign for TestFlight; 25 hours a month come with the developer membership. The touch tests run on this Mac only.
 
 ## Good to know
 
-- Simulators named `needle-…` belong to this project: iPhone (17 Pro), Air, ProMax, iPad (13-inch), iPad11 and Duo (the stage). SM-iPhone and SM-iPad don't: leave them alone.
+- Simulators named `needle-…` belong to this project: iPhone (17 Pro), Air, ProMax, iPad (13-inch), iPad11, TV, Duo (the stage) and iPhoneDuo (Apple's, with iOS 27.3). SM-iPhone and SM-iPad don't: leave them alone.
 - `App/TouchTests/Drive.swift` lets somebody use the app through commands in a file, also while the Mac is locked: `TEST_RUNNER_DRIVE=<folder>`.
 - The real server is read only for tests and tools: tests never write there. The app writes what somebody does in it: playlists, hearts, ratings and plays.
 - The code is public on GitHub since 2026-12-30.

@@ -42,7 +42,7 @@ run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'generic
 [tasks."test:touch"]
 description = "Touch tests on the simulators needle-iPhone and needle-iPad"
 dir = "App"
-run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'platform=iOS Simulator,name=needle-iPhone' -destination 'platform=iOS Simulator,name=needle-iPad' -derivedDataPath ../DerivedData/ios -quiet test ARCHS=arm64"
+run = "xcodebuild -project needle.xcodeproj -scheme needle -destination 'platform=iOS Simulator,name=needle-iPhone,OS=26.2' -destination 'platform=iOS Simulator,name=needle-iPad,OS=26.2' -derivedDataPath ../DerivedData/ios -quiet test ARCHS=arm64"
 
 [tasks.docs-lint]
 description = "Lint the documentation"
