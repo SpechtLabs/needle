@@ -26,7 +26,7 @@ private struct Edge: ViewModifier {
 }
 extension View { func edge(of a: Album?, _ g: Binding<Ground?>) -> some View { modifier(Edge(album: a, ground: g)) } }
 
-/// Four sleeves as one square, or one if the songs come from fewer albums. None of them is cropped.
+/// Four sleeves as one square, or one if the songs come from fewer albums.
 struct Mosaic: View {
     var albums: [Album]
     var body: some View {

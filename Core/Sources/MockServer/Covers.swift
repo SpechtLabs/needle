@@ -11,7 +11,7 @@ enum Covers {
         guard let name = index["\(artist) | \(title)"],
               let url = Bundle.module.url(forResource: name, withExtension: "jpg") ?? Bundle.module.url(forResource: name, withExtension: "jpg", subdirectory: "covers"),
               let s = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: min(max(size, 16), 800)] as CFDictionary) else { return nil }
+              let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: min(max(size, 16), 1400)] as CFDictionary) else { return nil }
         let d = NSMutableData(), to = CGImageDestinationCreateWithData(d, UTType.jpeg.identifier as CFString, 1, nil)!
         CGImageDestinationAddImage(to, i, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
         return CGImageDestinationFinalize(to) ? d as Data : nil

@@ -21,7 +21,7 @@ struct Board: Codable, Equatable {
         folder.flatMap { try? Data(contentsOf: $0.appending(path: "board.json")) }.flatMap { try? JSONDecoder().decode(Board.self, from: $0) }
     }
     /// Names of files are made from the server's ids, so they're kept to letters and digits.
-    static func file(_ cover: String) -> String { cover.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? String($0) : "_" }.joined() + ".jpg" }
+    static func file(_ cover: String) -> String { cover.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? String($0) : "_" }.joined() + "-square.jpg" }
     static func picture(_ cover: String?) -> URL? { cover.flatMap { c in folder?.appending(path: file(c)) } }
 }
 

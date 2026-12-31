@@ -129,6 +129,8 @@ Build 0.1.2 (9) for Apple TV went to TestFlight on 2026-12-31 and ran on the own
 
 The Home Screen shows covers while needle is selected in the top row: the song to carry on with, then Favorites and the playlists, up to nine. A swipe up makes them full screen, with Play and More Info. The app draws the pictures and leaves them in the shared folder, and the extension NeedleShelf hands them to the system, so they're as new as the last time needle ran. Checked in the simulator with the invented music, buttons and a start from cold included. Once, after many reinstalls, the simulator showed the plain picture until it was restarted. Uploaded as TV build 11; not yet seen on the real Apple TV.
 
+A cover that isn't square shows its middle, everywhere a cover is shown and also on the lock screen. The server shrinks by the long side, so needle asks for wide ones again in a larger size; covers that were already on the device are replaced the next time they're looked at. Tested with an invented 16:9 cover. In build 12.
+
 An archive for the TV has to be signed ad hoc with `Support/needle-ios.entitlements` (extension first, then the app) before the export, or the shared folder is missing from the result.
 
 Missing: a check in the pipeline, signing in by way of the iPhone as it's drawn, and larger text. Not tried by hand: every gesture on the real remote (touches, swipes, holding, presses at the edge of the ring), VoiceOver itself, what happens after the system deleted the files, and how the resting picture gets along with the system's own.

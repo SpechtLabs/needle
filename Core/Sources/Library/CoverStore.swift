@@ -10,6 +10,8 @@ public actor CoverStore {
     private var running: [String: Task<Data?, Never>] = [:]
     /// Covers the server hasn't got, so it isn't asked on every scroll.
     private var missing: Set<String> = []
+    /// Covers that aren't square and were asked for again, larger.
+    private var widened: Set<String> = []
 
     public init(folder: URL, session: URLSession = .shared) throws {
         self.folder = folder; self.session = session
@@ -24,20 +26,36 @@ public actor CoverStore {
 
     /// The cover, from disk or from the server. While the full one is out of reach the small one has to do.
     public func cover(_ id: String, _ size: Size, from client: Client?) async -> Data? {
-        if let d = onDisk(id, size) { return d }
         let key = "\(id)-\(size.rawValue)"
-        guard let client, !missing.contains(id) else { return size == .full ? onDisk(id, .small) : nil }
-        let task = running[key] ?? Task { await fetch(client.coverArtURL(id: id, size: size.rawValue), id, size) }
+        let old = onDisk(id, size)
+        // One from before needle cropped covers may be too small for it.
+        if let old, client == nil || widened.contains(key) || Self.wider(old, size) == nil { return old }
+        guard let client, !missing.contains(id) else { return old ?? (size == .full ? onDisk(id, .small) : nil) }
+        let task = running[key] ?? Task { await fetch(id, size, client) }
         running[key] = task
         let d = await task.value
         running[key] = nil
-        return d ?? (size == .full ? onDisk(id, .small) : nil)
+        return d ?? old ?? (size == .full ? onDisk(id, .small) : nil)
     }
 
-    private func fetch(_ url: URL, _ id: String, _ size: Size) async -> Data? {
+    /// The server shrinks by the long side, so a wide cover comes too small to be cropped. Then it's asked for a larger one;
+    /// nil if this one will do or the server has nothing larger.
+    private static func wider(_ d: Data, _ size: Size) -> Int? {
+        guard let s = Square.size(d), max(s.w, s.h) == size.rawValue else { return nil }
+        let n = Square.long(s, for: size.rawValue)
+        return n > size.rawValue * 21 / 20 ? n : nil
+    }
+
+    private func fetch(_ id: String, _ size: Size, _ client: Client) async -> Data? {
+        guard var d = await load(client.coverArtURL(id: id, size: size.rawValue), id) else { return nil }
+        if let n = Self.wider(d, size), let large = await load(client.coverArtURL(id: id, size: n), id) { d = large; widened.insert("\(id)-\(size.rawValue)") }
+        try? d.write(to: file(id, size), options: .atomic)
+        return d
+    }
+
+    private func load(_ url: URL, _ id: String) async -> Data? {
         guard let (d, r) = try? await session.data(from: url), let h = r as? HTTPURLResponse else { return nil }
         guard h.statusCode == 200, h.mimeType?.hasPrefix("image/") == true else { if h.statusCode == 404 || h.mimeType?.hasSuffix("json") == true { missing.insert(id) }; return nil }
-        try? d.write(to: file(id, size), options: .atomic)
         return d
     }
 

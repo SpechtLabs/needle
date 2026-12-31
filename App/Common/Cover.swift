@@ -1,10 +1,9 @@
 import AppCore
-import ImageIO
 import Library
 import OpenSubsonic
 import SwiftUI
 
-/// A record's sleeve: whole, square corners, nothing printed on it. A cover that isn't square keeps its shape.
+/// A record's sleeve: square corners, nothing printed on it. Of a cover that isn't square it shows the middle.
 struct Cover: View {
     var album: Album?
     var size: CoverStore.Size = .small
@@ -20,8 +19,6 @@ struct Cover: View {
                 if isMissing { Plain(title: album?.name ?? "") }
             }
         }
-        .aspectRatio(image.map { Double($0.width) / Double($0.height) } ?? 1, contentMode: .fit)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .aspectRatio(1, contentMode: .fit)
         .task(id: Key(id: album?.coverArt, size: size, isIn: model.connection == .connected)) { await load() }
         .accessibilityHidden(true)
@@ -65,10 +62,7 @@ struct Cover: View {
         get { cache.object(forKey: "\(id) \(size.rawValue)" as NSString)?.image }
         set { if let newValue { cache.setObject(Box(newValue), forKey: "\(id) \(size.rawValue)" as NSString, cost: newValue.bytesPerRow * newValue.height) } }
     }
-    @concurrent nonisolated static func decode(_ d: Data, _ side: Int) async -> CGImage? {
-        guard let s = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary)
-    }
+    @concurrent nonisolated static func decode(_ d: Data, _ side: Int) async -> CGImage? { Square.image(d, side: side) }
 }
 
 extension AppModel {

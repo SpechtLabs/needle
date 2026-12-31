@@ -115,7 +115,7 @@ One line under the transport says what's playing: "FLAC, 44.1 kHz, 16 bit, as it
 
 - **Type.** SF Pro. Names of playlists, pages and the playing song are in its bold condensed cut, as on sleeve's spines. Times in tabular figures.
 - **Colour.** Orange (`#D94E00` in light, `#FF8A47` in dark) means "this song is playing" and nothing else. Three small bars say the same as a shape. Buttons and selections are ink and grey.
-- **Covers** aren't cropped or printed on, with no shadow and no blurred copy behind.
+- **Covers** are square: one that isn't, like the wide picture of a video, shows its middle. Nothing is printed on them, with no shadow and no blurred copy behind.
 - **Progress** is one unbroken line.
 - **Motion.** The page divides when a search starts. Nothing else moves by itself.
 

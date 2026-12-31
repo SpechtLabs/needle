@@ -1,4 +1,5 @@
 import Foundation
+import Library
 import MediaPlayer
 #if !os(macOS)
 import AVFoundation
@@ -90,9 +91,9 @@ import AppKit
     /// The system asks for the picture on a thread of its own, so the closure mustn't belong to the main actor.
     private nonisolated static func art(_ d: Data) -> MPMediaItemArtwork? {
         #if !os(macOS)
-        guard let i = UIImage(data: d) else { return nil }
+        guard let i = Square.isSquare(d) ? UIImage(data: d) : Square.image(d, side: 1400).map({ UIImage(cgImage: $0) }) else { return nil }
         #else
-        guard let i = NSImage(data: d) else { return nil }
+        guard let i = Square.isSquare(d) ? NSImage(data: d) : Square.image(d, side: 1400).map({ NSImage(cgImage: $0, size: .zero) }) else { return nil }
         #endif
         return MPMediaItemArtwork(boundsSize: i.size) { @Sendable _ in i }
     }

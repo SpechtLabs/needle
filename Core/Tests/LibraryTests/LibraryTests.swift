@@ -1,5 +1,7 @@
+import CoreGraphics
 import Foundation
-import Library
+import ImageIO
+@testable import Library
 import MockServer
 import OpenSubsonic
 import Storage
@@ -85,6 +87,41 @@ private func fetched() async throws -> (MockNavidrome, Client, CatalogueStore, C
         #expect(p.songs.filter { !$0.isKept }.map(\.song.id) == recent.map(\.id) + [older[0].id])
         let here = Dictionary(uniqueKeysWithValues: recent.map { ($0.id, Rendition.original) })
         #expect(LoadPlan(kept: [], keepAs: opus, recent: [recent], here: here, room: .max).songs.isEmpty)
+    }
+
+    @Test func aWideCoverIsLargeEnoughToCrop() async throws {
+        let (mock, client, _, c) = try await fetched()
+        defer { withExtendedLifetime(mock) {} }
+        let id = try #require(c.albums.first { $0.name.hasPrefix("Lanterns Along") }?.coverArt)
+        let folder = FileManager.default.temporaryDirectory.appending(path: "needle-test-\(UUID().uuidString)")
+        let covers = try CoverStore(folder: folder)
+        // As an earlier needle left it: shrunk by its long side.
+        let (old, _) = try await URLSession.shared.data(from: client.coverArtURL(id: id, size: 480))
+        #expect(Square.size(old)!.w == 480 && Square.size(old)!.h == 270)
+        try old.write(to: folder.appending(path: "\(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)-480"))
+        #expect(await covers.cover(id, .small, from: nil) == old)
+        let d = try #require(await covers.cover(id, .small, from: client))
+        #expect(Square.size(d)!.h == 480 && covers.onDisk(id, .small) == d)
+        let i = try #require(Square.image(d, side: 480))
+        #expect(i.width == 480 && i.height == 480)
+        // There's nothing larger than the original, so the full one is as good as it gets.
+        let full = try #require(await covers.cover(id, .full, from: client).flatMap { Square.image($0, side: 1400) })
+        #expect(full.width == 720 && full.height == 720)
+    }
+
+    @Test func theMiddleIsWhatStays() throws {
+        for (w, h) in [(300, 100), (100, 300), (100, 100)] {
+            let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            c.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)); c.fill(CGRect(x: (w - 100) / 2, y: (h - 100) / 2, width: 100, height: 100))
+            let d = NSMutableData(), to = CGImageDestinationCreateWithData(d, "public.png" as CFString, 1, nil)!
+            CGImageDestinationAddImage(to, c.makeImage()!, nil); #expect(CGImageDestinationFinalize(to))
+            let i = try #require(Square.image(d as Data, side: 100))
+            #expect(i.width == 100 && i.height == 100)
+            var px = [UInt8](repeating: 0, count: 100 * 100 * 4)
+            px.withUnsafeMutableBytes { p in CGContext(data: p.baseAddress, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 400, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: 100, height: 100)) }
+            #expect(stride(from: 0, to: px.count, by: 4).allSatisfy { px[$0] < 30 && px[$0 + 2] > 225 })
+        }
     }
 
     @Test func coversComeFromDiskWhenTheServerIsGone() async throws {

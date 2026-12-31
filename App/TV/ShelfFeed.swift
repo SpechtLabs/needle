@@ -28,7 +28,7 @@ final class ShelfFeed {
         func add(_ id: String, _ above: String?, _ title: String, _ below: String, _ albums: [Album], _ play: URL, _ show: URL) {
             let c = albums.compactMap(\.coverArt), covers = c.count >= 4 ? Array(c.prefix(4)) : Array(c.prefix(1))
             guard !covers.isEmpty, out.count < Self.most else { return }
-            let name = SHA256.hash(data: Data((covers + [above ?? "", title, below]).joined(separator: "\n").utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() + ".jpg"
+            let name = SHA256.hash(data: Data((["square"] + covers + [above ?? "", title, below]).joined(separator: "\n").utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() + ".jpg"
             out.append(Plan(item: .init(id: id, above: above, title: title, below: below, picture: name, play: play, show: show), covers: covers))
         }
         if let s = model.currentSong, let a = model.currentAlbum {
@@ -79,7 +79,6 @@ final class ShelfFeed {
         c.interpolationQuality = .high
         let n = pictures.count == 1 ? 1 : 2, side = h / n
         for (i, p) in pictures.prefix(n * n).enumerated() {
-            // Never cropped: a sleeve that isn't square keeps its shape on the colour.
             let f = Double(side) / Double(max(p.width, p.height)), pw = Double(p.width) * f, ph = Double(p.height) * f
             c.draw(p, in: CGRect(x: Double(w - h + (i % n) * side) + (Double(side) - pw) / 2, y: Double(h - (i / n + 1) * side) + (Double(side) - ph) / 2, width: pw, height: ph))
         }
