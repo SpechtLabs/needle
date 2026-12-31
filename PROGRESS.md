@@ -115,6 +115,10 @@ For the next one, archive with `-allowProvisioningUpdates` and export with the m
 - The real server is read only for tests and tools: tests never write there. The app writes what somebody does in it: playlists, hearts, ratings and plays.
 - The code is public on GitHub since 2026-12-30.
 
+## Demo folders
+
+Until 2026-12-31 every start of the demo left some 300 MB in the app's temporary folder. 728 test runs filled the disk that way. A new demo now clears away the ones before (`DemoFolder`); on a Mac only those older than a day, since another window may be using one.
+
 ## Seen once, not explained
 
 With the tests slowed down, `theQueueComesBackAfterARestartWithoutAServer` failed once because nothing played after the restart. It passed in the ten slowed-down runs after that. The test now says what the player was doing.

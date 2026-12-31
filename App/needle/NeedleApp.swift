@@ -99,7 +99,7 @@ import SwiftUI
         if let a = UserDefaults.standard.string(forKey: "server"), let u = URL(string: a), u.host() == "127.0.0.1" { return await away(u) }
         #endif
         do {
-            let server = MockNavidrome(signIn: .proxy), folder = FileManager.default.temporaryDirectory.appending(path: "needle-demo-\(UUID().uuidString)")
+            let server = MockNavidrome(signIn: .proxy), folder = DemoFolder.fresh()
             let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), system: !Staging.isOn, access: .personal)
             place.model = m; mock = server; isDemo = true; model = m; feedWidgets(m)
             await m.start()

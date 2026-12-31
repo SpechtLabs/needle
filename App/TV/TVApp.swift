@@ -81,7 +81,7 @@ import SwiftUI
     func demo() async {
         model?.stop()
         do {
-            let server = MockNavidrome(signIn: .proxy), f = FileManager.default.temporaryDirectory.appending(path: "needle-demo-\(UUID().uuidString)")
+            let server = MockNavidrome(signIn: .proxy), f = DemoFolder.fresh()
             let m = try AppModel(folder: f, network: NetworkWatch(monitored: false), secrets: Forgetful(), access: .personal)
             m.change { $0.loadsRecent = false }
             await m.start()
