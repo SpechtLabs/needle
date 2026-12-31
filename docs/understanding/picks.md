@@ -6,7 +6,7 @@ createTime: 2026/12/30 16:00:00
 permalink: /understanding/picks/
 ---
 
-Home proposes music out of the library somebody has. It does that by counting and comparing on the device: there's no language model and no service. The code is `Core/Sources/Library/Taste.swift`, about 200 lines.
+Home proposes music out of the library somebody has. It does that by counting and comparing on the device: there's no language model and no service. The code is `Core/Sources/Library/Taste.swift`, about 250 lines.
 
 ## What it looks at
 
@@ -14,13 +14,30 @@ Home proposes music out of the library somebody has. It does that by counting an
 | --- | --- |
 | A song played to the end | 1 |
 | A song played at least halfway, or for four minutes | 0.6 |
-| A song left within 30 seconds for another one | -0.4 |
+| A song left within 30 seconds for another one | -0.4, only if the server keeps no list of plays |
 | Its place in a playlist | 0.7 for each playlist |
 | A heart | 2.5 |
 | Plays the server counted, also from other apps | 0.35 × log2(1 + plays), without the ones this device sent |
-| The server's rating | +1.5 for five stars, +0.8 for four, -1.5 for one or two |
+| A song's rating | +1.5 for five stars, +0.8 for four, -0.8 for two, -1.5 for one |
+| An artist's rating | Moves the artist's value, which goes from -1 to 1: +0.6 for five stars, +0.3 for four, -0.3 for two |
 
 Plays and skips fade: after 45 days they count half.
+
+## More, less, never
+
+The menu of a song has **Suggest**, with **More Often**, **Less Often** and **Never** for the song and for its artist. needle keeps the answer as a normal rating on the server, so it belongs to your account and counts on all your devices. A song without stars stands in the middle, as if it had three:
+
+| Stars | What happens |
+| --- | --- |
+| 5 | Suggested much more often |
+| 4 | Suggested more often |
+| None, or 3 | As usual |
+| 2 | About a third as likely, no more than one song by such an artist in a mix, and never as "For a change" |
+| 1 | Never suggested, neither on Home nor for a playlist. You can still play it |
+
+One star for an artist rules out every song they're on. The settings list what you ruled out, with **Suggest Again** beside it.
+
+These are the ratings every app for Navidrome shows. If you've given one star to songs for another reason, needle won't suggest those either. Navidrome can also show the average rating to everybody on the server.
 
 ## What it makes of that
 
@@ -30,7 +47,7 @@ A song's score is 42 % artist, 33 % genre, 15 % company and 10 % decade. Then th
 
 - **Rest.** A song heard today is worth nothing today, and after three weeks half of its value is back. One that was never heard gets a bit extra.
 - **News.** An album counts as new for 90 days after it came into the library, and less each day.
-- **Luck.** Every song gets a number from its id and the date. It moves the score by up to a quarter, so today's mix differs from yesterday's. Until midnight it only changes if the library does, or while needle still knows little about you.
+- **Luck.** Every song gets a number from its id and the date. It moves the score by up to a quarter, so today's mix differs from yesterday's. Until midnight it only changes if the library, a playlist or a rating does.
 
 ## The mix
 
@@ -42,4 +59,12 @@ Some songs say why they're there: "You like Folk", "Goes with your playlists", "
 
 ## What it can't do
 
-It only knows the tags. Two songs that sound alike but share no artist, genre, decade or playlist have nothing in common for it. The weights are a judgement, checked with invented music in `TasteTests`; how well they fit a real taste shows after some weeks of listening. Every device counts for itself and learns of the other's plays only as a number from the server, so the Mac and the iPhone pick differently.
+It only knows the tags. Two songs that sound alike but share no artist, genre, decade or playlist have nothing in common for it. The weights are a judgement, checked with invented music in `TasteTests`; how well they fit a real taste shows after some weeks of listening.
+
+## The same on every device
+
+Mac, iPhone, iPad and Apple TV pick the same songs for one account, because they work with the same evidence. needle reads the list of all your plays from Navidrome and counts what was on it when the day began. What you hear or love today counts from tomorrow. Playlists and ratings carry no date, so a change to those counts at once, and on the other devices as soon as they've looked.
+
+That list isn't part of the Subsonic interface. needle gets it from Navidrome's own one, which wants the password itself and not a hash of it. It therefore only asks over HTTPS or in a private network, and only if you signed in with a password. Otherwise, or if an administrator has turned the history off (`EnableScrobbleHistory`), each device goes by what was played on it, and the picks differ.
+
+The web player never holds your password, so it can't read the list. It follows your ratings, hearts and playlists, but its picks are its own.

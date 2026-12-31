@@ -347,7 +347,7 @@ struct TouchArtist: View {
                     .swipeActions(edge: .leading) { SwipeCommands(songs: [s]) }.contextMenu { SongMenu(songs: [s]) }
             }
         }
-        .songList().edge(of: albums.first, $edge).modifier(HeroBar(title: artist.name, ground: ground) { EmptyView() })
+        .songList().edge(of: albums.first, $edge).modifier(HeroBar(title: artist.name, ground: ground) { Menu("More", systemImage: "ellipsis") { SteerItems(artist: (artist.id, artist.name)) { place.say($0) } } })
     }
 }
 

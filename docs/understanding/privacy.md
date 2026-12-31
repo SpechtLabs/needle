@@ -8,7 +8,7 @@ permalink: /understanding/privacy/
 
 needle talks to your server, and to nobody else unless you ask it to. It has no account, no telemetry and no advertising. It doesn't look for updates either.
 
-Your password is in the system's keychain. The picks on Home are worked out on the device, by counting; [How needle picks songs](picks.md) says how.
+Your password is in the system's keychain. Over HTTPS or in a private network, needle also signs in to Navidrome's own interface with it, to read your plays from all devices. The picks on Home are worked out on the device, by counting; [How needle picks songs](picks.md) says how.
 
 ## Where things are
 

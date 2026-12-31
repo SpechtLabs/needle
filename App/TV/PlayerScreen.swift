@@ -223,18 +223,23 @@ private struct NowMenu: View {
     var song: Song, say: (String) -> Void, close: () -> Void
     @Environment(AppModel.self) private var model
     @State private var picksList = false
+    @State private var steers = false
     @FocusState private var first: Bool
     var body: some View {
         ZStack {
             Color.black.opacity(0.42)
             VStack(alignment: .leading, spacing: 4) {
-                Text(picksList ? "Add to a playlist" : "\(song.title) · \(song.artist ?? "")").font(.system(size: 26, weight: .medium)).lineLimit(1).opacity(0.6).padding(.horizontal, 20).padding(.bottom, 10)
+                Text(picksList ? "Add to a playlist" : steers ? "Suggest" : "\(song.title) · \(song.artist ?? "")").font(.system(size: 26, weight: .medium)).lineLimit(1).opacity(0.6).padding(.horizontal, 20).padding(.bottom, 10)
                 if picksList {
                     ScrollView { VStack(spacing: 4) { ForEach(model.playlists.filter { !$0.isReadOnly }) { p in item(p.name) { model.add([song], to: p.id); say("Added to \(p.name)"); close() } } } }.frame(maxHeight: 560).fixedSize(horizontal: false, vertical: true)
+                } else if steers {
+                    steer("This song", model.rating(song), nil) { model.steer([song], $0) }
+                    if let a = song.mainArtist { steer(a.name, model.rating(artist: a.id), a.name) { model.steer(artist: a.id, $0) } }
                 } else {
                     let isLoved = model.isLoved(song), q = model.queue, mode = model.now.repeat
                     item(isLoved ? "Remove from Favorites" : "Add to Favorites") { model.love([song], !isLoved); say(isLoved ? "Removed from Favorites" : "In Favorites"); close() }.focused($first)
                     item("Add to a Playlist") { picksList = true }
+                    item("Suggest More or Less") { steers = true }
                     item(q.isShuffled ? "Back to the Playlist's Order" : "Shuffle the Rest") { run { await model.setShuffled(!q.isShuffled) }; say(q.isShuffled ? "Back in order" : "The rest is shuffled. The queue stays as it is"); close() }
                     item(mode == .off ? "Repeat the Playlist" : mode == .all ? "Repeat This Song" : "Stop Repeating") { run { await model.setRepeat(mode == .off ? .all : mode == .all ? .one : .off) }; say(mode == .off ? "Starts again when it ends" : mode == .all ? "This song again and again" : "Doesn't repeat"); close() }
                 }
@@ -243,6 +248,13 @@ private struct NowMenu: View {
         }
         .focusSection().onAppear { first = true }.onExitCommand(perform: close)
         .onPlayPauseCommand { run { await model.toggle() } }
+    }
+    @ViewBuilder private func steer(_ name: String, _ stars: Int, _ who: String?, _ act: @escaping (Steer) -> Void) -> some View {
+        let s = Steering(stars: stars)
+        Text(s.state.map { "\(name): \($0)" } ?? name).font(.system(size: 26, weight: .medium)).lineLimit(1).opacity(0.6).padding(.horizontal, 20).padding(.top, 12)
+        ForEach(s.isNever ? [("Suggest Again", Steer.neutral)] : [("More Often", .more), ("Less Often", .less), ("Never", .never)], id: \.0) { n, to in
+            item(n) { act(to); say(Steering.said(to, stars, who)); close() }
+        }
     }
     private func item(_ name: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Text(name).font(.system(size: 36, weight: .semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(20) }.buttonStyle(RowButton(corner: 16))

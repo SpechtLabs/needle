@@ -12,7 +12,7 @@ needle uses the OpenSubsonic API with your account, so it can do what you can do
 | --------- | ---- |
 | Playlists | You make, change, rename or delete one |
 | Stars | You give a song a heart or take it away. needle calls these songs favorites, Navidrome calls them starred |
-| Ratings | You rate a song in its menu |
+| Ratings | You rate a song in its menu, or choose **More Often**, **Less Often** or **Never** for a song or an artist |
 | Plays | You heard half of a song, or four minutes of it. Previews don't count |
 
 It writes nothing else: no files, no tags, no shares, no settings.
@@ -26,6 +26,7 @@ Without a connection all four wait on the device, also through a restart, and go
 | You return to needle | Whether playlists, stars or the library changed |
 | Every 30 seconds while it's open, every 5 minutes behind other windows on a Mac | The same |
 | Navidrome scanned the library | All albums, once |
+| At most once a minute while it's open | New plays and all ratings, for [the picks on Home](../understanding/picks.md#the-same-on-every-device) |
 
 On an iPhone or iPad, needle asks nothing while it's in the background.
 

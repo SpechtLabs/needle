@@ -94,6 +94,7 @@ struct SongMenu: View {
         }
         let isLoved = model.isLoved(song)
         Button(isLoved ? "Remove from Favorites" : "Add to Favorites", systemImage: isLoved ? "heart.slash" : "heart") { model.love([song], !isLoved); say(isLoved ? "Removed from Favorites" : "In Favorites") }
+        SteerMenu(songs: [song], artist: song.mainArtist, say: say)
         Menu("Add to a Playlist", systemImage: "music.note.list") {
             ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { model.add([song], to: p.id); say("Added to \(p.name)") } }
         }

@@ -17,6 +17,7 @@ struct Shell: View {
             window.accessibilityHidden(place.showsPlayer)
             if place.showsPlayer { PlayerPage(isDark: scheme == .dark).transition(.opacity).zIndex(1) }
         }
+        .overlay(alignment: .bottom) { Aside() }
         .animation(.easeOut(duration: 0.25), value: place.showsPlayer)
         .toolbarVisibility(place.showsPlayer ? .hidden : .automatic, for: .windowToolbar)
     }
@@ -50,6 +51,33 @@ struct Shell: View {
         case .album(let id): if let a = model.catalogue.album(id) { AlbumPage(album: a).id(id) }
         case .artist(let id): if let a = model.catalogue.artists.first(where: { $0.id == id }) { ArtistPage(artist: a).id(id) }
         }
+    }
+}
+
+/// What was just done, on the pages without a line that says it.
+private struct Aside: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Place.self) private var place
+    private var hasLine: Bool {
+        switch place.page {
+        case _ where place.isNaming: true
+        case .search, .upNext: true
+        case .playlist(let id): model.playlists.first { $0.id == id }?.isReadOnly == false
+        default: false
+        }
+    }
+    var body: some View {
+        ZStack {
+            if let m = place.message, place.showsPlayer || !hasLine {
+                HStack(spacing: 14) {
+                    Text(m.text).lineLimit(1)
+                    if m.canUndo { Button { place.undo() } label: { Keyed("Undo", "⌘Z") }.buttonStyle(QuietButton()) }
+                }
+                .padding(.horizontal, 18).frame(minHeight: 36).background { Capsule().fill(Color.page).stroke(Color.hair).shadow(color: .black.opacity(0.18), radius: 14, y: 4) }.padding(.bottom, 72)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: place.message)
     }
 }
 

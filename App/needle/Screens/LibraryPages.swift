@@ -108,11 +108,12 @@ struct ArtistsPage: View {
 struct ArtistPage: View {
     var artist: Catalogue.ArtistEntry
     @Environment(AppModel.self) private var model
+    @Environment(Place.self) private var place
     var body: some View {
         let albums = model.catalogue.albums(by: artist), songs = albums.flatMap(\.songs), source = QueueSource(.artist, id: artist.id, title: artist.name)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Head(title: artist.name, meta: "\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))") { Button("Play") { run { await model.play(source, songs) } }; Button("Shuffle") { run { await model.shuffle(source, songs) } } }
+                Head(title: artist.name, meta: "\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))") { Button("Play") { run { await model.play(source, songs) } }; Button("Shuffle") { run { await model.shuffle(source, songs) } }; SteerMenu(artist: (artist.id, artist.name)) { place.say($0) }.labelStyle(.titleOnly).menuStyle(.button).menuIndicator(.hidden).fixedSize() }
                 AlbumGrid(albums: albums).padding(.top, 8)
             }
             .padding(.horizontal, Fit.margin).padding(.bottom, Fit.margin)

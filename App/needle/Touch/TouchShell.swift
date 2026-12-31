@@ -68,7 +68,7 @@ private struct PlayerStack: View {
         @Bindable var place = place
         if place.isPhone {
             NavigationStack(path: $place.playerPath) {
-                PlayerPage(isDark: isDark).toolbarVisibility(.hidden, for: .navigationBar)
+                player.toolbarVisibility(.hidden, for: .navigationBar)
                     .navigationDestination(for: Page.self) { p in
                         Measured { PageView(page: p) }.environment(\.rowInset, 8).environment(\.horizontalSizeClass, .compact)
                             // What plays stays at hand, and a tap leads straight back to it.
@@ -77,8 +77,10 @@ private struct PlayerStack: View {
                             }
                     }
             }
-        } else { PlayerPage(isDark: isDark) }
+        } else { player }
     }
+    /// It covers the pages and what they say, so it says it itself.
+    private var player: some View { PlayerPage(isDark: isDark).overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message) }
 }
 
 extension EnvironmentValues {

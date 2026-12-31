@@ -29,7 +29,7 @@ On Apple TV the sign-in comes back by itself, and the new password is all it nee
 
 needle asks the server when you return to it, and every 30 seconds while it's open. To ask right now, pull Home or a playlist down, or press <kbd>⌘</kbd> <kbd>R</kbd> on a keyboard.
 
-New albums show once Navidrome has scanned them. Changed tags can take a quarter of an hour longer, and ratings from other apps arrive with the next scan. On an iPhone, pulling down **Library** fetches both at once.
+New albums show once Navidrome has scanned them. Changed tags can take a quarter of an hour longer, and ratings from other apps show within a minute or two, or with the next scan if needle can't read [Navidrome's own interface](../understanding/picks.md#the-same-on-every-device). On an iPhone, pulling down **Library** fetches both at once.
 
 ## A download doesn't start
 

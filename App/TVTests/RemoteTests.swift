@@ -86,6 +86,14 @@ import XCTest
         remote.press(.right); see("赤いポスト")
     }
 
+    func testSteering() {
+        launch(); see("Salt Year")
+        remote.press(.select, forDuration: 1); XCTAssertTrue(text("Suggest More or Less").waitForExistence(timeout: 5)); sleep(1)
+        remote.press(.down); remote.press(.down); remote.press(.select)
+        XCTAssertTrue(text("Less Often").waitForExistence(timeout: 5)); sleep(1); picture("steer")
+        remote.press(.down); remote.press(.select); XCTAssertTrue(text("Suggested less often").waitForExistence(timeout: 5))
+    }
+
     /// Letting go of the centre must not press the first entry of the menu it opened.
     func testLettingGoPressesNothing() {
         continueAfterFailure = true

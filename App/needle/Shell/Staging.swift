@@ -91,6 +91,7 @@ enum Staging {
             case "typing": place.isTyping = true
             case "song": if let s = song(with) { await m.play(m.catalogue.album(ofSong: s.id)!, from: s); await m.pause() }
             case "undo": place.undo()
+            case "steer": if let s = m.pickedSongs.first { m.steer([s], .never); place.say(Steering.said(.never, 0)) }
             #if os(macOS)
             case "keys": for c in with { press(String(c), 0) ; try? await Task.sleep(for: .milliseconds(30)) }
             // As it is on the keyboard, "key:36+cmd".

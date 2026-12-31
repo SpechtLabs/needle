@@ -226,6 +226,23 @@ import XCTest
         tap("More"); XCTAssertTrue(app.buttons["Rating"].waitForExistence(timeout: 5))
     }
 
+    func testSteering() {
+        launch("-open", "player")
+        tap("More"); tap("Suggest"); XCTAssertTrue(app.buttons["Less Often"].firstMatch.waitForExistence(timeout: 5)); picture("steer-open")
+        // The first one is about the song.
+        app.buttons["Less Often"].firstMatch.tap(); see("Suggested less often"); picture("steer-said")
+        tap("More"); tap("Suggest"); see("This song: less often"); app.buttons["Never"].firstMatch.tap()
+        tap("More"); tap("Suggest"); see("This song: never"); XCTAssertTrue(app.buttons["Suggest Again"].firstMatch.exists)
+        // It's in the settings, with the way back.
+        launch("-open", "home"); see("Picked for today")
+        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Answering Light'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 8)); first.press(forDuration: 1.2)
+        tap("Suggest"); app.buttons["Never"].firstMatch.tap(); XCTAssertTrue(first.waitForNonExistence(timeout: 8)); picture("steer-home")
+        tap("Settings"); let back = app.buttons["Suggest Answering Light again"]
+        for _ in 0..<6 where !(back.exists && back.isHittable) { app.swipeUp() }
+        picture("steer-settings"); back.tap(); XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+    }
+
     func testRemoveFromMenus() {
         launch("-open", "queue")
         tap("More for Canal Lights"); tap("Remove from Queue")

@@ -147,6 +147,8 @@ struct SongMenu: View {
             }
             .pickerStyle(.inline).labelsHidden()
         }
+        // An album by one artist speaks of that one, a mixed list only of its songs.
+        SteerMenu(songs: songs, artist: Set(songs.compactMap { $0.mainArtist?.id }).count == 1 ? songs[0].mainArtist : nil) { place.say($0) }.labelStyle(.titleOnly)
         if songs.count == 1, !isOn { Button(model.preview?.song == songs[0] ? "Stop Preview" : "Preview") { place.listen(songs[0]) } }
         SongDownloadItem(songs: songs)
         Divider()

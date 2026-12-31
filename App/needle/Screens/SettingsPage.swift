@@ -30,6 +30,7 @@ struct SettingsPage: View {
                 Button("Remove What Was Saved While Playing…") { isClearing = true }
             } header: { Text("On this \(Say.device)") } footer: { Text("Downloads don't count towards the room, stay until you remove them, and wait for Wi-Fi. Songs with \(Image(systemName: "arrow.down.circle.fill")) play without a connection.") }
             SuggestionSettings()
+            NeverSuggested()
             #if os(macOS)
             Section("Playing") {
                 Toggle("Set the output to the song's sample rate", isOn: bind(\.matchesOutputRate)).tint(.green)
@@ -51,6 +52,27 @@ struct SettingsPage: View {
     private func bind<T>(_ p: WritableKeyPath<AppCore.Settings, T> & Sendable) -> Binding<T> { Binding { model.settings[keyPath: p] } set: { v in model.change { $0[keyPath: p] = v } } }
     private var state: String {
         switch model.connection { case .noServer: "None"; case .connecting: "Connecting"; case .connected: model.prefersOffline ? "Offline by choice" : "Connected"; case .unreachable: "Can't be reached"; case .refused: "Doesn't let needle in" }
+    }
+}
+
+/// What somebody ruled out, with the way back.
+private struct NeverSuggested: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let never = model.neverSuggested
+        if !never.songs.isEmpty || !never.artists.isEmpty {
+            Section {
+                ForEach(never.artists, id: \.id) { a in row(a.name, "Artist") { model.steer(artist: a.id, .neutral) } }
+                ForEach(never.songs) { s in row(s.title, s.artist ?? "") { model.steer([s], .neutral) } }
+            } header: { Text("Never suggested") } footer: { Text("Your server keeps these as one star, so they count on all your devices.") }
+        }
+    }
+    private func row(_ name: String, _ note: String, _ act: @escaping () -> Void) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) { Text(name).lineLimit(1); Text(note).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+            Spacer()
+            Button("Suggest Again", action: act).buttonStyle(.borderless).accessibilityLabel("Suggest \(name) again")
+        }
     }
 }
 

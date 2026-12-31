@@ -53,6 +53,10 @@ The last choice needs three more things:
 | Model | A Claude model is filled in |
 | Key | One from your own account there. Whoever runs it bills you. needle keeps it in the keychain |
 
+## Never suggested
+
+This section only shows once you've chosen **Never** for a song or an artist. It lists them, and **Suggest Again** takes it back on all your devices. On Apple TV you do that in the song's menu.
+
 ## Playing <Badge type="info" text="Mac" />
 
 | Setting | Default | What it does |

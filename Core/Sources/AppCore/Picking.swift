@@ -58,6 +58,8 @@ struct Picked: Codable, Sendable { var picks: Taste.Picks }
 /// Which way somebody wants to steer the suggestions. It's kept as the rating on the server, so that every device knows it.
 public enum Steer: Sendable { case more, less, never, neutral
     /// No stars are the same as three, and from there it goes up or down.
+    /// What comes out of a step.
+    public func next(from now: Int) -> Int { stars(from: now) }
     func stars(from now: Int) -> Int {
         let n = now == 0 ? 3 : now
         let to = switch self { case .more: min(5, n + 1); case .less: max(2, n - 1); case .never: 1; case .neutral: 3 }

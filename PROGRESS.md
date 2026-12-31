@@ -40,7 +40,9 @@ Two reviewers who hadn't seen the app before went through it that night, the sec
 
 All three devices open on Home. "Picked for today" and "Hardly played yet" come from a score worked out on the device; `docs/understanding/picks.md` explains it, `TasteTests` checks it with the invented library. How well it fits a real taste isn't known yet: it needs some weeks of listening. Hearts are the server's stars, in both directions. One given or taken without the server waits, also through a restart, and is sent later; hearts from builds 1 to 3, which kept them on the device, are sent at the first connection. Two devices, lost answers and songs that are gone are tested against the mock.
 
-A play goes to the server once half of the song or four minutes were heard, with the time it began. Previews don't count. Plays and ratings wait like hearts do. If the answer to a play got lost, needle looks at when the server counted the song last before it sends it again. Plays from before build 4 aren't sent. A rating given in another app shows here after the library is read again, because Subsonic has no list of rated songs.
+A play goes to the server once half of the song or four minutes were heard, with the time it began. Previews don't count. Plays and ratings wait like hearts do. If the answer to a play got lost, needle looks at when the server counted the song last before it sends it again. Plays from before build 4 aren't sent. Ratings from other apps come over Navidrome's own interface within a minute; without that, after the library is read again.
+
+Songs and artists have a Suggest menu: More Often, Less Often, Never. It's kept as stars on the server. Picks go by what the server knew when the day began, so all devices of an account find the same. `everyDevicePicksTheSame` checks that with two devices that played and skipped different songs, and that a "never" on one reaches the other. The plays and ratings of all devices come from Navidrome's own interface (`Shared.swift`), which wants the password; needle only uses it over HTTPS or in a private network. The web player can't, so its picks are its own.
 
 ### iPhone Duo
 
@@ -147,7 +149,7 @@ Tested with the real pointer on the Mac: moving songs in a playlist and in the q
 
 Suggestions from a real model. The answers in tests and pictures are prepared ones. Apple's model has never run either, because Apple Intelligence is off on this Mac. `NEEDLE_MODEL_KEY=<key> swift test --filter aRealModel` asks Claude with the invented library.
 
-Writing playlists, stars, ratings and plays to a real Navidrome. Only the mock has seen it, and the mock follows my reading of the API.
+Writing playlists, stars, ratings and plays to a real Navidrome, and reading plays and ratings from its own interface. Only the mock has seen it, and the mock follows my reading of the API and of Navidrome's source.
 
 A widget on a real Mac desktop, the lock screen widgets, choosing another output, the device volume on a real phone, and swiping needle away during a download.
 
