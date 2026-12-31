@@ -64,6 +64,7 @@ struct HomePage: View {
         // The name stands right beside it and says enough.
         case .artist: nil
         case .genre(let g): "You like \(g)"
+        case .sound(let t): "Sounds like “\(t)”"
         case .company: "Goes with your playlists"
         case .again: "One you know"
         case .fresh: "New here"

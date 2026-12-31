@@ -55,6 +55,9 @@ struct Outbox: Codable, Sendable, Equatable {
 /// The last picks, kept so that something is there at once after a restart.
 struct Picked: Codable, Sendable { var picks: Taste.Picks }
 
+/// What the server said sounds like the songs somebody likes most, and the day it was asked.
+struct Sounds: Codable, Sendable, Equatable { var day: Date, like: [String: [String]] }
+
 /// Which way somebody wants to steer the suggestions. It's kept as the rating on the server, so that every device knows it.
 public enum Steer: Sendable { case more, less, never, neutral
     /// No stars are the same as three, and from there it goes up or down.
@@ -226,22 +229,73 @@ extension AppModel {
             let all = heard.map { ($0.songID, $0.at) } + outbox.plays.map { ($0.songID, $0.at) }
             past = History(server: all.map { .init(songID: $0.0, albumID: "", at: $0.1, isWhole: true) })
         }
-        let e = Taste.Evidence(catalogue: catalogue, history: past, playlists: lists, loved: hearts.ids(until: day), ratings: ratings, knowsRatings: outbox.served != nil, now: day)
+        var e = Taste.Evidence(catalogue: catalogue, history: past, playlists: lists, loved: hearts.ids(until: day), ratings: ratings, knowsRatings: outbox.served != nil, now: day)
         var h = Hasher()
-        h.combine(day); h.combine(catalogue.fetched); h.combine(e.loved); h.combine(lists); h.combine(ratings); h.combine(past.plays.count); h.combine(past.plays.last)
+        h.combine(day); h.combine(catalogue.fetched); h.combine(e.loved); h.combine(lists); h.combine(ratings); h.combine(past.plays.count); h.combine(past.plays.last); h.combine(connection == .connected)
+        // Something went unanswered. After ten minutes that's reason enough to try again.
+        h.combine(unheardAt.map { .now - $0 > .seconds(600) } ?? false)
         let f = h.finalize()
         guard f != picked else { return }
         picked = f
         let all = hearts.ids(until: now)
-        let p = await Task.detached(priority: .userInitiated) {
-            let t = Taste(e)
-            if t.isInformed { return t.picks() }
-            // The first day: something from today is better than nothing at all.
-            var today = e; today.now = now; today.loved = all
-            return Taste(today).picks()
-        }.value
+        /// The first day, something from today is better than nothing at all.
+        func taste(_ e: Taste.Evidence) async -> (taste: Taste, evidence: Taste.Evidence) {
+            await Task.detached(priority: .userInitiated) {
+                let t = Taste(e)
+                if t.isInformed { return (t, e) }
+                var today = e; today.now = now; today.loved = all
+                return (Taste(today), today)
+            }.value
+        }
+        var t = await taste(e)
         guard picked == f else { return }
-        if picks != p { picks = p; await picksFile.save(Picked(picks: p)) }
+        e = t.evidence
+        // The server may take a moment to answer. Until then there's what was picked before, or on the first start a mix without it.
+        if picks.songs.isEmpty { let p = await Task.detached { [t] in t.taste.picks() }.value; guard picked == f else { return }; picks = p }
+        /// With what's known by now about the sound.
+        let settle = { [self] in
+            guard picked == f else { return }
+            if let like = sounds?.like, !like.isEmpty { e.sounds = like; t = await taste(e) }
+            let p = await Task.detached(priority: .userInitiated) { [t] in t.taste.picks() }.value
+            guard picked == f else { return }
+            if picks != p { picks = p; await picksFile.save(Picked(picks: p)) }
+        }
+        let seeds = t.taste.seeds
+        listening?.cancel()
+        // Whoever connects or signs in doesn't wait for up to twelve answers.
+        guard asks(seeds, day) else { return await settle() }
+        listening = Task { await listen(seeds, day); await settle() }
+    }
+
+    private func asks(_ seeds: [String], _ day: Date) -> Bool {
+        client != nil && connection == .connected && !prefersOffline && seeds.contains { sounds?.day != day || sounds?.like[$0] == nil }
+    }
+
+    /// Asks the server what sounds like these songs, once a day for each.
+    private func listen(_ seeds: [String], _ day: Date) async {
+        guard let client, connection == .connected, !prefersOffline, !seeds.isEmpty else { return }
+        let old = sounds, known = old?.day == day ? old!.like : [:], missing = seeds.filter { known[$0] == nil }
+        if missing.isEmpty { return }
+        unheardAt = nil
+        do {
+            guard try await client.knowsSounds() else {
+                if client === self.client, !Task.isCancelled, sounds != nil { sounds = nil; await soundsFile.save(nil) }
+                return
+            }
+        } catch { if !Task.isCancelled { unheardAt = .now }; return }
+        var now = known
+        for id in missing {
+            do { now[id] = try await client.soundsLike(songID: id).map(\.song.id) } catch {
+                // A server in trouble isn't asked eleven times more. Yesterday's answers do for now.
+                guard client === self.client, !Task.isCancelled else { return }
+                unheardAt = .now
+                if let old { sounds = Sounds(day: old.day, like: old.like.merging(now) { $1 }) } else { sounds = Sounds(day: .distantPast, like: now) }
+                return
+            }
+            guard client === self.client, !Task.isCancelled else { return }
+        }
+        let new = Sounds(day: day, like: now)
+        if sounds != new { sounds = new; await soundsFile.save(new) }
     }
     public var pickedSongs: [Song] { picks.songs.compactMap { catalogue.song($0.id) } }
 

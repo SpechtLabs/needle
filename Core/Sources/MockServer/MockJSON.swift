@@ -48,11 +48,11 @@ extension MockNavidrome {
             "contentType": spec.format.contentType, "duration": Int(song.duration), "bitRate": Int(Double(size) * 8 / song.duration / 1000),
             "path": "\(albumArtist)/\(album.source.title)/\(String(format: "%02d-%02d", song.disc, song.track)) - \(song.title).\(suffix)",
             "created": Self.time(album.created), "albumId": album.id, "artistId": MockLibrary.id("artist:\(song.artists[0])"), "type": "music",
-            "bpm": 0, "comment": "", "sortName": song.title.lowercased(), "mediaType": "song", "musicBrainzId": "", "isrc": [String](),
+            "bpm": song.bpm, "comment": "", "sortName": song.title.lowercased(), "mediaType": "song", "musicBrainzId": "", "isrc": [String](),
             "genres": (album.source.genres ?? []).map { ["name": $0] },
             // Lossless files carry no tags here, so only albums with a label pretend to have been scanned for loudness.
             "replayGain": album.source.label == nil ? [:] as [String: Double] : ["trackGain": -6.2, "albumGain": -6.5, "trackPeak": 0.19, "albumPeak": 0.2],
-            "channelCount": 2, "samplingRate": spec.rate, "bitDepth": spec.format == .flac ? spec.bits : 0, "moods": [String](),
+            "channelCount": 2, "samplingRate": spec.rate, "bitDepth": spec.format == .flac ? spec.bits : 0, "moods": song.moods,
             "artists": artistRefs(song.artists), "displayArtist": artist, "albumArtists": artistRefs(album.artists),
             "displayAlbumArtist": albumArtist, "contributors": contributors, "displayComposer": song.composer ?? "",
             "explicitStatus": song.explicit ? "explicit" : "", "groupings": [String](),

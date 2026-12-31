@@ -98,6 +98,10 @@ public struct Song: Sendable, Codable, Hashable, Identifiable {
     public var channelCount: Int?
     public var replayGain: ReplayGain?
     public var genres: [String]
+    /// Beats per minute, from the file's tags.
+    public var bpm: Int?
+    /// Words like "relaxed", from the file's tags.
+    public var moods: [String]
     public var musicBrainzID: String?
     public var coverArt: String?
     public var created: Date?
@@ -112,7 +116,7 @@ public struct Song: Sendable, Codable, Hashable, Identifiable {
         case id, title, sortName, album, albumID = "albumId", artist = "displayArtist", artistID = "artistId", artists
         case albumArtist = "displayAlbumArtist", albumArtists, composer = "displayComposer", contributors, works, movements
         case track, disc = "discNumber", year, duration, size, suffix, contentType, bitRate, bitDepth, samplingRate, channelCount
-        case replayGain, genres, musicBrainzID = "musicBrainzId", coverArt, created, starred, userRating, playCount, played, explicitStatus
+        case replayGain, genres, bpm, moods, musicBrainzID = "musicBrainzId", coverArt, created, starred, userRating, playCount, played, explicitStatus
     }
 
     public init(from decoder: any Decoder) throws {
@@ -146,6 +150,8 @@ public struct Song: Sendable, Codable, Hashable, Identifiable {
         replayGain = c.lax(.replayGain, as: ReplayGain.self).flatMap { $0.isEmpty ? nil : $0 }
         genres = c.names(.genres)
         if genres.isEmpty, let genre = plain.words("genre") { genres = [genre] }
+        bpm = c.positive(.bpm)
+        moods = c.names(.moods)
         musicBrainzID = c.words(.musicBrainzID)
         coverArt = c.words(.coverArt)
         created = c.date(.created)

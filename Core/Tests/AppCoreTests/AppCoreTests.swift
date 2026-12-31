@@ -52,6 +52,11 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
     }
 }
 
+private extension AppModel {
+    /// Picks, and waits for what the server says about the sound.
+    func settlePicks(at now: Date) async { await pick(now: now); await listening?.value }
+}
+
 /// Long enough for a busy machine. It only takes that long when something is wrong.
 @MainActor func soon(_ seconds: Double = 30, _ what: () -> Bool) async -> Bool {
     let end = ContinuousClock.now + .seconds(seconds)
@@ -674,16 +679,39 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
 
     @Test func picksAreMadeOnceADay() async throws {
         let b = try await Bench(), m = try await b.signedIn(), day = Calendar.current.startOfDay(for: .now) + 43_200
-        await m.pick(now: day)
+        await m.settlePicks(at: day)
         let first = m.picks
         #expect(!m.pickedSongs.isEmpty && !first.albums.isEmpty)
-        await m.pick(now: day + 60); #expect(m.picks == first)
+        await m.settlePicks(at: day + 60); #expect(m.picks == first)
         // They're the same after a restart, also if a few songs were heard in between.
         await m.flush(); m.stop()
         let again = try await b.open(); #expect(again.picks == first)
-        await again.pick(now: day + 120); #expect(again.picks == first)
-        await again.pick(now: day + 86400); #expect(again.picks.songs != first.songs)
+        await again.settlePicks(at: day + 120); #expect(again.picks == first)
+        await again.settlePicks(at: day + 86400); #expect(again.picks.songs != first.songs)
         again.stop()
+    }
+
+    @Test func whatSoundsAlikeIsAskedOnceADay() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), day = Calendar.current.startOfDay(for: .now) + 43_200
+        func asked() -> Int { b.mock.requests.filter { $0.endpoint == "getSonicSimilarTracks" }.count }
+        await m.settlePicks(at: day)
+        let n = asked(); #expect(n > 0 && n <= 24 && m.sounds?.like.isEmpty == false)
+        m.steer([m.pickedSongs[0]], .more); await m.settlePicks(at: day + 60)
+        #expect(asked() <= n + 1, "a rating changes at most one of the songs asked about")
+        // A server in trouble is asked once, and there are still picks.
+        b.mock.setResponse(.init(status: 500), for: "getSonicSimilarTracks")
+        let before = asked(); await m.settlePicks(at: day + 86400)
+        #expect(asked() == before + 1 && m.pickedSongs.count == 25 && m.unheardAt != nil)
+        await m.settlePicks(at: day + 86460); #expect(asked() == before + 1)
+        m.stop()
+    }
+
+    @Test func connectingDoesntWaitForWhatSoundsAlike() async throws {
+        let b = try await Bench()
+        var late = HTTPResponse(status: 500); late.delay = .seconds(20); b.mock.setResponse(late, for: "getSonicSimilarTracks")
+        let began = ContinuousClock.now, m = try await b.signedIn()
+        #expect(m.connection == .connected && !m.pickedSongs.isEmpty && m.listening != nil && .now - began < .seconds(15))
+        m.stop()
     }
 
     /// Two devices of one person, and a server that knows what both of them did.
@@ -694,18 +722,18 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         for (i, s) in liked.songs.enumerated() { try await writer.scrobble([.init(songID: s.id, date: day - Double(i + 2) * 7200)]) }
         // One plays something the other never hears of by itself, and skips a few.
         for s in other.songs { mac.remember(played: .init(songID: s.id, albumID: other.id, at: day - 90_000, isWhole: true)); mac.remember(skipped: .init(songID: s.id, albumID: other.id, at: day - 80_000, isWhole: false)) }
-        mac.readAt = nil; await mac.refresh(); await mac.pick(now: noon)
+        mac.readAt = nil; await mac.refresh(); await mac.settlePicks(at: noon)
         #expect(mac.heard?.count == liked.songs.count)
         // The other one comes later, when more was heard and loved today.
         try await writer.scrobble([.init(songID: other.songs[0].id, date: day + 60)]); try await writer.star(songs: [other.songs[1].id])
         let phone = try await b.open(b.folder.appending(path: "phone")); #expect(await phone.use(b.server, secret: "demo") == nil)
-        await phone.pick(now: noon + 9000)
+        await phone.settlePicks(at: noon + 9000)
         #expect(!phone.picks.songs.isEmpty && phone.picks == mac.picks)
         // What one of them never wants to hear is gone on both.
         let no = try #require(phone.pickedSongs.first), artist = try #require(phone.pickedSongs.first { $0.artistID != no.artistID }?.artistID)
         phone.steer([no], .never); phone.steer(artist: artist, .never)
         #expect(await soon { b.mock.ratings[no.id] == 1 && b.mock.ratings[artist] == 1 })
-        for m in [mac, phone] { m.readAt = nil; await m.refresh(isQuiet: true); await m.pick(now: noon + 9100) }
+        for m in [mac, phone] { m.readAt = nil; await m.refresh(isQuiet: true); await m.settlePicks(at: noon + 9100) }
         #expect(mac.isNeverSuggested(no) && mac.neverSuggested.songs.map(\.id) == [no.id] && mac.neverSuggested.artists.map(\.id) == [artist])
         #expect(!mac.pickedSongs.contains { mac.isNeverSuggested($0) } && mac.pickedSongs.count == 25)
         #expect(mac.picks == phone.picks)

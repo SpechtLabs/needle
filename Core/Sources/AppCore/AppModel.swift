@@ -51,6 +51,11 @@ import Storage
     var outbox = Outbox()
     @ObservationIgnored let outboxFile: Keeper<Outbox>
     @ObservationIgnored let picksFile: Keeper<Picked?>
+    @ObservationIgnored var sounds: Sounds?
+    @ObservationIgnored let soundsFile: Keeper<Sounds?>
+    /// When the server last failed to say what sounds alike.
+    @ObservationIgnored var unheardAt: ContinuousClock.Instant?
+    @ObservationIgnored var listening: Task<Void, Never>?
     public private(set) var output: OutputInfo?
     /// What stays on this device: "album:…", "playlist:…" and "songs:…".
     public private(set) var kept: Set<String> { didSet { findKept() } }
@@ -148,6 +153,7 @@ import Storage
         heartsFile = Keeper(folder.appending(path: "hearts.json")); hearts = heartsFile.load() ?? Hearts()
         outboxFile = Keeper(folder.appending(path: "outbox.json")); outbox = outboxFile.load() ?? Outbox()
         picksFile = Keeper(folder.appending(path: "picks.json")); if let p = picksFile.load() ?? nil { picks = p.picks }
+        soundsFile = Keeper(folder.appending(path: "sounds.json")); sounds = soundsFile.load() ?? nil
         heardFile = Keeper(folder.appending(path: "heard.json")); heard = heardFile.load() ?? nil
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
@@ -189,7 +195,7 @@ import Storage
         await pick()
     }
 
-    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); sendingMarks?.cancel(); syncingMarks?.cancel(); watching?.cancel(); device?.restore() }
+    public func stop() { for w in work { w.cancel() }; loading?.cancel(); retry?.cancel(); sending?.cancel(); sendingMarks?.cancel(); syncingMarks?.cancel(); listening?.cancel(); watching?.cancel(); device?.restore() }
 
     // MARK: Server
 
@@ -202,7 +208,7 @@ import Storage
         if isOther {
             // What's on its way still belongs to the old one.
             client = nil; syncing?.cancel(); await syncing?.value; syncingMarks?.cancel(); await syncingMarks?.value
-            await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; heard = nil; readAt = nil; await heardFile.save(nil); await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
+            await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; heard = nil; readAt = nil; await heardFile.save(nil); await picksFile.save(nil); sounds = nil; await soundsFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
         }
         await connect(secret: secret)
         return nil
@@ -691,7 +697,7 @@ import Storage
         await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
         // What just changed may still be on its way to the files.
         await playlistsFile.save(allPlaylists); await recentFile.save(recent); await historyFile.save(history); await heartsFile.save(hearts); await outboxFile.save(outbox)
-        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await heardFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await soundsFile.flush(); await heardFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }
 

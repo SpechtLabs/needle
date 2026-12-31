@@ -6,7 +6,7 @@ createTime: 2026/12/30 16:00:00
 permalink: /understanding/picks/
 ---
 
-Home proposes music out of the library somebody has. It does that by counting and comparing on the device: there's no language model and no service. The code is `Core/Sources/Library/Taste.swift`, about 250 lines.
+Home proposes music out of the library somebody has. It does that by counting and comparing on the device: there's no language model and no service beyond your own server. The code is `Core/Sources/Library/Taste.swift`, about 300 lines.
 
 ## What it looks at
 
@@ -43,7 +43,21 @@ These are the ratings every app for Navidrome shows. If you've given one star to
 
 The weights add up per artist, genre and decade. Each sum is divided by the square root of the number of songs there, so a genre that fills half the library doesn't win by size alone. A fourth value, company, says how much an artist shares playlists with artists that are liked.
 
-A song's score is 42 % artist, 33 % genre, 15 % company and 10 % decade. Then three things change it:
+A song's score is 42 % artist, 33 % genre, 15 % company and 10 % decade.
+
+If the files have tags for them, mood takes 12 % of that and tempo 6 %, and the rest shrinks to make room. Tempo is compared in steps of ten beats, and 70 counts the same as 140, because programs that measure it often mix those up. A song without the tags is judged by the rest alone, so it has no disadvantage. Navidrome reads moods and tempo from the usual tags (`MOOD` and `BPM`).
+
+## What sounds alike
+
+Navidrome can tell which songs sound alike if it has a plugin that analyses the music, such as the one for [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI-NV-plugin). needle notices that by itself; there's nothing to set up in the app.
+
+Once a day it takes the twelve songs you like most, at most two by one artist, and asks for the thirty closest to each. Those get up to 0.25 on top of their score: all of it for the closest, half for the last in the list. They also go first when needle looks for something "For a change". If that was the main reason for a pick, it says "Sounds like" and the title.
+
+Songs the plugin hasn't analysed yet are picked as before. AudioMuse's own values for mood and tempo stay in its database, where needle can't read them; it only gets the list of similar songs.
+
+## What changes a score
+
+Three things do:
 
 - **Rest.** A song heard today is worth nothing today, and after three weeks half of its value is back. One that was never heard gets a bit extra.
 - **News.** An album counts as new for 90 days after it came into the library, and less each day.
@@ -59,12 +73,12 @@ Some songs say why they're there: "You like Folk", "Goes with your playlists", "
 
 ## What it can't do
 
-It only knows the tags. Two songs that sound alike but share no artist, genre, decade or playlist have nothing in common for it. The weights are a judgement, checked with invented music in `TasteTests`; how well they fit a real taste shows after some weeks of listening.
+Without a plugin that analyses the music it only knows the tags. Two songs that sound alike but share no artist, genre, decade or playlist then have nothing in common for it. The weights are a judgement, checked with invented music in `TasteTests`; how well they fit a real taste shows after some weeks of listening.
 
 ## The same on every device
 
-Mac, iPhone, iPad and Apple TV pick the same songs for one account, because they work with the same evidence. needle reads the list of all your plays from Navidrome and counts what was on it when the day began. What you hear or love today counts from tomorrow. Playlists and ratings carry no date, so a change to those counts at once, and on the other devices as soon as they've looked.
+Mac, iPhone, iPad and Apple TV pick the same songs for one account, because they work with the same evidence. needle reads the list of all your plays from Navidrome and counts what was on it when the day began. What you hear or love today counts from tomorrow. Playlists and ratings carry no date, so a change to those counts at once, and on the other devices as soon as they've looked. While AudioMuse is still working through a library, two devices that ask at different times of the day can get different lists, and pick a little differently until the next day.
 
 That list isn't part of the Subsonic interface. needle gets it from Navidrome's own one, which wants the password itself and not a hash of it. It therefore only asks over HTTPS or in a private network, and only if you signed in with a password. Otherwise, or if an administrator has turned the history off (`EnableScrobbleHistory`), each device goes by what was played on it, and the picks differ.
 
-The web player never holds your password, so it can't read the list. It follows your ratings, hearts and playlists, but its picks are its own.
+The web player never holds your password, so it can't read the list. It follows your ratings, hearts and playlists, and asks what sounds alike in the same way, but its picks are its own.

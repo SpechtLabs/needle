@@ -13,7 +13,7 @@ import Testing
         for try await a in client.allAlbums() {
             var b = try await client.album(id: a.id)
             // The demo has plays and stars of its own. Here only what a test says counts.
-            for i in b.songs.indices { b.songs[i].playCount = nil; b.songs[i].userRating = nil }
+            for i in b.songs.indices { b.songs[i].playCount = nil; b.songs[i].userRating = nil; b.songs[i].bpm = nil; b.songs[i].moods = [] }
             full.append(b)
         }
         return Catalogue(albums: full)
@@ -88,6 +88,42 @@ import Testing
         let shared = Taste(.init(catalogue: c, history: h, playlists: [[liked.songs[0].id, beside.songs[0].id]], loved: [], now: Self.now))
         #expect(shared.fit(beside.songs[1], beside).score > lone.fit(beside.songs[1], beside).score + 0.1)
         #expect(abs(shared.fit(other.songs[1], other).score - lone.fit(other.songs[1], other).score) < 0.1)
+    }
+
+    @Test func whatSoundsLikeALikedSongComesUp() async throws {
+        let c = try await Self.library(), low = try #require(c.albums.first { $0.name == "Low Sun Motel" })
+        var e = Taste.Evidence(catalogue: c, history: plays(low.songs, c, daysAgo: 2, times: 3), playlists: [], loved: [low.songs[4].id], now: Self.now)
+        let before = Taste(e), seed = try #require(before.seeds.first)
+        #expect(seed == low.songs[4].id && before.seeds.count == 2, "two by one artist, and nothing else was heard")
+        // By somebody unknown, in a genre nobody chose.
+        let far = try #require(c.albums.filter { !$0.artists.contains { $0.name == "The Paper Meridians" } }.min { before.fit($0.songs[0], $0).score < before.fit($1.songs[0], $1).score })
+        e.sounds = [seed: far.songs.map(\.id)]
+        let after = Taste(e)
+        #expect(after.fit(far.songs[0], far).reason == .sound(low.songs[4].title))
+        #expect(after.fit(far.songs[0], far).score > after.fit(far.songs.last!, far).score, "the closest first")
+        #expect(after.fit(far.songs[0], far).score > before.fit(far.songs[0], far).score + 0.2)
+        func count(_ t: (Date) -> Taste) -> Int { (0..<10).reduce(0) { n, d in n + t(Self.now + Double(d) * 86400).picks().songs.filter { c.album(ofSong: $0.id)?.id == far.id }.count } }
+        func on(_ e: Taste.Evidence) -> Int { count { d in var x = e; x.now = d; return Taste(x) } }
+        var none = e; none.sounds = [:]
+        #expect(on(e) > on(none), "\(on(e)) \(on(none))")
+        // Never is never, however alike it sounds.
+        e.ratings = Dictionary(uniqueKeysWithValues: far.songs.map { ($0.id, 1) })
+        #expect(on(e) == 0)
+    }
+
+    @Test func moodAndTempoCountWhereTheyAreKnown() async throws {
+        var albums = try await Self.library().albums
+        let low = try #require(albums.firstIndex { $0.name == "Low Sun Motel" }), other = try #require(albums.firstIndex { $0.name == "Night Ferry Timetable" })
+        let plain = Catalogue(albums: albums)
+        for i in albums[low].songs.indices { albums[low].songs[i].moods = ["relaxed"]; albums[low].songs[i].bpm = 72 }
+        for i in albums[other].songs.indices { albums[other].songs[i].moods = [i == 0 ? "Relaxed" : "aggressive"]; albums[other].songs[i].bpm = i == 0 ? 146 : 110 }
+        let c = Catalogue(albums: albums)
+        func taste(_ c: Catalogue) -> Taste { Taste(.init(catalogue: c, history: plays(c.albums[low].songs, c, daysAgo: 2, times: 3), playlists: [], loved: [], now: Self.now)) }
+        let t = taste(c), x = c.albums[other]
+        #expect(t.fit(x.songs[0], x).score > t.fit(x.songs[1], x).score + 0.1, "as calm, and 146 is 73 counted twice")
+        // A song without the tags is worth what it was before there were any.
+        let y = try #require(c.albums.first { $0.name == "Glasshouse Weather" })
+        #expect(t.fit(y.songs[0], y).score == taste(plain).fit(y.songs[0], y).score)
     }
 
     @Test func withoutAnyEvidenceThereIsStillAMix() async throws {

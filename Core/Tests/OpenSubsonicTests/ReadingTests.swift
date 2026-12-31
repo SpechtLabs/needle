@@ -138,6 +138,11 @@ import Testing
         _ = mock
         let artist = try #require(try await client.search("Vesper Lanes").artists.first)
         #expect(try await client.similarSongs(artistID: artist.id, count: 5).count == 5)
+        #expect(try await client.knowsSounds())
+        let song = try #require(try await client.randomSongs(size: 1).first), alike = try await client.soundsLike(songID: song.id, count: 6)
+        #expect(alike.count == 6 && !alike.contains { $0.song.id == song.id } && alike.map(\.similarity) == alike.map(\.similarity).sorted(by: >))
+        #expect(song.bpm ?? 0 > 0 && !song.moods.isEmpty)
+        #expect(try await client.soundsLike(songID: "gone").isEmpty)
         let top = try await client.topSongs(artist: "ignored", artistID: artist.id)
         #expect(!top.isEmpty && top.allSatisfy { $0.artists.contains { $0.name == "Vesper Lanes" } })
         #expect(try await client.topSongs(artist: "Vesper Lanes", count: 3).count == 3)

@@ -117,6 +117,16 @@ extension Client {
         try await require("getSimilarSongs2", [.init(name: "id", value: artistID), .init("count", count)], key: "similarSongs2", as: Listed<Song>.self).items
     }
 
+    /// The server has listened to the songs and can say which ones sound alike.
+    public func knowsSounds() async throws -> Bool { try await extensions().contains { $0.name == "sonicSimilarity" } }
+
+    /// Songs that sound like another one, the closest first. Empty if the server hasn't listened to that one yet.
+    public func soundsLike(songID: String, count: Int = 30) async throws -> [SoundMatch] {
+        do {
+            return try await fetch("getSonicSimilarTracks", [.init(name: "id", value: songID), .init("count", count)], key: "sonicMatch", as: Lossy<SoundMatch>.self)?.items ?? []
+        } catch ClientError.notFound { return [] }
+    }
+
     /// Servers with `topSongsByArtistId` go by the id, others by the name, so pass both when known.
     public func topSongs(artist: String, artistID: String? = nil, count: Int = 50) async throws -> [Song] {
         var items: [URLQueryItem] = [.init(name: "artist", value: artist), .init("count", count)]

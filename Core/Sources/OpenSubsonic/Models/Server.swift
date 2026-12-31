@@ -30,6 +30,13 @@ public struct ServerExtension: Sendable, Codable, Hashable {
     }
 }
 
+/// A song that sounds like another one. 1 is the same recording, 0 as different as can be.
+public struct SoundMatch: Sendable, Decodable, Hashable {
+    public var song: Song
+    public var similarity: Double
+    enum CodingKeys: String, CodingKey { case song = "entry", similarity }
+}
+
 public struct MusicFolder: Sendable, Codable, Hashable, Identifiable {
     public var id: String
     public var name: String

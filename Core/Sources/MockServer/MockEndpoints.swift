@@ -3,7 +3,7 @@ import Foundation
 extension MockNavidrome {
     func extensions(_ knobs: State) -> HTTPResponse {
         var names = ["transcodeOffset", "formPost", "songLyrics", "indexBasedQueue", "transcoding", "playbackReport",
-                     "topSongsByArtistId", "apiKeyAuthentication"]
+                     "topSongsByArtistId", "apiKeyAuthentication", "sonicSimilarity"]
         if !knobs.transcoding { names.removeAll { $0.hasPrefix("transcod") } }
         if !knobs.formPost { names.removeAll { $0 == "formPost" } }
         return Self.success(("openSubsonicExtensions", names.map { ["name": $0, "versions": $0 == "songLyrics" ? [1, 2] : [1]] as [String: Any] }))
@@ -88,6 +88,11 @@ extension MockNavidrome {
             let genres = Set(artist.albumIDs.compactMap(library.album).flatMap { $0.source.genres ?? [] })
             let like = library.songs.filter { !genres.isDisjoint(with: library.album($0.albumID)?.source.genres ?? []) }
             return ("similarSongs2", object("song", like.shuffled().prefix(r.value("count").flatMap(Int.init) ?? 50).map { json($0, w) }))
+        case "getSonicSimilarTracks":
+            let id = try required(r, "id")
+            guard let song = library.songs.first(where: { $0.id == id }) else { throw MockError.notFound }
+            let near = library.songs.filter { $0.id != id && $0.albumID != song.albumID }.map { (song: $0, far: abs($0.bpm - song.bpm)) }.sorted { ($0.far, $0.song.id) < ($1.far, $1.song.id) }
+            return ("sonicMatch", near.prefix(r.value("count").flatMap(Int.init) ?? 10).map { ["entry": json($0.song, w), "similarity": 1 - Double($0.far) / 100] as [String: Any] })
         case "getTopSongs":
             let name = r.value("id").flatMap { library.artist($0)?.name } ?? r.value("artist")
             guard let name else { throw MockError.missing("artist") }

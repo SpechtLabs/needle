@@ -22,6 +22,9 @@ struct MockSong: Sendable {
     var playCount: Int
     var played: Date?
 
+    /// Invented, but always the same for a song.
+    var bpm: Int { 70 + id.utf8.reduce(0) { ($0 &* 31 &+ Int($1)) % 9973 } % 90 }
+    var moods: [String] { bpm < 95 ? ["relaxed", "sad"] : bpm < 125 ? ["relaxed"] : ["danceable", "party"] }
     var duration: Double { audio.duration }
 }
 

@@ -9,6 +9,8 @@ public struct Taste: Sendable {
         public var catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, ratings: [String: Int], now: Date
         /// `ratings` has every one there is. Otherwise only those the catalogue doesn't know yet.
         public var knowsRatings = false
+        /// For some of `seeds`, the songs that sound like it, the closest first. A server that analyses the music knows that.
+        public var sounds: [String: [String]] = [:]
         public init(catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, ratings: [String: Int] = [:], knowsRatings: Bool = false, now: Date = .now) {
             self.catalogue = catalogue; self.history = history; self.playlists = playlists; self.loved = loved; self.ratings = ratings; self.knowsRatings = knowsRatings; self.now = now
         }
@@ -19,6 +21,8 @@ public struct Taste: Sendable {
         /// More of an artist that's played a lot.
         case artist(String)
         case genre(String)
+        /// Sounds like a song that's liked, by its title.
+        case sound(String)
         /// Stands in playlists beside music that's liked.
         case company
         /// Liked, and not heard for a while.
@@ -44,13 +48,20 @@ public struct Taste: Sendable {
     static let fading = 45.0
     /// How long a song rests until it's as welcome as before, in days.
     static let rest = 21.0
+    /// How many songs a server is asked about.
+    static let seedCount = 12
     /// What's left of the chances of a song, or of everything by an artist, after "Suggest Less".
     static let less = 0.35
 
-    private struct Traits { var artists: [String], genres: [String], decade: Int? }
+    private struct Traits { var artists: [String], genres: [String], decade: Int?, moods: [String], tempo: Int? }
 
     private let evidence: Evidence
     private var artists: [String: Double] = [:], genres: [String: Double] = [:], decades: [Int: Double] = [:], company: [String: Double] = [:]
+    private var moods: [String: Double] = [:], tempos: [Int: Double] = [:]
+    /// How much a song sounds like one that's liked, from 0 to 1, and which one that is.
+    private var sounds: [String: (much: Double, like: String)] = [:]
+    /// The songs liked most, to ask a server what sounds like them. At most two by an artist.
+    public private(set) var seeds: [String] = []
     private var last: [String: Date] = [:], plays: [String: Int] = [:]
     /// Songs with plays nobody knows the time of.
     private var before = Set<String>()
@@ -73,6 +84,7 @@ public struct Taste: Sendable {
 
         let own = e.history.shared(until: c.fetched)
         var often: (artist: [String: Int], genre: [String: Int], decade: [Int: Int]) = ([:], [:], [:])
+        var mood: [String: Int] = [:], tempo: [Int: Int] = [:], liked: [(id: String, who: String, w: Double)] = []
         for a in c.albums {
             for s in a.songs {
                 // Plays from other apps are only a number without a date, so they count less, and less the more there are. Our own are
@@ -82,6 +94,9 @@ public struct Taste: Sendable {
                 if n > 0 { w += 0.35 * log2(1 + Double(n)); before.insert(s.id) }
                 switch e.rating(s) { case 5: w += 1.5; case 4: w += 0.8; case 2: w -= 0.8; case 1: w -= 1.5; default: break }
                 let t = Self.traits(s, a)
+                if w > 0, e.rating(s) != 1 { liked.append((s.id, t.artists.first ?? "", Self.round(w))) }
+                for x in t.moods { mood[x, default: 0] += 1; if w != 0 { moods[x, default: 0] += w / Double(t.moods.count) } }
+                if let x = t.tempo { tempo[x, default: 0] += 1; if w != 0 { tempos[x, default: 0] += w } }
                 for x in t.artists { often.artist[x, default: 0] += 1; if w != 0 { artists[x, default: 0] += w } }
                 for x in t.genres { often.genre[x, default: 0] += 1; if w != 0 { genres[x, default: 0] += w / Double(t.genres.count) } }
                 if let d = t.decade { often.decade[d, default: 0] += 1; if w != 0 { decades[d, default: 0] += w } }
@@ -92,6 +107,23 @@ public struct Taste: Sendable {
         artists = Self.level(artists) { Double(often.artist[$0] ?? 1) }
         genres = Self.level(genres) { Double(often.genre[$0] ?? 1) }
         decades = Self.level(decades) { Double(often.decade[$0] ?? 1) }
+        moods = Self.level(moods) { Double(mood[$0] ?? 1) }
+        // 118 and 122 are the same to anybody listening, so what's next to it counts half.
+        let near = Dictionary(uniqueKeysWithValues: tempo.keys.map { t in (t, (tempos[t] ?? 0) + 0.5 * ((tempos[t - 1] ?? 0) + (tempos[t + 1] ?? 0))) })
+        tempos = Self.level(near) { t in Double(tempo[t] ?? 1) + 0.5 * Double((tempo[t - 1] ?? 0) + (tempo[t + 1] ?? 0)) }
+
+        var by: [String: Int] = [:]
+        for x in liked.sorted(by: { ($0.w, $0.id) > ($1.w, $1.id) }) where seeds.count < Self.seedCount && by[x.who, default: 0] < 2 && e.ratings[x.who] != 1 {
+            by[x.who, default: 0] += 1; seeds.append(x.id)
+        }
+        // The first in a list counts fully, the last one half. Only the order is used: how servers count closeness differs.
+        for id in seeds {
+            guard let like = e.sounds[id], let title = c.song(id)?.title else { continue }
+            for (i, x) in like.enumerated() where x != id {
+                let much = 1 - 0.5 * Double(i) / Double(like.count)
+                if much > sounds[x]?.much ?? 0 { sounds[x] = (much, title) }
+            }
+        }
 
         // Somebody said so themselves. That weighs more than what they happened to play.
         for a in often.artist.keys { switch e.ratings[a] { case 5: artists[a] = min(1, (artists[a] ?? 0) + 0.6); case 4: artists[a] = min(1, (artists[a] ?? 0) + 0.3); case 2: artists[a] = max(-1, (artists[a] ?? 0) - 0.3); default: break } }
@@ -114,7 +146,15 @@ public struct Taste: Sendable {
         var who = (s.artists.isEmpty ? a?.artists ?? [] : s.artists).map { $0.id.isEmpty ? $0.name : $0.id }
         if who.isEmpty { who = [s.artistID ?? s.artist ?? a?.artistID ?? a?.artist].compactMap(\.self) }
         let year = a?.originalReleaseDate?.year ?? s.year ?? a?.year
-        return Traits(artists: who, genres: s.genres.isEmpty ? a?.genres ?? [] : s.genres, decade: year.map { $0 / 10 })
+        return Traits(artists: who, genres: s.genres.isEmpty ? a?.genres ?? [] : s.genres, decade: year.map { $0 / 10 }, moods: Array(Set(s.moods.map { $0.lowercased() })).sorted(), tempo: s.bpm.flatMap(Self.tempo))
+    }
+
+    /// In steps of ten. 70 and 140 are often the same song counted differently, so everything is brought between 80 and 160.
+    private static func tempo(_ bpm: Int) -> Int? {
+        guard (30...300).contains(bpm) else { return nil }
+        var b = bpm
+        while b < 80 { b *= 2 }; while b >= 160 { b /= 2 }
+        return b / 10
     }
 
     /// Brings weights to at most 1, so that artists, genres and decades can be added up.
@@ -129,9 +169,14 @@ public struct Taste: Sendable {
         let t = Self.traits(s, a)
         let who = t.artists.map { artists[$0] ?? 0 }.max() ?? 0, beside = t.artists.map { company[$0] ?? 0 }.max() ?? 0
         let kind = t.genres.map { (name: $0, w: genres[$0] ?? 0) }.max { $0.w < $1.w }, era = t.decade.flatMap { decades[$0] } ?? 0
-        let parts: [(Double, Reason)] = [(0.42 * who, .artist(s.artist ?? a?.artist ?? "")), (0.33 * (kind?.w ?? 0), .genre(kind?.name ?? "")), (0.15 * beside, .company)]
+        let heard = sounds[s.id]
+        let parts: [(Double, Reason)] = [(0.42 * who, .artist(s.artist ?? a?.artist ?? "")), (0.33 * (kind?.w ?? 0), .genre(kind?.name ?? "")), (0.15 * beside, .company), (0.25 * (heard?.much ?? 0), .sound(heard?.like ?? ""))]
         let best = parts.max { $0.0 < $1.0 }!
-        return (Self.round(parts.reduce(0) { $0 + $1.0 } + 0.1 * era), best.0 > 0 ? best.1 : .detour)
+        // Mood and tempo take their share from the rest. A song without those tags is judged by the rest alone, and has no disadvantage.
+        var rest = parts.prefix(3).reduce(0) { $0 + $1.0 } + 0.1 * era, feel = 0.0
+        if !t.moods.isEmpty { feel += 0.12 * t.moods.reduce(0) { $0 + (moods[$1] ?? 0) } / Double(t.moods.count); rest *= 0.88 }
+        if let x = t.tempo { feel += 0.06 * (tempos[x] ?? 0); rest *= 0.94 }
+        return (Self.round(rest + feel + parts[3].0), best.0 > 0 ? best.1 : .detour)
     }
 
     /// 0 for "Never Suggest", less than 1 for "Suggest Less". The song and everybody who plays on it count.
@@ -190,8 +235,10 @@ public struct Taste: Sendable {
         }
         // A few from elsewhere: never heard, by artists that don't score. Otherwise taste only ever confirms itself.
         let heard = Set(picked.compactMap { c.song($0.id).flatMap { s in c.album(ofSong: s.id).map { Self.who(s, $0) } } })
+        // One that sounds like something liked is a better guess than any other.
+        func odds(_ id: String) -> Double { Self.chance(id, day &+ 7) + 0.5 * (sounds[id]?.much ?? 0) }
         var others = Set<String>()
-        for x in pool.filter({ last[$0.song.id] == nil && !taken.contains($0.song.id) && fit($0.song, $0.album).score > -0.2 && welcome($0.song, $0.album) == 1 }).sorted(by: { Self.chance($0.song.id, day &+ 7) > Self.chance($1.song.id, day &+ 7) }) {
+        for x in pool.filter({ last[$0.song.id] == nil && !taken.contains($0.song.id) && fit($0.song, $0.album).score > -0.2 && welcome($0.song, $0.album) == 1 }).sorted(by: { odds($0.song.id) > odds($1.song.id) }) {
             guard others.count < detours else { break }
             let who = Self.who(x.song, x.album)
             if !heard.contains(who), others.insert(who).inserted { taken.insert(x.song.id); picked.insert(Pick(id: x.song.id, reason: .detour), at: min(picked.count, others.count * 6 - 1)) }
