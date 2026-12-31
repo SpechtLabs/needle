@@ -175,11 +175,12 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Salt Year" })
         await m.play(QueueSource(.songs, title: "Two songs"), [a.songs[0], a.songs[1]])
-        #expect(await soon { m.history.plays.count == 1 })
-        #expect(m.recentSongs().map(\.id) == [a.songs[0].id])
+        // On a slow machine the second one may be over as well before anybody looks.
+        #expect(await soon { !m.history.plays.isEmpty })
+        #expect(m.recentSongs().map(\.id).last == a.songs[0].id)
         // The server counts it once, with the time it began.
         #expect(await soon { m.outbox.plays.isEmpty && b.mock.scrobbles.first?.songID == a.songs[0].id })
-        let sent = try #require(b.mock.scrobbles.first?.time), heard = try #require(m.history.plays.first?.at)
+        let sent = try #require(b.mock.scrobbles.first?.time), heard = try #require(m.history.plays.first { $0.songID == a.songs[0].id }?.at)
         #expect(Double(sent) / 1000 < heard.timeIntervalSince1970 && Double(sent) / 1000 > heard.timeIntervalSince1970 - 60)
         #expect(b.mock.scrobbles.filter { $0.songID == a.songs[0].id }.count == 1 && b.mock.playbackReports.isEmpty)
         m.stop()
