@@ -20,6 +20,8 @@ public actor Client {
     nonisolated let credentials: Credentials
     private let session: URLSession
     private var knownExtensions: [ServerExtension]?
+    /// For Navidrome's own interface.
+    var ownToken: String?, isOwnClosed = false
 
     /// Writing calls throw `ClientError.readOnly` unless `access` allows them.
     public init(server: URL, credentials: Credentials = .none, access: Access = .readOnly, session: URLSession? = nil) {

@@ -68,6 +68,17 @@ import Testing
         #expect(fit(h, b) < before)
     }
 
+    @Test func ratingsSteer() async throws {
+        let c = try await Self.library(), low = try #require(c.albums.first { $0.name == "Low Sun Motel" }), h = plays(low.songs, c, daysAgo: 40, times: 3)
+        func picks(_ r: [String: Int], _ d: Int = 0) -> [Song] { Taste(.init(catalogue: c, history: h, playlists: [], loved: [], ratings: r, now: Self.now + Double(d) * 86400)).picks().songs.compactMap { c.song($0.id) } }
+        let artist = try #require(low.songs[0].artists.first?.id)
+        func count(_ r: [String: Int]) -> Int { (0..<20).reduce(0) { n, d in n + picks(r, d).filter { $0.artists.contains { $0.id == artist } }.count } }
+        let usual = count([:]), less = count([artist: 2])
+        #expect(usual > 20 && less * 10 < usual * 6 && count([artist: 1]) == 0, "\(usual) \(less) \(count([artist: 1]))")
+        let song = picks([:])[0]
+        #expect(!picks([song.id: 1]).contains { $0.id == song.id })
+    }
+
     @Test func companyInPlaylistsCounts() async throws {
         let c = try await Self.library()
         func first(_ n: String) throws -> Album { try #require(c.albums.first { $0.name == n }) }

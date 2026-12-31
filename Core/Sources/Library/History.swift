@@ -17,6 +17,8 @@ public struct History: Sendable, Codable, Equatable {
     /// From here on the server counts these plays too.
     public private(set) var sharedSince: Date?
     public init() {}
+    /// What the server has from all devices, the oldest first. It doesn't say whether a song was heard to the end.
+    public init(server plays: [Play]) { self.plays = plays; sharedSince = .distantPast }
     public mutating func share(from d: Date) { if sharedSince == nil { sharedSince = d } }
     /// How many of a song's plays the server's number has in it, if that was read at `d`.
     func shared(until d: Date?) -> [String: Int] {

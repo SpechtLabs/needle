@@ -31,6 +31,7 @@ public final class MockNavidrome: Sendable {
         var rejected = false
         var transcoding = true
         var formPost = true
+        var own = true
         var overrides: [String: HTTPResponse] = [:]
         var writes = MockWrites()
     }
@@ -79,6 +80,8 @@ public final class MockNavidrome: Sendable {
     public func setTranscoding(_ on: Bool) { state.with { $0.transcoding = on } }
     /// Off leaves `formPost` out of the extensions.
     public func setFormPost(_ on: Bool) { state.with { $0.formPost = on } }
+    /// Off is a server that isn't Navidrome: only Subsonic.
+    public func setOwnInterface(_ on: Bool) { state.with { $0.own = on } }
     /// Answers an endpoint with exactly this, for instance a web page or a broken list. Nil goes back to normal.
     public func setResponse(_ response: HTTPResponse?, for endpoint: String) { state.with { $0.overrides[endpoint] = response } }
 
@@ -107,6 +110,8 @@ public final class MockNavidrome: Sendable {
         var response: HTTPResponse
         if let override = knobs.overrides[endpoint] {
             response = override
+        } else if q.path.contains("/api/") || q.path.hasSuffix("/auth/login") {
+            response = own(request, body: q.body, knobs: knobs)
         } else if !q.path.contains("/rest/") {
             response = HTTPResponse(status: 404, type: "text/plain", body: Data("404 page not found\n".utf8))
             response.ranges = false

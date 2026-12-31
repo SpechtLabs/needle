@@ -8,6 +8,8 @@ public struct Hearts: Codable, Sendable, Equatable {
     var stars: [String: Date] = [:], given: [String: Date] = [:], taken: Set<String> = []
     public init() {}
     public func contains(_ id: String) -> Bool { given[id] != nil || (stars[id] != nil && !taken.contains(id)) }
+    /// The ones that were there at a moment. Hearts have a date, so every device finds the same.
+    func ids(until d: Date) -> Set<String> { Set(stars.filter { !taken.contains($0.key) }.merging(given) { max($0, $1) }.filter { $0.value <= d }.keys) }
     /// The last one given comes first.
     public var ids: [String] {
         stars.filter { !taken.contains($0.key) }.merging(given) { max($0, $1) }.sorted { ($0.value, $0.key) > ($1.value, $1.key) }.map(\.key)
@@ -42,14 +44,26 @@ struct Outbox: Codable, Sendable, Equatable {
     var ratings: [String: Int] = [:]
     /// Ratings the server has, while the catalogue still shows the ones from before.
     var rated: [String: Int] = [:]
+    /// Every rating of songs and artists the server has. Nil if it only tells them with the library.
+    var served: [String: Int]?
+    /// Those of the artists, from a server that doesn't have them in one list.
+    var artists: [String: Int]?
     /// Oldest first.
     var plays: [Heard] = []
 }
 
-/// What the picks were made for: the day and the library. While little is known yet, each bit more counts as well.
-struct PickedFor: Equatable, Codable { var day: Date, library: Int, added: Date?, plays: Int, hearts: Int, lists: Int }
-/// The picks of a day, kept so that they're still the same after a restart.
-struct Picked: Codable, Sendable { var made: PickedFor, picks: Taste.Picks }
+/// The last picks, kept so that something is there at once after a restart.
+struct Picked: Codable, Sendable { var picks: Taste.Picks }
+
+/// Which way somebody wants to steer the suggestions. It's kept as the rating on the server, so that every device knows it.
+public enum Steer: Sendable { case more, less, never, neutral
+    /// No stars are the same as three, and from there it goes up or down.
+    func stars(from now: Int) -> Int {
+        let n = now == 0 ? 3 : now
+        let to = switch self { case .more: min(5, n + 1); case .less: max(2, n - 1); case .never: 1; case .neutral: 3 }
+        return to == 3 ? 0 : to
+    }
+}
 
 extension AppModel {
     public func isLoved(_ s: Song) -> Bool { hearts.contains(s.id) }
@@ -62,10 +76,30 @@ extension AppModel {
     }
 
     /// One to five, or zero for none.
-    public func rating(_ s: Song) -> Int { outbox.ratings[s.id] ?? outbox.rated[s.id] ?? (catalogue.song(s.id) ?? s).userRating ?? 0 }
+    public func rating(_ s: Song) -> Int { outbox.ratings[s.id] ?? outbox.rated[s.id] ?? (outbox.served.map { $0[s.id] ?? 0 } ?? (catalogue.song(s.id) ?? s).userRating ?? 0) }
+    public func rating(artist id: String) -> Int { outbox.ratings[id] ?? outbox.rated[id] ?? (outbox.served ?? outbox.artists)?[id] ?? 0 }
     public func rate(_ songs: [Song], _ stars: Int) {
         for s in songs where rating(s) != stars { outbox.ratings[s.id] = min(5, max(0, stars)) }
-        saveOutbox(); sendMarks()
+        saveOutbox(); sendMarks(); Task { await pick() }
+    }
+    public func steer(_ songs: [Song], _ to: Steer) {
+        for s in songs { let n = rating(s), new = to.stars(from: n); if n != new, !(n == 3 && new == 0) { outbox.ratings[s.id] = new } }
+        saveOutbox(); sendMarks(); Task { await pick() }
+    }
+    public func steer(artist id: String, _ to: Steer) {
+        let n = rating(artist: id), new = to.stars(from: n)
+        if n != new { outbox.ratings[id] = new }
+        saveOutbox(); sendMarks(); Task { await pick() }
+    }
+    /// Somebody never wants to have it suggested, or nothing by one of its artists.
+    public func isNeverSuggested(_ s: Song) -> Bool { rating(s) == 1 || Self.artists(of: s).contains { rating(artist: $0) == 1 } }
+    private static func artists(of s: Song) -> [String] { s.artists.isEmpty ? [s.artistID].compactMap(\.self) : s.artists.map(\.id) }
+    /// What was ruled out, to be able to take it back.
+    public var neverSuggested: (songs: [Song], artists: [(id: String, name: String)]) {
+        var artists: [String: String] = [:]
+        for a in catalogue.albums { for s in a.songs { for x in s.artists where artists[x.id] == nil && rating(artist: x.id) == 1 { artists[x.id] = x.name } } }
+        for a in catalogue.artists where rating(artist: a.id) == 1 { artists[a.id] = a.name }
+        return (catalogue.albums.flatMap(\.songs).filter { rating($0) == 1 }, artists.map { (id: $0.key, name: $0.value) }.sorted { ($0.name, $0.id) < ($1.name, $1.id) })
     }
     /// Notes a play for the server. Without the right to write there's nobody to tell.
     func count(_ id: String, at d: Date) {
@@ -155,17 +189,57 @@ extension AppModel {
         }
     }
 
-    /// Works out what to propose. Costs nothing if nothing changed since the last time.
+    /// Reads what other devices played and rated. A quiet look comes every few seconds, so this doesn't happen each time.
+    func readShared() async {
+        guard let client, !prefersOffline else { return }
+        if let readAt, .now - readAt < .seconds(60) { return }
+        readAt = .now
+        do {
+            let known = heard?.last?.id, new = try await client.plays(after: known)
+            guard client === self.client else { return }
+            if heard == nil || !new.isEmpty { heard = (heard ?? []) + new; await heardFile.save(heard) }
+            let sent = outbox.rated, all = try await client.ratings()
+            guard client === self.client else { return }
+            let before = outbox
+            outbox.served = all; for (id, n) in sent where outbox.rated[id] == n { outbox.rated[id] = nil }
+            if outbox != before { saveOutbox() }
+        } catch ClientError.notAllowed, ClientError.notSubsonic, ClientError.signedOut {
+            // Only Subsonic here. The songs' ratings come with the library, the artists' in their own list.
+            guard client === self.client, let list = try? await client.artists(), client === self.client else { return }
+            let all = Dictionary(list.flatMap(\.artists).compactMap { a in a.userRating.map { (a.id, $0) } }) { a, _ in a }
+            if outbox.artists != all { outbox.artists = all; saveOutbox() }
+        } catch {}
+    }
+
+    /// Works out what to propose. It goes by what the server knew when the day began, so that every device of a person finds the same,
+    /// and nothing changes because a song was heard. Playlists and ratings have no date there; they count as they are.
     public func pick(now: Date = .now) async {
-        // The stars and the playlists come first, or the picks would change under somebody's eyes a moment later.
-        guard isRestored, connection != .connecting else { return }
-        let f = PickedFor(day: Calendar.current.startOfDay(for: now), library: catalogue.albums.reduce(0) { $0 + $1.songs.count }, added: catalogue.albums.compactMap(\.created).max(), plays: min(5, history.plays.count / 10), hearts: min(3, hearts.ids.count), lists: min(5, playlists.reduce(0) { $0 + $1.songIDs.count } / 10))
-        guard f != picked, !catalogue.isEmpty else { return }
+        guard isRestored, connection != .connecting, !catalogue.isEmpty else { return }
+        let day = Calendar.current.startOfDay(for: now), lists = playlists.map(\.songIDs)
+        var ratings = (outbox.served ?? outbox.artists ?? [:]).merging(outbox.rated) { $1 }.merging(outbox.ratings) { $1 }
+        ratings = ratings.filter { $0.value > 0 || outbox.served == nil }
+        var past = history
+        if let heard {
+            // Those that wait to be sent count on the other devices as soon as they've arrived.
+            let all = heard.map { ($0.songID, $0.at) } + outbox.plays.map { ($0.songID, $0.at) }
+            past = History(server: all.map { .init(songID: $0.0, albumID: "", at: $0.1, isWhole: true) })
+        }
+        let e = Taste.Evidence(catalogue: catalogue, history: past, playlists: lists, loved: hearts.ids(until: day), ratings: ratings, knowsRatings: outbox.served != nil, now: day)
+        var h = Hasher()
+        h.combine(day); h.combine(catalogue.fetched); h.combine(e.loved); h.combine(lists); h.combine(ratings); h.combine(past.plays.count); h.combine(past.plays.last)
+        let f = h.finalize()
+        guard f != picked else { return }
         picked = f
-        let e = Taste.Evidence(catalogue: catalogue, history: history, playlists: playlists.map(\.songIDs), loved: Set(hearts.ids), ratings: outbox.rated.merging(outbox.ratings) { $1 }, now: now)
-        let p = await Task.detached(priority: .userInitiated) { Taste(e).picks() }.value
+        let all = hearts.ids(until: now)
+        let p = await Task.detached(priority: .userInitiated) {
+            let t = Taste(e)
+            if t.isInformed { return t.picks() }
+            // The first day: something from today is better than nothing at all.
+            var today = e; today.now = now; today.loved = all
+            return Taste(today).picks()
+        }.value
         guard picked == f else { return }
-        picks = p; await picksFile.save(Picked(made: f, picks: p))
+        if picks != p { picks = p; await picksFile.save(Picked(picks: p)) }
     }
     public var pickedSongs: [Song] { picks.songs.compactMap { catalogue.song($0.id) } }
 

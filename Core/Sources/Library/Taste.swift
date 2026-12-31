@@ -7,11 +7,12 @@ public struct Taste: Sendable {
     /// Everything it looks at. A value, so the work can be done beside the main thread.
     public struct Evidence: Sendable {
         public var catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, ratings: [String: Int], now: Date
-        /// `ratings` has the ones the catalogue doesn't know yet.
-        public init(catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, ratings: [String: Int] = [:], now: Date = .now) {
-            self.catalogue = catalogue; self.history = history; self.playlists = playlists; self.loved = loved; self.ratings = ratings; self.now = now
+        /// `ratings` has every one there is. Otherwise only those the catalogue doesn't know yet.
+        public var knowsRatings = false
+        public init(catalogue: Catalogue, history: History, playlists: [[String]], loved: Set<String>, ratings: [String: Int] = [:], knowsRatings: Bool = false, now: Date = .now) {
+            self.catalogue = catalogue; self.history = history; self.playlists = playlists; self.loved = loved; self.ratings = ratings; self.knowsRatings = knowsRatings; self.now = now
         }
-        func rating(_ s: Song) -> Int { ratings[s.id] ?? s.userRating ?? 0 }
+        func rating(_ s: Song) -> Int { ratings[s.id] ?? (knowsRatings ? 0 : s.userRating ?? 0) }
     }
     /// Why something was picked, for a line under it.
     public enum Reason: Sendable, Hashable, Codable {
@@ -43,12 +44,16 @@ public struct Taste: Sendable {
     static let fading = 45.0
     /// How long a song rests until it's as welcome as before, in days.
     static let rest = 21.0
+    /// What's left of the chances of a song, or of everything by an artist, after "Suggest Less".
+    static let less = 0.35
 
     private struct Traits { var artists: [String], genres: [String], decade: Int? }
 
     private let evidence: Evidence
     private var artists: [String: Double] = [:], genres: [String: Double] = [:], decades: [Int: Double] = [:], company: [String: Double] = [:]
     private var last: [String: Date] = [:], plays: [String: Int] = [:]
+    /// Songs with plays nobody knows the time of.
+    private var before = Set<String>()
     /// Something is known. Without that, everything is as good as anything else.
     public private(set) var isInformed = false
 
@@ -57,11 +62,12 @@ public struct Taste: Sendable {
         let c = e.catalogue
         // How much each song speaks for itself.
         var weight: [String: Double] = [:]
-        for p in e.history.plays {
+        // What comes after the moment this is made for doesn't count yet, so that every device finds the same.
+        for p in e.history.plays where p.at <= e.now {
             weight[p.songID, default: 0] += (p.isWhole ? 1 : 0.6) * pow(0.5, max(0, e.now.timeIntervalSince(p.at)) / 86400 / Self.fading)
             last[p.songID] = max(last[p.songID] ?? .distantPast, p.at); plays[p.songID, default: 0] += 1
         }
-        for p in e.history.skips { weight[p.songID, default: 0] -= 0.4 * pow(0.5, max(0, e.now.timeIntervalSince(p.at)) / 86400 / Self.fading) }
+        for p in e.history.skips where p.at <= e.now { weight[p.songID, default: 0] -= 0.4 * pow(0.5, max(0, e.now.timeIntervalSince(p.at)) / 86400 / Self.fading) }
         for id in e.playlists.joined() { weight[id, default: 0] += 0.7 }
         for id in e.loved { weight[id, default: 0] += 2.5 }
 
@@ -73,8 +79,8 @@ public struct Taste: Sendable {
                 // in that number as well, and were counted above.
                 var w = weight[s.id] ?? 0
                 let n = (s.playCount ?? 0) - own[s.id, default: 0]
-                if n > 0 { w += 0.35 * log2(1 + Double(n)) }
-                switch e.rating(s) { case 5: w += 1.5; case 4: w += 0.8; case 1, 2: w -= 1.5; default: break }
+                if n > 0 { w += 0.35 * log2(1 + Double(n)); before.insert(s.id) }
+                switch e.rating(s) { case 5: w += 1.5; case 4: w += 0.8; case 2: w -= 0.8; case 1: w -= 1.5; default: break }
                 let t = Self.traits(s, a)
                 for x in t.artists { often.artist[x, default: 0] += 1; if w != 0 { artists[x, default: 0] += w } }
                 for x in t.genres { often.genre[x, default: 0] += 1; if w != 0 { genres[x, default: 0] += w / Double(t.genres.count) } }
@@ -86,6 +92,10 @@ public struct Taste: Sendable {
         artists = Self.level(artists) { Double(often.artist[$0] ?? 1) }
         genres = Self.level(genres) { Double(often.genre[$0] ?? 1) }
         decades = Self.level(decades) { Double(often.decade[$0] ?? 1) }
+
+        // Somebody said so themselves. That weighs more than what they happened to play.
+        for a in often.artist.keys { switch e.ratings[a] { case 5: artists[a] = min(1, (artists[a] ?? 0) + 0.6); case 4: artists[a] = min(1, (artists[a] ?? 0) + 0.3); case 2: artists[a] = max(-1, (artists[a] ?? 0) - 0.3); default: break } }
+        isInformed = isInformed || artists.values.contains { $0 > 0 }
 
         // Who shares playlists with artists that are liked.
         var seats: [String: (sum: Double, n: Double)] = [:]
@@ -121,7 +131,13 @@ public struct Taste: Sendable {
         let kind = t.genres.map { (name: $0, w: genres[$0] ?? 0) }.max { $0.w < $1.w }, era = t.decade.flatMap { decades[$0] } ?? 0
         let parts: [(Double, Reason)] = [(0.42 * who, .artist(s.artist ?? a?.artist ?? "")), (0.33 * (kind?.w ?? 0), .genre(kind?.name ?? "")), (0.15 * beside, .company)]
         let best = parts.max { $0.0 < $1.0 }!
-        return (parts.reduce(0) { $0 + $1.0 } + 0.1 * era, best.0 > 0 ? best.1 : .detour)
+        return (Self.round(parts.reduce(0) { $0 + $1.0 } + 0.1 * era), best.0 > 0 ? best.1 : .detour)
+    }
+
+    /// 0 for "Never Suggest", less than 1 for "Suggest Less". The song and everybody who plays on it count.
+    private func welcome(_ s: Song, _ a: Album?) -> Double {
+        let r = [evidence.rating(s)] + Self.traits(s, a).artists.map { evidence.ratings[$0] ?? 0 }
+        return r.contains(1) ? 0 : r.reduce(1) { $1 == 2 ? $0 * Self.less : $0 }
     }
 
     /// 0 right after a play, near 1 once it has rested. Something never heard is a little more than that.
@@ -136,20 +152,22 @@ public struct Taste: Sendable {
     public func picks(songs count: Int = 25, albums albumCount: Int = 12) -> Picks {
         let c = evidence.catalogue, day = Int(evidence.now.timeIntervalSince1970 / 86400)
         var out = Picks(), pool: [(song: Song, album: Album, score: Double, reason: Reason)] = [], shelf: [(album: Album, score: Double, reason: Reason)] = []
-        for a in c.albums {
-            var sum = 0.0, best: (score: Double, reason: Reason)?, heard = 0
+        for a in c.albums where (a.created ?? .distantPast) <= evidence.now {
+            var sum = 0.0, chances = 0.0, best: (score: Double, reason: Reason)?, heard = 0
             // Three months after it came into the library an album isn't news any more.
             let age = a.created.map { evidence.now.timeIntervalSince($0) / 86400 } ?? .infinity, news = max(0, 1 - max(0, age) / 90)
             for s in a.songs {
                 let f = fit(s, a), wish = appetite(s.id)
                 sum += f.score; if f.score > best?.score ?? -.infinity { best = f }
-                if last[s.id] != nil || s.playCount ?? 0 > 0 { heard += 1 }
-                guard ![1, 2].contains(evidence.rating(s)) else { continue }
+                if last[s.id] != nil || before.contains(s.id) { heard += 1 }
+                let open = welcome(s, a); chances += open
+                guard open > 0 else { continue }
                 let known = plays[s.id, default: 0] > 0 || evidence.loved.contains(s.id)
                 let luck = Self.chance(s.id, day)
-                pool.append((s, a, (f.score + 0.12 * news + 0.25) * wish * (0.75 + 0.5 * luck), known && f.score > 0 ? .again : news > 0.3 && f.score > 0.1 ? .fresh : f.reason))
+                let value = f.score + 0.12 * news + 0.25
+                pool.append((s, a, (value > 0 ? value * open : value) * wish * (0.75 + 0.5 * luck), known && f.score > 0 ? .again : news > 0.3 && f.score > 0.1 ? .fresh : f.reason))
             }
-            if heard * 4 <= a.songs.count, !a.songs.isEmpty, let best { shelf.append((a, sum / Double(a.songs.count) + 0.3 * news + 0.15 * Self.chance(a.id, day), news > 0.3 ? .fresh : best.reason)) }
+            if heard * 4 <= a.songs.count, chances > 0, let best { shelf.append((a, sum / Double(a.songs.count) + 0.3 * news + 0.15 * Self.chance(a.id, day) - 0.5 * (1 - chances / Double(a.songs.count)), news > 0.3 ? .fresh : best.reason)) }
         }
 
         // Interludes and hour-long mixes don't belong between songs, unless there's hardly anything else.
@@ -165,7 +183,7 @@ public struct Taste: Sendable {
             for p in picked { if let s = c.song(p.id), let a = c.album(ofSong: p.id) { byArtist[Self.who(s, a), default: 0] += 1; byAlbum[a.id, default: 0] += 1 } }
             for x in pool where picked.count < count - detours && !taken.contains(x.song.id) {
                 let who = Self.who(x.song, x.album)
-                guard byArtist[who, default: 0] < 2 * loose, byAlbum[x.album.id, default: 0] < loose else { continue }
+                guard byArtist[who, default: 0] < (evidence.ratings[who] == 2 ? 1 : 2 * loose), byAlbum[x.album.id, default: 0] < loose else { continue }
                 byArtist[who, default: 0] += 1; byAlbum[x.album.id, default: 0] += 1
                 taken.insert(x.song.id); picked.append(Pick(id: x.song.id, reason: isInformed ? x.reason : .detour))
             }
@@ -173,7 +191,7 @@ public struct Taste: Sendable {
         // A few from elsewhere: never heard, by artists that don't score. Otherwise taste only ever confirms itself.
         let heard = Set(picked.compactMap { c.song($0.id).flatMap { s in c.album(ofSong: s.id).map { Self.who(s, $0) } } })
         var others = Set<String>()
-        for x in pool.filter({ last[$0.song.id] == nil && !taken.contains($0.song.id) && fit($0.song, $0.album).score > -0.2 }).sorted(by: { Self.chance($0.song.id, day &+ 7) > Self.chance($1.song.id, day &+ 7) }) {
+        for x in pool.filter({ last[$0.song.id] == nil && !taken.contains($0.song.id) && fit($0.song, $0.album).score > -0.2 && welcome($0.song, $0.album) == 1 }).sorted(by: { Self.chance($0.song.id, day &+ 7) > Self.chance($1.song.id, day &+ 7) }) {
             guard others.count < detours else { break }
             let who = Self.who(x.song, x.album)
             if !heard.contains(who), others.insert(who).inserted { taken.insert(x.song.id); picked.insert(Pick(id: x.song.id, reason: .detour), at: min(picked.count, others.count * 6 - 1)) }
@@ -202,6 +220,9 @@ public struct Taste: Sendable {
         }
         return out
     }
+
+    /// Sums over sets come in another order on each device, and the last digits with them. They mustn't decide anything.
+    private static func round(_ d: Double) -> Double { (d * 1e9).rounded() / 1e9 }
 
     /// Between 0 and 1, always the same for the same song on the same day. Swift's own hashes change with every start.
     static func chance(_ id: String, _ day: Int) -> Double {

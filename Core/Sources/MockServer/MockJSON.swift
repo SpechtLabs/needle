@@ -103,6 +103,7 @@ extension MockNavidrome {
             "musicBrainzId": "", "sortName": Self.sortName(artist.name), "roles": artist.albumIDs.isEmpty ? ["artist"] : ["albumartist", "artist"],
         ]
         if let d = writes.stars[artist.id] { j["starred"] = Self.time(d) }
+        if let r = writes.ratings[artist.id] { j["userRating"] = r }
         return j
     }
 

@@ -684,4 +684,52 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         await again.pick(now: day + 86400); #expect(again.picks.songs != first.songs)
         again.stop()
     }
+
+    /// Two devices of one person, and a server that knows what both of them did.
+    @Test func everyDevicePicksTheSame() async throws {
+        let b = try await Bench(), mac = try await b.signedIn(), day = Calendar.current.startOfDay(for: .now), noon = day + 43_200
+        let writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal)
+        let liked = try #require(mac.catalogue.albums.first { $0.name == "Low Sun Motel" }), other = try #require(mac.catalogue.albums.first { $0.name == "Glasshouse Weather" })
+        for (i, s) in liked.songs.enumerated() { try await writer.scrobble([.init(songID: s.id, date: day - Double(i + 2) * 7200)]) }
+        // One plays something the other never hears of by itself, and skips a few.
+        for s in other.songs { mac.remember(played: .init(songID: s.id, albumID: other.id, at: day - 90_000, isWhole: true)); mac.remember(skipped: .init(songID: s.id, albumID: other.id, at: day - 80_000, isWhole: false)) }
+        mac.readAt = nil; await mac.refresh(); await mac.pick(now: noon)
+        #expect(mac.heard?.count == liked.songs.count)
+        // The other one comes later, when more was heard and loved today.
+        try await writer.scrobble([.init(songID: other.songs[0].id, date: day + 60)]); try await writer.star(songs: [other.songs[1].id])
+        let phone = try await b.open(b.folder.appending(path: "phone")); #expect(await phone.use(b.server, secret: "demo") == nil)
+        await phone.pick(now: noon + 9000)
+        #expect(!phone.picks.songs.isEmpty && phone.picks == mac.picks)
+        // What one of them never wants to hear is gone on both.
+        let no = try #require(phone.pickedSongs.first), artist = try #require(phone.pickedSongs.first { $0.artistID != no.artistID }?.artistID)
+        phone.steer([no], .never); phone.steer(artist: artist, .never)
+        #expect(await soon { b.mock.ratings[no.id] == 1 && b.mock.ratings[artist] == 1 })
+        for m in [mac, phone] { m.readAt = nil; await m.refresh(isQuiet: true); await m.pick(now: noon + 9100) }
+        #expect(mac.isNeverSuggested(no) && mac.neverSuggested.songs.map(\.id) == [no.id] && mac.neverSuggested.artists.map(\.id) == [artist])
+        #expect(!mac.pickedSongs.contains { mac.isNeverSuggested($0) } && mac.pickedSongs.count == 25)
+        #expect(mac.picks == phone.picks)
+        // And back again, from the other one.
+        mac.steer([no], .neutral); #expect(await soon { b.mock.ratings[no.id] == nil })
+        phone.readAt = nil; await phone.refresh(isQuiet: true); #expect(!phone.isNeverSuggested(no))
+        mac.stop(); phone.stop()
+    }
+
+    @Test func aServerWithoutAHistoryStillSteers() async throws {
+        let b = try await Bench(); b.mock.setOwnInterface(false)
+        let m = try await b.signedIn(), s = m.catalogue.albums[0].songs[0], artist = try #require(m.catalogue.albums[5].songs[0].artistID)
+        #expect(m.heard == nil && !m.pickedSongs.isEmpty)
+        m.steer([s], .less); m.steer(artist: artist, .never)
+        #expect(await soon { b.mock.ratings[s.id] == 2 && b.mock.ratings[artist] == 1 })
+        let phone = try await b.open(b.folder.appending(path: "phone")); #expect(await phone.use(b.server, secret: "demo") == nil)
+        #expect(phone.rating(s) == 2 && phone.rating(artist: artist) == 1 && !phone.pickedSongs.contains { phone.isNeverSuggested($0) })
+        // It asked once and then left it.
+        #expect(b.mock.requests.filter { $0.endpoint == "login" }.count == 2)
+        m.stop(); phone.stop()
+    }
+
+    @Test func steeringGoesByStars() {
+        #expect([0, 3, 4, 5, 2, 1].map { Steer.more.stars(from: $0) } == [4, 4, 5, 5, 0, 2])
+        #expect([0, 3, 4, 5, 2, 1].map { Steer.less.stars(from: $0) } == [2, 2, 0, 4, 2, 2])
+        #expect(Steer.never.stars(from: 5) == 1 && Steer.neutral.stars(from: 1) == 0)
+    }
 }

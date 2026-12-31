@@ -37,7 +37,12 @@ import Storage
     public internal(set) var hearts = Hearts() { didSet { if hearts != oldValue { findKept() } } }
     /// What somebody might want to hear next, worked out on this device.
     public internal(set) var picks = Taste.Picks()
-    @ObservationIgnored var picked: PickedFor?
+    /// What they were made from, to notice when that changed.
+    @ObservationIgnored var picked: Int?
+    /// Every play the server knows of, from all devices. Nil if it doesn't tell.
+    @ObservationIgnored var heard: [ServerPlay]?
+    @ObservationIgnored let heardFile: Keeper<[ServerPlay]?>
+    @ObservationIgnored var readAt: ContinuousClock.Instant?
     @ObservationIgnored var sendingMarks: Task<Void, Never>?
     @ObservationIgnored var syncingMarks: Task<Void, Never>?
     @ObservationIgnored var marksAgain = false
@@ -142,7 +147,8 @@ import Storage
         recentFile = Keeper(folder.appending(path: "recent.json")); recent = recentFile.load() ?? []
         heartsFile = Keeper(folder.appending(path: "hearts.json")); hearts = heartsFile.load() ?? Hearts()
         outboxFile = Keeper(folder.appending(path: "outbox.json")); outbox = outboxFile.load() ?? Outbox()
-        picksFile = Keeper(folder.appending(path: "picks.json")); if let p = picksFile.load() ?? nil { picks = p.picks; picked = p.made }
+        picksFile = Keeper(folder.appending(path: "picks.json")); if let p = picksFile.load() ?? nil { picks = p.picks }
+        heardFile = Keeper(folder.appending(path: "heard.json")); heard = heardFile.load() ?? nil
         let s = settingsFile.load() ?? Settings()
         settings = s; history = historyFile.load() ?? History(); kept = Set(keptFile.load() ?? [])
         self.network = network; self.secrets = secrets
@@ -196,7 +202,7 @@ import Storage
         if isOther {
             // What's on its way still belongs to the old one.
             client = nil; syncing?.cancel(); await syncing?.value; syncingMarks?.cancel(); await syncingMarks?.value
-            await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
+            await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; heard = nil; readAt = nil; await heardFile.save(nil); await picksFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
         }
         await connect(secret: secret)
         return nil
@@ -249,12 +255,13 @@ import Storage
             // Somebody chose another server in the meantime.
             guard client === self.client else { return }
             // It has every rating that was on the server before it was read.
-            if let new { catalogue = new; for (id, stars) in rated where outbox.rated[id] == stars { outbox.rated[id] = nil } }
-            await syncPlaylists(); await syncMarks()
+            if let new { catalogue = new; if outbox.served == nil { for (id, stars) in rated where outbox.rated[id] == stars { outbox.rated[id] = nil } } }
+            await syncPlaylists(); await syncMarks(); if force { readAt = nil }; await readShared()
             guard client === self.client else { return }
             looked = .now
             if isQuiet, wasConnected, connection == .connected {
-                if new != nil || lists != allPlaylists || loved != hearts { await loadByItself(); await pick() }
+                if new != nil || lists != allPlaylists || loved != hearts { await loadByItself() }
+                await pick()
                 return
             }
             connection = .connected; isLockedOut = false; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
@@ -553,6 +560,10 @@ import Storage
         Task { await historyFile.save(history) }
     }
 
+    /// For tests.
+    func remember(played p: History.Play) { history.add(p) }
+    func remember(skipped p: History.Play) { history.addSkip(p) }
+
     /// Songs heard last, each once.
     public func recentSongs(_ n: Int = 30) -> [Song] {
         var seen = Set<String>()
@@ -680,7 +691,7 @@ import Storage
         await sessionFile.save(Session(queue: queue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
         // What just changed may still be on its way to the files.
         await playlistsFile.save(allPlaylists); await recentFile.save(recent); await historyFile.save(history); await heartsFile.save(hearts); await outboxFile.save(outbox)
-        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await heardFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }
 

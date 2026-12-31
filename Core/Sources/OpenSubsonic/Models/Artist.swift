@@ -9,11 +9,12 @@ public struct Artist: Sendable, Codable, Hashable, Identifiable {
     public var musicBrainzID: String?
     public var roles: [String]
     public var starred: Date?
+    public var userRating: Int?
     /// Empty in lists; `artist(id:)` fills it.
     public var albums: [Album]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sortName, coverArt, albumCount, musicBrainzID = "musicBrainzId", roles, starred, albums = "album"
+        case id, name, sortName, coverArt, albumCount, musicBrainzID = "musicBrainzId", roles, starred, userRating, albums = "album"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -27,6 +28,7 @@ public struct Artist: Sendable, Codable, Hashable, Identifiable {
         musicBrainzID = c.words(.musicBrainzID)
         roles = c.list(.roles)
         starred = c.date(.starred)
+        userRating = c.positive(.userRating)
     }
 }
 
