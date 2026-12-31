@@ -31,7 +31,7 @@ The ring on the screen is the clickpad under your thumb: its edge has four direc
 | Down | What's next |
 | Centre | Play or pause |
 | Hold the centre | The menu of this song |
-| Back | Leaves needle. The music plays on |
+| Back | Leaves needle. The music plays on. From the dimmed picture it leads back to the player first |
 
 While music plays, the controls fade after five seconds. Rest your thumb on the remote to see them again; a touch without a press never changes what plays.
 

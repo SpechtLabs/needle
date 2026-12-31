@@ -148,7 +148,7 @@ It's the scheme `needleTV`, with its views in `App/TV` and the same core as the 
 
 If the server refuses the password, the sign-in comes back with the address and the name filled in. With VoiceOver or Switch Control the resting picture stays away, since it would take the buttons with it.
 
-`App/TVTests` walks through it with a simulated remote (13 tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, and Back to the Home Screen. Looked at in light and dark.
+`App/TVTests` walks through it with a simulated remote (14 tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, Back from the resting picture to the player, and Back to the Home Screen. Looked at in light and dark.
 
 Build 0.1.2 (9) for Apple TV went to TestFlight on 2026-12-31 and ran on the owner's Apple TV with a real library; it closed the playlists when the last one was reached. 0.1.3 (10), for Apple TV and iOS, fixes that and has the new icon. 0.1.3 (13) followed on 2026-12-31 with square covers, covers on the Home Screen, and the fixes for AAC, the keys on an iPad and a playlist made for a song. The touch and TV tests passed before it was built; five of them only did on a quiet machine, because a press right after the start gets lost under load. tvOS shows its own card in the corner at every new song; no public way to switch it off was found. The team has no registered Apple TV, so it's archived with `CODE_SIGNING_ALLOWED=NO` and signed by the export. The icons of all devices come from `App/Support/icon/draw.py`.
 

@@ -29,7 +29,7 @@ struct PlayerScreen: View {
             if let s = model.currentSong {
                 if rest == 2, !showsMenu, !needsButtons { Resting(song: s, ground: ground ?? .plain) } else { page(s, g) }
             }
-            if !needsButtons, !showsMenu { RemoteKeys(act: key) }
+            if !needsButtons, !showsMenu { RemoteKeys(takesBack: { rest == 2 || Date.now < stirred.addingTimeInterval(2) }, act: key) }
             if showsMenu, let s = model.currentSong { NowMenu(song: s, say: say) { showsMenu = false; wake() } }
         }
         .ignoresSafeArea()
@@ -135,7 +135,9 @@ struct PlayerScreen: View {
         let wasResting = rest == 2
         switch e {
         // A thumb on the surface brings the controls back and changes nothing.
-        case .touch: if rest > 0 { wake() }
+        case .touch: if rest == 2 { stirred = .now }; if rest > 0 { wake() }
+        // From the resting picture, Back leads to the player and not out of needle.
+        case .down(.back): wake()
         case .down(let k):
             if wasResting, k != .playPause { asleep = k; wake(); return }
             if !wasResting { wake() }
@@ -155,10 +157,13 @@ struct PlayerScreen: View {
             case .up: go(.lists)
             case .down: go(.next)
             case .centre, .playPause: run { await model.toggle() }
+            case .back: break
             }
         }
     }
     @State private var asleep: RemoteKeys.Key?
+    /// When a touch last ended the resting picture. A thumb often brushes the surface on its way to Back.
+    @State private var stirred = Date.distantPast
 
     /// While the ring is held: slowly at first, then faster. The sound goes on from the new place when it's let go.
     private func wind(_ way: Double) {

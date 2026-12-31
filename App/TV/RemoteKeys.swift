@@ -3,19 +3,21 @@ import UIKit
 
 /// Reads the remote on the player, where nothing else can take the focus.
 ///
-/// A press on the ring does something; a touch or a swipe only wakes the screen. Back isn't read here: the player is the
-/// top of needle, so there it leads to the Home Screen, as the system wants.
+/// A press on the ring does something; a touch or a swipe only wakes the screen. Back is only read while `takesBack` says so:
+/// the player is the top of needle, so there it leads to the Home Screen, as the system wants.
 struct RemoteKeys: UIViewRepresentable {
-    enum Key { case left, right, up, down, centre, playPause }
+    enum Key { case left, right, up, down, centre, playPause, back }
     /// Down, held for a moment, and let go. `short` is false if the key was held before.
     enum Event { case down(Key), held(Key), up(Key, short: Bool), touch }
+    var takesBack: () -> Bool
     var act: (Event) -> Void
 
-    func makeUIView(context: Context) -> Catcher { let v = Catcher(); v.act = act; return v }
-    func updateUIView(_ v: Catcher, context: Context) { v.act = act }
+    func makeUIView(context: Context) -> Catcher { let v = Catcher(); v.act = act; v.takesBack = takesBack; return v }
+    func updateUIView(_ v: Catcher, context: Context) { v.act = act; v.takesBack = takesBack }
 
     final class Catcher: UIView {
         var act: (Event) -> Void = { _ in }
+        var takesBack: () -> Bool = { false }
         private var pressed: (key: Key, timer: Task<Void, Never>, isHeld: Bool)?
         override var canBecomeFocused: Bool { true }
         /// needle opens on an empty page. If nothing there could take the focus, the system doesn't look again by itself,
@@ -29,10 +31,10 @@ struct RemoteKeys: UIViewRepresentable {
         override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {}
 
         private func key(_ t: UIPress.PressType) -> Key? {
-            switch t { case .leftArrow: .left; case .rightArrow: .right; case .upArrow: .up; case .downArrow: .down; case .select: .centre; case .playPause: .playPause; default: nil }
+            switch t { case .leftArrow: .left; case .rightArrow: .right; case .upArrow: .up; case .downArrow: .down; case .select: .centre; case .playPause: .playPause; case .menu: .back; default: nil }
         }
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            guard let k = presses.lazy.compactMap({ self.key($0.type) }).first else { return super.pressesBegan(presses, with: event) }
+            guard let k = presses.lazy.compactMap({ self.key($0.type) }).first, k != .back || takesBack() else { return super.pressesBegan(presses, with: event) }
             pressed?.timer.cancel()
             pressed = (k, Task { [weak self] in
                 try? await Task.sleep(for: .seconds(0.45))
@@ -42,7 +44,7 @@ struct RemoteKeys: UIViewRepresentable {
             act(.down(k))
         }
         override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            guard let k = presses.lazy.compactMap({ self.key($0.type) }).first else { return super.pressesEnded(presses, with: event) }
+            guard let k = presses.lazy.compactMap({ self.key($0.type) }).first, k != .back || pressed?.key == .back else { return super.pressesEnded(presses, with: event) }
             guard let p = pressed, p.key == k else { return }
             p.timer.cancel(); pressed = nil; act(.up(k, short: !p.isHeld))
         }

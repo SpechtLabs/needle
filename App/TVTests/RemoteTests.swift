@@ -54,6 +54,15 @@ import XCTest
         remote.press(.down); remote.press(.select); see("Canal Lights")
     }
 
+    func testBackLeavesTheRestingPictureFirst() {
+        launch("-resting", "YES"); sleep(6)
+        XCTAssertFalse(app.staticTexts["title"].exists, "not resting")
+        remote.press(.menu); see("Salt Year"); XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(text("Paused in").exists)
+        // The player is the top of needle, so from there it's the Home Screen.
+        remote.press(.menu); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+    }
+
     func testPlaylists() {
         launch(); see("Salt Year")
         remote.press(.up); XCTAssertTrue(text("Search").waitForExistence(timeout: 5)); sleep(1); picture("lists")
