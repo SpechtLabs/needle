@@ -73,6 +73,16 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         #expect(!saved.contains("demo\"") || saved.contains("\"user\":\"demo\"")); #expect(!saved.contains("password\":"))
     }
 
+    @Test func aPasswordThatChangedElsewhereAsksForTheNewOne() async throws {
+        let b = try await Bench(), m = try await b.signedIn()
+        #expect(!m.isLockedOut)
+        await m.connect(secret: "old one")
+        #expect(m.isLockedOut && m.settings.server != nil)
+        // It takes the same way in as the first time, and everything is still there.
+        #expect(await m.use(b.server, secret: "demo") == nil)
+        #expect(!m.isLockedOut && m.connection == .connected && m.catalogue.albums.count >= 28)
+    }
+
     @Test func theQueueComesBackAfterARestartWithoutAServer() async throws {
         let b = try await Bench(), m = try await b.signedIn()
         let a = try #require(m.catalogue.albums.first { $0.name == "Low Sun Motel" })

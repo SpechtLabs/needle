@@ -3,10 +3,12 @@ import XCTest
 /// Walks through needle with the remote only, on invented music.
 @MainActor final class RemoteTests: XCTestCase {
     private var app: XCUIApplication!
+    /// A press in the first moment after the start gets lost, because the player isn't listening yet.
+    private var isFresh = false
     private let remote = XCUIRemote.shared
 
     override func setUp() async throws { continueAfterFailure = false }
-    private func launch(_ a: String...) { app = XCUIApplication(); app.launchArguments = ["-demo", "YES"] + a; app.launch() }
+    private func launch(_ a: String...) { app = XCUIApplication(); app.launchArguments = ["-demo", "YES"] + a; app.launch(); isFresh = true }
     private func picture(_ name: String) {
         if let folder = ProcessInfo.processInfo.environment["PICTURES"] { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: "tv-\(name).png")) }
     }
@@ -14,6 +16,7 @@ import XCTest
     private func see(_ t: String, _ line: UInt = #line) {
         let e = app.staticTexts["title"].firstMatch
         XCTAssertTrue(e.waitForExistence(timeout: 30), "no player", line: line)
+        if isFresh { sleep(1); isFresh = false }
         let p = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", t), object: e)
         XCTAssertEqual(XCTWaiter.wait(for: [p], timeout: 6), .completed, "“\(title)” plays, not “\(t)”", line: line)
     }
@@ -141,6 +144,8 @@ import XCTest
         remote.press(.up); sleep(2); picture("lists-light"); remote.press(.menu); see("Salt Year"); remote.press(.down); sleep(2); picture("next-light")
         launch("-buttons", "YES"); see("Salt Year"); picture("buttons")
         launch("-resting", "YES"); sleep(6); picture("resting")
+        // The resting picture never takes the buttons away from somebody who needs them.
+        launch("-buttons", "YES", "-resting", "YES"); see("Salt Year"); XCTAssertTrue(app.buttons["Next Song"].exists)
         app = XCUIApplication(); app.launchArguments = []; app.launch(); sleep(3); picture("signin")
     }
 }

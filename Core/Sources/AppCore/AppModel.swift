@@ -202,6 +202,9 @@ import Storage
         return nil
     }
 
+    /// The server is there and doesn't take the password any more. Stays until it lets needle in again.
+    public private(set) var isLockedOut = false
+
     public func connect(secret: String? = nil) async {
         guard let s = settings.server else { connection = .noServer; return }
         let c = Client(server: s.address, credentials: s.credentials(secret ?? (s.signIn == .none ? nil : secrets.secret(for: s))), access: access)
@@ -254,13 +257,14 @@ import Storage
                 if new != nil || lists != allPlaylists || loved != hearts { await loadByItself(); await pick() }
                 return
             }
-            connection = .connected; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
+            connection = .connected; isLockedOut = false; progress = nil; network.set(reachable: true); retry?.cancel(); retry = nil
             await loadByItself()
         } catch {
             guard client === self.client else { return }
             // Stopped because the app went away. That says nothing about the server.
             if isQuiet, Task.isCancelled { return }
             progress = nil
+            if case .signedOut? = error as? ClientError { isLockedOut = true }
             switch error as? ClientError {
             case .signedOut, .notAllowed, .notSubsonic: connection = .refused(Self.sentence(error))
             case .cancelled: break

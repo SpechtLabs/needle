@@ -27,7 +27,7 @@ struct PlayerScreen: View {
         ZStack {
             g.color
             if let s = model.currentSong {
-                if rest == 2, !showsMenu { Resting(song: s, ground: ground ?? .plain) } else { page(s, g) }
+                if rest == 2, !showsMenu, !needsButtons { Resting(song: s, ground: ground ?? .plain) } else { page(s, g) }
             }
             if !needsButtons, !showsMenu { RemoteKeys(act: key) }
             if showsMenu, let s = model.currentSong { NowMenu(song: s, say: say) { showsMenu = false; wake() } }
@@ -116,13 +116,15 @@ struct PlayerScreen: View {
                         Text([n.artist, model.queue.added.count > 1 ? "\(model.queue.added.count) queued" : nil].compactMap(\.self).joined(separator: " · ")).font(.system(size: 28)).lineLimit(1).opacity(0.7)
                     } else {
                         Text("Next").font(.system(size: 26)).opacity(0.7)
-                        Text("Nothing. The music stops here").font(.system(size: 34, weight: .semibold))
+                        Text(ending).font(.system(size: 34, weight: .semibold))
                     }
                 }
             }
         }
         .labelStyle(Tight()).padding(.vertical, 14)
     }
+    /// What comes when no song is left.
+    private var ending: String { switch model.now.repeat { case .off: "Nothing. The music stops here"; case .all: "From the start again"; case .one: "This song again" } }
     private struct Tight: LabelStyle { func makeBody(configuration c: Configuration) -> some View { HStack(spacing: 18) { c.icon.frame(width: 34); c.title } } }
 
     // MARK: The remote
@@ -203,6 +205,7 @@ private struct Controls: View {
             }
             HStack(spacing: 18) { b("What's Next", nil) { go(.next) }; b("Playlists", nil) { go(.lists) } }
         }
+        .onPlayPauseCommand { run { await model.toggle() } }
     }
     private func b(_ name: String, _ symbol: String?, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Group { if let symbol { Image(systemName: symbol).font(.system(size: 40)).frame(width: 100) } else { Text(name).font(.system(size: 32, weight: .semibold)).padding(.horizontal, 30) } }.frame(height: 100) }

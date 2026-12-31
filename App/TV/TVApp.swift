@@ -115,7 +115,7 @@ struct TVRoot: View {
         Group {
             if let model = stage.model {
                 Group {
-                    if model.settings.server == nil, !stage.isDemo { SignIn(demo: { run { await stage.demo() } }) }
+                    if !stage.isDemo, model.settings.server == nil || model.isLockedOut { SignIn(demo: { run { await stage.demo() } }) }
                     else if model.catalogue.isEmpty { Reading() }
                     else { Home(visit: stage.visit) }
                 }

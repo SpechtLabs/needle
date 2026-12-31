@@ -34,6 +34,12 @@ struct SignIn: View {
             .padding(.top, 150)
         }
         .padding(.horizontal, 70).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.page.ignoresSafeArea())
+        // A password that was changed elsewhere: everything but that is still right.
+        .onAppear {
+            guard let s = model.settings.server else { return }
+            address = s.address.absoluteString; user = s.user
+            if case .refused(let why) = model.connection { problem = why }
+        }
     }
     private func tip(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) { Text(title).font(.system(size: 31, weight: .semibold)); Text(text).font(.system(size: 29)).foregroundStyle(.secondary) }.padding(.bottom, 24)
