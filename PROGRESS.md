@@ -119,7 +119,7 @@ TestFlight has two groups. New builds go to the developer's by themselves. "Dist
 
 needle gets a release after a major piece of work, once a day at most. The pull request with the next version stays open and collects until then.
 
-The group script ran against a pretend App Store Connect. The job itself hasn't run yet.
+The groups were split on 2026-12-31. The group script ran against a pretend App Store Connect. The job itself hasn't run yet.
 
 From April 2027 Apple only takes builds made with Xcode 27. needle builds with Xcode 26.2 and 27.3: on 2026-12-31 the core tests and the iPhone, iPad and Apple TV suites passed with 27.3 on the 26.2 simulators. GitHub's Macs only have 26.x, so releases still use 26.2.
 
@@ -148,9 +148,11 @@ It's the scheme `needleTV`, with its views in `App/TV` and the same core as the 
 
 If the server refuses the password, the sign-in comes back with the address and the name filled in. With VoiceOver or Switch Control the resting picture stays away, since it would take the buttons with it.
 
-`App/TVTests` walks through it with a simulated remote (twelve tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, and Back to the Home Screen. Looked at in light and dark.
+`App/TVTests` walks through it with a simulated remote (13 tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, and Back to the Home Screen. Looked at in light and dark.
 
 Build 0.1.2 (9) for Apple TV went to TestFlight on 2026-12-31 and ran on the owner's Apple TV with a real library; it closed the playlists when the last one was reached. 0.1.3 (10), for Apple TV and iOS, fixes that and has the new icon. 0.1.3 (13) followed on 2026-12-31 with square covers, covers on the Home Screen, and the fixes for AAC, the keys on an iPad and a playlist made for a song. The touch and TV tests passed before it was built; five of them only did on a quiet machine, because a press right after the start gets lost under load. tvOS shows its own card in the corner at every new song; no public way to switch it off was found. The team has no registered Apple TV, so it's archived with `CODE_SIGNING_ALLOWED=NO` and signed by the export. The icons of all devices come from `App/Support/icon/draw.py`.
+
+The player asks for the focus when it appears. Without that, the first press got lost if needle took a moment to start; the tests showed it with a start slowed by three seconds.
 
 The Home Screen shows covers while needle is selected in the top row: the song to carry on with, then Favorites and the playlists, up to nine. A swipe up makes them full screen, with Play and More Info. The app draws the pictures and leaves them in the shared folder, and the extension NeedleShelf hands them to the system, so they're as new as the last time needle ran. Checked in the simulator with the invented music, buttons and a start from cold included. Once, after many reinstalls, the simulator showed the plain picture until it was restarted. Uploaded as TV build 11; not yet seen on the real Apple TV.
 

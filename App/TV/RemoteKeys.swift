@@ -18,6 +18,13 @@ struct RemoteKeys: UIViewRepresentable {
         var act: (Event) -> Void = { _ in }
         private var pressed: (key: Key, timer: Task<Void, Never>, isHeld: Bool)?
         override var canBecomeFocused: Bool { true }
+        /// needle opens on an empty page. If nothing there could take the focus, the system doesn't look again by itself,
+        /// and the first press would get lost.
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            Task { [weak self] in guard let self, window != nil else { return }; UIFocusSystem.focusSystem(for: self)?.requestFocusUpdate(to: self) }
+        }
         /// Only silences the system's ring around it.
         override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {}
 
