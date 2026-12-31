@@ -44,6 +44,8 @@ A play goes to the server once half of the song or four minutes were heard, with
 
 Songs and artists have a Suggest menu: More Often, Less Often, Never. It's kept as stars on the server. Picks go by what the server knew when the day began, so all devices of an account find the same. `everyDevicePicksTheSame` checks that with two devices that played and skipped different songs, and that a "never" on one reaches the other. The plays and ratings of all devices come from Navidrome's own interface (`Shared.swift`), which wants the password; needle only uses it over HTTPS or in a private network. The web player can't, so its picks are its own.
 
+If Navidrome has a plugin that analyses the music, such as AudioMuse-AI's, needle asks once a day what sounds like the twelve songs somebody likes most, and those go up. Moods and tempo from the files' tags count as well. `whatSoundsLikeALikedSongComesUp`, `moodAndTempoCountWhereTheyAreKnown` and `whatSoundsAlikeIsAskedOnceADay` check it with the invented library. AudioMuse keeps its own moods and tempo to itself, so those come from tags or not at all. No real AudioMuse has answered needle yet.
+
 ### iPhone Duo
 
 The app has a layout for the outer and the inner screen and an animation for opening, described in `docs/ui/design.md`. It was built on a stage in an iPad simulator (`needle-Duo`, `-duo closed`, steps `unfold` and `fold`), because Xcode 26.2 has no Duo. Since 2026-12-31 it also runs in Apple's own simulator, `needle-iPhoneDuo` with iOS 27.3 and Xcode 27.3: looked at closed and open, in light, dark and with large text, and while it opens. The fold lies where needle expected it. The touch tests pass there on the outer screen. What was wrong and is fixed: the clock was hard to read on the right page, a line stood under Home's title before anybody scrolled, and long artist names were cut off. Still open:
@@ -106,6 +108,8 @@ Build 0.1.0 (6) shows what's downloaded and has a button for it; before, that wa
 Build 0.1.2 (9) tells the system about a jump once. A scrub or "back" used to go out as a pause at the new place and as playing again about half a second later, and the owner's car went on counting from the old place. A cover that arrived late could also send an old position again. Read from the simulator's system log before and after: two messages became one. The report itself is covered by `aJumpIsToldOnceAndWithoutAPause`. No car has seen it yet.
 
 Build 0.1.5 (15) is the first one made with Xcode 27.3. It has Suggest with "More Often", "Less Often" and "Never", the same picks on every device, and the fixes for the iPhone Duo.
+
+Build 0.1.5 (16) adds the suggestions by sound.
 
 For the next one, archive with `-allowProvisioningUpdates` and export with the method `app-store-connect` and the destination `upload`. From April 2027 Apple only takes builds made with Xcode 27. needle builds with Xcode 26.2 and 27.3: on 2026-12-31 the core tests and the iPhone, iPad and Apple TV suites passed with 27.3 on the 26.2 simulators. GitHub's Macs only have 26.x, so releases still use 26.2.
 
