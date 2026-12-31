@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.4](https://github.com/SpechtLabs/needle/compare/v0.1.3...v0.1.4) (2026-12-31)
+
+
+### Features
+
+* show the middle of covers that aren't square ([1dce3db](https://github.com/SpechtLabs/needle/commit/1dce3dbc6703e43b26295a0647544e6456f71ef8))
+* **tv:** show covers on the Home Screen ([2c809fe](https://github.com/SpechtLabs/needle/commit/2c809fea00827f99b53860789d93d6ae61eddf0b))
+
+
+### Bug Fixes
+
+* keep two editions of an album in the same order ([142de89](https://github.com/SpechtLabs/needle/commit/142de8934e90ba274ac39cf715244addfa653f01))
+* start a new playlist with the song it was made for ([a0cab14](https://github.com/SpechtLabs/needle/commit/a0cab1488aa1e5993b53a54f97d1470f618e41e7))
+* tell AAC from Apple Lossless and lead to the line with a key on an iPad ([a8c30ce](https://github.com/SpechtLabs/needle/commit/a8c30ce706daccc3a34294c8fbb00218b6287584))
+* **tv:** ask for a changed password and keep the buttons for VoiceOver ([da6d3a8](https://github.com/SpechtLabs/needle/commit/da6d3a87f01e8c290496edc5dcdb2265d210e4ad))
+* **tv:** let the last playlist and the first song be selected ([9aa1e3b](https://github.com/SpechtLabs/needle/commit/9aa1e3b9797822b38e25053f7ac599c3e49cd6c8))
+
 ## [0.1.3](https://github.com/SpechtLabs/needle/compare/v0.1.2...v0.1.3) (2026-12-30)
 
 
