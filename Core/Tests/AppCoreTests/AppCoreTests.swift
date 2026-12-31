@@ -228,6 +228,10 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
         let converted = SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: built)
         #expect(!converted.isExact && converted.steps.last?.note == "The system converts 44.1 kHz to 48 kHz")
         #expect(!SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: wired, volume: 0.5).isExact)
+        // The same ending for two formats.
+        let bought = SongRef(id: "b", duration: 1, suffix: "m4a", size: 1, kbps: 256, sampleRate: 44_100, bitDepth: 16), ripped = SongRef(id: "c", duration: 1, suffix: "m4a", size: 1, kbps: 870, sampleRate: 44_100, bitDepth: 16)
+        #expect(SoundPath(song: bought, rendition: .original, format: f, isLevelled: false, isHere: true, output: wired).line == "AAC, 44.1 kHz, 256 kbit/s")
+        #expect(SoundPath(song: ripped, rendition: .original, format: f, isLevelled: false, isHere: true, output: wired).line == "Apple Lossless, 44.1 kHz, 16 bit")
         let small = SoundPath(song: flac, rendition: .transcoded(.opus, kbps: 128), format: .init(codec: "Opus", rate: 48_000, bits: nil, channels: 2), isLevelled: false, isHere: false, output: built)
         #expect(small.line == "Opus, 128 kbit/s" && small.story == "because the connection is slow or you chose it. Your file is FLAC." && small.steps[0].text == "FLAC, 44.1 kHz, 16 bit" && !small.isExact)
         let ears = SoundPath(song: flac, rendition: .original, format: f, isLevelled: false, isHere: true, output: .init(name: "Headphones", kind: .bluetooth, rate: nil))

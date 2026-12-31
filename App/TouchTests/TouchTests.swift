@@ -250,6 +250,14 @@ import XCTest
         tap("Shuffle"); tap("More"); XCTAssertTrue(app.buttons["Play Next"].waitForExistence(timeout: 4)); picture("album-menu")
     }
 
+    /// Command L leads to the line, wherever it has to come from first.
+    func testKeyForTheLine() throws {
+        guard isPad else { throw XCTSkip("for keyboards") }
+        launch("-open", "playlist:Sunday"); see("Add a song")
+        app.typeKey("l", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["line"].waitForExistence(timeout: 6)); picture("key-line")
+    }
+
     /// The song somebody wants to add is the first one of the playlist they make for it.
     func testNewPlaylistForASong() {
         launch("-open", "player")

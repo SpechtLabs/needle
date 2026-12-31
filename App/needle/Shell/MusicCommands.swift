@@ -32,7 +32,7 @@ private struct FindItems: View, Items {
     var stage: Stage
     var body: some View {
         Button("Find a Song") { place.open(.search); place.focus() }.keyboardShortcut("f")
-        Button("Add a Song to This List") { place.focus() }.keyboardShortcut("l")
+        Button("Add a Song to This List") { place.typeHere() }.keyboardShortcut("l")
         Button("Suggest Songs") { place.suggest() }.keyboardShortcut("j")
     }
 }

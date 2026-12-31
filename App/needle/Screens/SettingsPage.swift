@@ -20,7 +20,7 @@ struct SettingsPage: View {
             Section {
                 Picker("At home", selection: bind(\.quality.open)) { choices }
                 Picker("On mobile data", selection: bind(\.quality.metered)) { choices }
-            } header: { Text("Sound") } footer: { Text("“Best that fits” plays the file as it is while the connection can carry it, and a smaller copy otherwise. MP3 files are never encoded again.") }
+            } header: { Text("Sound") } footer: { Text("“Best that fits” plays the file as it is while the connection can carry it, and a smaller copy otherwise. A small MP3 stays as it is.") }
             Section {
                 Picker("Room for music saved while playing", selection: bind(\.cacheLimit)) { ForEach([5, 10, 20, 50, 100, 200], id: \.self) { Text("\($0) GB").tag($0 << 30) } }
                 LabeledContent("Downloaded", value: model.space.kept > 0 ? Say.size(model.space.kept) : "Nothing")

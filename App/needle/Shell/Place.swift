@@ -117,6 +117,13 @@ enum Verb { case add, next, queue, play }
     func endTyping() { isTyping = false; text = ""; endSuggesting() }
     func removeSelected() { removals += 1 }
     func focus() { focusCalls += 1 }
+    /// The line of the open list. On an iPad it only comes when somebody wants to type.
+    func typeHere() {
+        #if os(iOS)
+        if playlist.map({ !$0.isReadOnly }) ?? (page == .upNext) { isTyping = true }
+        #endif
+        focus()
+    }
 
     /// The songs the new playlist starts with, for "Add to Playlist".
     @ObservationIgnored private var firstSongs: [Song] = []
@@ -217,6 +224,10 @@ enum Verb { case add, next, queue, play }
     func suggest() {
         guard let model, let p = playlist, canSuggest else { return }
         guard model.canSuggest else { isAskingWithoutModel = true; return }
+        #if os(iOS)
+        // The answer stands where the results do.
+        isTyping = true
+        #endif
         let wish = text
         text = ""; selected = nil; picked = []
         run { await model.suggest(for: p.id, wish: wish); self.selected = self.rows.first?.id }

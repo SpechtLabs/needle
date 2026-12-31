@@ -41,7 +41,8 @@ public struct SongRef: Hashable, Sendable, Codable, Identifiable {
         self.kbps = kbps; self.sampleRate = sampleRate; self.bitDepth = bitDepth
     }
 
-    public var isLossless: Bool { ["flac", "alac", "wav", "aiff", "aif"].contains(suffix) }
+    /// An m4a holds Apple Lossless or AAC, and the server doesn't say which. AAC stays well under 400 kbit/s.
+    public var isLossless: Bool { ["flac", "alac", "wav", "aiff", "aif"].contains(suffix) || (["m4a", "mp4"].contains(suffix) && kbps > 400) }
 
     /// Whether the system can decode the file. If not, the server has to make a copy. Checked on 2026-12-29: macOS reads
     /// Vorbis, iOS doesn't open the file.
