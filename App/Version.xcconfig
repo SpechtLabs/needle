@@ -1,2 +1,2 @@
-// release-please writes the version here. The build number for TestFlight is CURRENT_PROJECT_VERSION in the project.
+// release-please writes the version here. The build number for TestFlight counts commits, see scripts/testflight.sh.
 MARKETING_VERSION = 0.1.5 // x-release-please-version

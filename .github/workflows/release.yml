@@ -1,6 +1,7 @@
 # release-please keeps a pull request open with the next version and its notes.
-# Merging it tags the release, the dmg job adds the disk image, and the homebrew
-# job tells SpechtLabs/homebrew-tap about it.
+# Merging it tags the release, the dmg job adds the disk image, the homebrew job
+# tells SpechtLabs/homebrew-tap about it, and the testflight job gives the same
+# version for iPhone, iPad and Apple TV to the group "Distribution".
 #
 # With the six secrets below the app is signed with a Developer ID and notarized
 # by Apple, and opens like any other. Without them it's still published, and
@@ -12,6 +13,9 @@
 #   NOTARY_KEY                 App Store Connect API key, the .p8 file's text
 #   NOTARY_KEY_ID
 #   NOTARY_ISSUER_ID
+#
+# ASC_KEY, ASC_KEY_ID and ASC_ISSUER_ID are for TestFlight: an App Store Connect
+# API key with the role Admin, which Apple wants for signing without a certificate.
 #
 # HOMEBREW_TAP_GITHUB_TOKEN, the organization's secret, may write to the tap.
 name: release
@@ -152,6 +156,43 @@ jobs:
           gh release upload "$TAG" dist/*.dmg dist/*.sha256 --clobber
           echo "sha256=$(cut -d' ' -f1 "dist/needle-${TAG#v}.dmg.sha256")" >> "$GITHUB_OUTPUT"
           echo "notarized=$([ -n "${NOTARY_KEY_PATH:-}" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  # Builds from between two releases go to TestFlight by hand, with
+  # `scripts/testflight.sh dev`, and never to this group.
+  testflight:
+    needs: [test, release-please]
+    if: >-
+      always() && needs.test.result == 'success' && needs.release-please.outputs.created == 'true'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0 # the build number counts commits
+          persist-credentials: false
+      - name: Build, upload and give it to the group
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ASC_KEY" ]; then
+            echo "::error::No App Store Connect key, so $TAG isn't on TestFlight. Set ASC_KEY, ASC_KEY_ID and ASC_ISSUER_ID and run this job again"
+            exit 1
+          fi
+          umask 077
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
+          printf '%s' "$ASC_KEY" > "$ASC_KEY_PATH"
+          unset ASC_KEY
+          scripts/testflight.sh release "$TAG"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"
 
   # Only a notarized app: Homebrew marks what it installs as downloaded, and
   # macOS would refuse to open another one.
