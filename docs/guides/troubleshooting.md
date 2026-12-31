@@ -10,7 +10,8 @@ permalink: /guides/troubleshooting/
 
 - Does the address open in a browser on the same device? If you reach your server through a VPN, such as Tailscale, turn it on.
 - Is the server in your home network? Look in the settings under **Privacy & Security > Local Network** whether needle may use it.
-- Does the address start with `http://`? That only works inside your own network. From outside, the server needs `https://`.
+- Does your server have a certificate? Without one, the address has to start with `http://`, and a port goes at its end: `http://192.168.1.5:4533`. If you leave the beginning out, needle tries `https://`.
+- Does the address start with `http://`? Apple allows that for local addresses only: an IP address, or a name that ends in `.local`. For everything else the server needs `https://`, with a certificate the device trusts.
 
 needle keeps trying by itself. Downloads play in the meantime.
 
@@ -18,11 +19,17 @@ needle keeps trying by itself. Downloads play in the meantime.
 
 Something else is there, often a login page in front of Navidrome. needle has to reach `/rest/` without one; Navidrome checks the password itself.
 
+## Your password has changed
+
+On a Mac, iPhone or iPad, open the settings, choose **Use Another Server…** and type the new password. The address and the username are filled in already. As long as those two stay the same, your downloads and your queue stay too.
+
+On Apple TV the sign-in comes back by itself, and the new password is all it needs.
+
 ## A change from another device doesn't show
 
-needle asks the server when you return to it, and every 30 seconds while it's open. To ask right now, pull the page down, or press <kbd>⌘</kbd> <kbd>R</kbd> on a Mac.
+needle asks the server when you return to it, and every 30 seconds while it's open. To ask right now, pull Home or a playlist down, or press <kbd>⌘</kbd> <kbd>R</kbd> on a keyboard.
 
-New albums show once Navidrome has scanned them. Changed tags can take a quarter of an hour longer, and ratings from other apps arrive with the next scan. Pulling down the library fetches both at once.
+New albums show once Navidrome has scanned them. Changed tags can take a quarter of an hour longer, and ratings from other apps arrive with the next scan. On an iPhone, pulling down **Library** fetches both at once.
 
 ## A download doesn't start
 
@@ -30,7 +37,15 @@ A dotted arrow means it's waiting. Downloads wait for Wi-Fi, and don't use a hot
 
 ## The sound isn't lossless
 
-Open the line under the player. It says what the server sent and why: a mobile connection, a slow one, a quality you chose in the settings, or a format your device can't read. [Sound and quality](../reference/sound.md) has the rules.
+Open the sound line in the player. It says what the server sent and why: a mobile connection, a slow one, a quality you chose in the settings, or a format your device can't read. [Sound and quality](../reference/sound.md) has the rules.
+
+## The Apple TV Home Screen shows no covers
+
+needle has to be in the top row of apps, and selected. Open it once after you've installed or updated it. If the covers still don't come, restart the Apple TV.
+
+## A card slides into the corner of the television
+
+tvOS does that with every music app, and we've found no way for an app to turn it off.
 
 ## Something else
 

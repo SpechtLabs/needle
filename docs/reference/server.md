@@ -11,7 +11,7 @@ needle uses the OpenSubsonic API with your account, so it can do what you can do
 | It writes | When |
 | --------- | ---- |
 | Playlists | You make, change, rename or delete one |
-| Stars | You give a song a heart or take it away |
+| Stars | You give a song a heart or take it away. needle calls these songs favorites, Navidrome calls them starred |
 | Ratings | You rate a song in its menu |
 | Plays | You heard half of a song, or four minutes of it. Previews don't count |
 

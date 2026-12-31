@@ -20,7 +20,7 @@ Home proposes music out of the library somebody has. It does that by counting an
 | Plays the server counted, also from other apps | 0.35 × log2(1 + plays), without the ones this device sent |
 | The server's rating | +1.5 for five stars, +0.8 for four, -1.5 for one or two |
 
-Plays and skips fade: after 45 days they count half. needle only notes skips from this version on.
+Plays and skips fade: after 45 days they count half.
 
 ## What it makes of that
 
@@ -30,7 +30,7 @@ A song's score is 42 % artist, 33 % genre, 15 % company and 10 % decade. Then th
 
 - **Rest.** A song heard today is worth nothing today, and after three weeks half of its value is back. One that was never heard gets a bit extra.
 - **News.** An album counts as new for 90 days after it came into the library, and less each day.
-- **Luck.** Every song gets a number from its id and the date. It moves the score by up to a quarter, so today's mix differs from yesterday's and stays the same until midnight.
+- **Luck.** Every song gets a number from its id and the date. It moves the score by up to a quarter, so today's mix differs from yesterday's. Until midnight it only changes if the library does, or while needle still knows little about you.
 
 ## The mix
 
@@ -38,7 +38,7 @@ A song's score is 42 % artist, 33 % genre, 15 % company and 10 % decade. Then th
 
 "Hardly played yet" lists albums of which at most a quarter was ever played, the best average score first.
 
-Under some songs stands why they're there: "You like Folk", "Goes with your playlists", "New here". If the artist is the reason, the name says it already.
+Some songs say why they're there: "You like Folk", "Goes with your playlists", "New here". If the artist is the reason, the name says it already.
 
 ## What it can't do
 

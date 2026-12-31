@@ -101,7 +101,7 @@ needle checks every answer. A song that isn't in the library, is already in the 
 
 ## Offline
 
-A button on every playlist, album and Favorites downloads it, and a song's menu does the same for one song. A small arrow marks what's downloaded, on songs, playlists and albums; a ring fills while it's on its way, and dots mean that it waits for Wi-Fi or the server. What only came with playing has no mark, because it may be gone again when somebody counts on it on a plane. A download follows its playlist: songs that are added come along, songs that are taken out are let go. Removing one asks first.
+A button on every playlist, album and Favorites downloads it, and a song's menu does the same for one song. A small arrow marks what's downloaded, on songs, playlists and albums; a ring fills while it's on its way, and dots mean that it waits for Wi-Fi or the server. What only came with playing has no mark, because it may be gone again when somebody counts on it on a plane. A download follows its playlist: songs that are added come along, songs that are taken out are let go. The arrow asks before it removes one.
 
 Downloaded has a page: how much of it has arrived, buttons to play it, and under them the playlists and albums somebody chose and the songs that came by themselves. It's for the look before a flight, not a second library (P13); the whole library stays there to browse. What isn't on the device is pale, and the foot of the sidebar says that the server can't be reached. Playlists can be changed all the same; they're sent when the server is back.
 
@@ -123,7 +123,7 @@ One line under the transport says what's playing: "FLAC, 44.1 kHz, 16 bit, as it
 
 - **At home** needle plays the file, byte for byte. On the Mac it also sets the output to the song's sample rate while it plays.
 - **On a network that costs money** it asks for Opus at 192 kbit/s. **In Low Data Mode** it's 96. If the measured speed can't carry the copy, it takes a smaller one.
-- **An MP3 stays an MP3.** Encoding it again saves little and loses more.
+- **A small MP3 stays an MP3.** Encoding it again saves little and loses more. One of 320 kbit/s becomes Opus on mobile data.
 - **What's on the device wins.** A cached original plays on mobile data too, and the sound line says why.
 - **Room.** What you keep stays. The rest may take 20 GB and leaves in the order in which it was last heard.
 - **A lost connection** never stops music that's here. If the next song isn't, needle goes on to the next one that is.
