@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.7](https://github.com/SpechtLabs/needle/compare/v0.1.6...v0.1.7) (2027-01-01)
+
+
+### Features
+
+* describe a playlist on Apple TV by saying it ([100df90](https://github.com/SpechtLabs/needle/commit/100df90069f56372d65dd8ec94405f341f85055b))
+* keep playlists that aren't saved in sight ([4000acf](https://github.com/SpechtLabs/needle/commit/4000acf8b9f09c71fccfa0aee54f562c59720498))
+
 ## [0.1.6](https://github.com/SpechtLabs/needle/compare/v0.1.5...v0.1.6) (2027-01-01)
 
 
