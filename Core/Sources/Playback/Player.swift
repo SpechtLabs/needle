@@ -9,7 +9,7 @@ public struct QueueItem: Sendable, Identifiable, Hashable {
     public var gain: Double
     /// Where the song begins when it comes up by itself, in seconds. For going on in the middle of something.
     public var start: Double = 0
-    public init(_ song: SongRef, gain: Double = 0) { id = UUID(); self.song = song; self.gain = gain }
+    public init(_ song: SongRef, id: UUID = UUID(), gain: Double = 0) { self.id = id; self.song = song; self.gain = gain }
 }
 
 /// Plays a queue without gaps. Each song is opened through the store, decoded ahead of time and put on one timeline.

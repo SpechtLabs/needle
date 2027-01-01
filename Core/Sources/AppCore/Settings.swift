@@ -82,6 +82,8 @@ public struct Settings: Codable, Sendable, Equatable {
     public var suggestions = SuggestionSource()
     /// Mac: needle's own volume, 0 to 1.
     public var volume = 1.0
+    /// The web player's server, if it isn't at the address of the music. Devices find each other through it.
+    public var relay: URL?
     public init() {}
 
     // A setting that a newer or older version doesn't know mustn't cost the others.
@@ -90,6 +92,6 @@ public struct Settings: Codable, Sendable, Equatable {
         func get<T: Decodable>(_ k: CodingKeys, _ or: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? or }
         server = get(.server, nil as Server?); quality = get(.quality, z.quality); keepsOriginals = get(.keepsOriginals, z.keepsOriginals)
         cacheLimit = get(.cacheLimit, z.cacheLimit); loadsRecent = get(.loadsRecent, z.loadsRecent); matchesOutputRate = get(.matchesOutputRate, z.matchesOutputRate)
-        suggestions = get(.suggestions, z.suggestions); volume = min(1, max(0, get(.volume, z.volume)))
+        suggestions = get(.suggestions, z.suggestions); volume = min(1, max(0, get(.volume, z.volume))); relay = get(.relay, nil as URL?)
     }
 }

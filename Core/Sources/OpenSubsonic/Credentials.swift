@@ -20,6 +20,12 @@ public enum Credentials: Sendable, Hashable {
         }
     }
 
+    /// The same for needle's own server, which lets Navidrome check it. An API key has no name in it, so that doesn't work there.
+    public var header: String? {
+        guard case .password = self, let json = try? JSONEncoder().encode(Dictionary(queryItems.map { ($0.name, $0.value ?? "") }) { a, _ in a }) else { return nil }
+        return "Needle " + json.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+
     /// The strings that must not show up in anything a person or a log gets to see.
     var secrets: [String] {
         switch self {

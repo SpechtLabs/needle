@@ -34,6 +34,7 @@ public final class MockNavidrome: Sendable {
         var own = true
         var overrides: [String: HTTPResponse] = [:]
         var writes = MockWrites()
+        var live: MockLive?
     }
 
     let library: MockLibrary
@@ -100,6 +101,7 @@ public final class MockNavidrome: Sendable {
     // MARK: Routing
 
     private func answer(_ q: HTTPRequest) async -> HTTPResponse {
+        if let r = live(q) { return r }
         var endpoint = q.path.split(separator: "/").last.map(String.init) ?? ""
         if endpoint.hasSuffix(".view") { endpoint.removeLast(5) }
         let request = Request(method: q.method, path: q.path, endpoint: endpoint, items: q.items, headers: q.headers)
@@ -144,7 +146,7 @@ public final class MockNavidrome: Sendable {
         }
     }
 
-    private func refusal(of r: Request, rejected: Bool) -> (Int, String)? {
+    func refusal(of r: Request, rejected: Bool) -> (Int, String)? {
         for name in ["v", "c"] where r.value(name) == nil { return (10, "missing parameter: '\(name)'") }
         let wrong = (40, "Wrong username or password")
         if let key = r.value("apiKey") {

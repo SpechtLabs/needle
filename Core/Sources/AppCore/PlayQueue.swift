@@ -146,9 +146,13 @@ extension PlayQueue {
     /// Songs that left the library since are left out.
     init(_ s: Saved, find: (String) -> Song?) {
         func e(_ i: Saved.Item) -> Entry? { find(i.song).map { Entry(item: QueueItem($0.ref), isAdded: i.isAdded, order: i.order) } }
+        self.init(source: s.source, isShuffled: s.isShuffled, played: s.played.compactMap(e), current: s.current.flatMap(e), added: s.added.compactMap(e), rest: s.rest.compactMap(e))
+    }
+    /// Without a current song, the next one takes its place.
+    init(source: QueueSource?, isShuffled: Bool, played: [Entry], current: Entry?, added: [Entry], rest: [Entry]) {
         self.init()
-        played = s.played.compactMap(e); added = s.added.compactMap(e); rest = s.rest.compactMap(e)
-        current = s.current.flatMap(e) ?? (!added.isEmpty ? added.removeFirst() : !rest.isEmpty ? rest.removeFirst() : nil)
-        if current == nil { played = [] } else { source = s.source; isShuffled = s.isShuffled }
+        self.played = played; self.added = added; self.rest = rest
+        self.current = current ?? (!added.isEmpty ? self.added.removeFirst() : !rest.isEmpty ? self.rest.removeFirst() : nil)
+        if self.current == nil { self.played = [] } else { self.source = source; self.isShuffled = isShuffled }
     }
 }

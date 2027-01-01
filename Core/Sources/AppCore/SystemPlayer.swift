@@ -48,7 +48,7 @@ import AppKit
         tokens.append(n.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             // Headphones pulled out: the music stops instead of coming out of the speaker.
             let gone = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
-            MainActor.assumeIsolated { if gone, let m = self?.model { Task { await m.pause() } } }
+            MainActor.assumeIsolated { if gone, let m = self?.model { Task { await m.pauseHere() } } }
         })
         #endif
     }
@@ -56,7 +56,7 @@ import AppKit
     #if !os(macOS)
     private var wasPlaying = false
     private func interrupted(_ type: AVAudioSession.InterruptionType?, resume: Bool) {
-        if type == .began { wasPlaying = model.isPlaying; Task { await model.pause() } } else if resume, wasPlaying { Task { await model.resume() } }
+        if type == .began { wasPlaying = model.ownIsPlaying; Task { await model.pauseHere() } } else if resume, wasPlaying { Task { await model.resumeHere() } }
     }
     #endif
 

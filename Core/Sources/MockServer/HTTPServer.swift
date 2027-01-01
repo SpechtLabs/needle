@@ -27,6 +27,9 @@ public struct HTTPResponse: Sendable {
     public var delay: Duration = .zero
     /// Break the connection after this many bytes of the body.
     public var cutAfter: Int?
+    /// Comes piece by piece and stays open until this ends or the reader leaves.
+    var stream: AsyncStream<Data>?
+    var onClose: (@Sendable () -> Void)?
 
     public init(status: Int = 200, type: String = "application/octet-stream", body: Data = Data()) {
         self.status = status; self.type = type; self.body = body
@@ -154,6 +157,14 @@ public final class HTTPServer: Sendable {
     /// Returns whether the connection can carry another request.
     private func send(_ r: HTTPResponse, to q: HTTPRequest, over c: NWConnection) async -> Bool {
         if r.delay > .zero { try? await Task.sleep(for: r.delay) }
+        if let stream = r.stream {
+            // Nothing more is expected from the reader, so anything that comes is the end.
+            let leaving = Task { _ = await Self.receive(c); r.onClose?() }
+            var isThere = await write(Data("HTTP/1.1 200 OK\r\nContent-Type: \(r.type)\r\nConnection: close\r\n\r\n".utf8), to: c)
+            for await piece in stream where isThere { isThere = await write(piece, to: c) }
+            leaving.cancel()
+            return false
+        }
         var status = r.status, headers = r.headers, slice = 0..<r.body.count
         headers["Content-Type"] = r.type
         if r.ranges {

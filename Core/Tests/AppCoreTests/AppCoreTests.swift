@@ -7,15 +7,17 @@ import Playback
 import Storage
 import Testing
 
-/// Swallows sound; its clock runs twenty times as fast.
+/// Swallows sound; its clock runs twenty times as fast, unless told otherwise.
 final class SilentOutput: AudioOutput, @unchecked Sendable {
     private let lock = NSLock(); private var base = CMTime.zero, since: ContinuousClock.Instant?
     var volume: Float = 1
+    private let speed: Double
+    init(speed: Double = 20) { self.speed = speed }
     func route(to device: String?) {}
     private var time: CMTime {
         guard let since else { return base }
         let c = (ContinuousClock.now - since).components
-        return base + CMTime(seconds: (Double(c.seconds) + Double(c.attoseconds) / 1e18) * 20, preferredTimescale: 1_000_000)
+        return base + CMTime(seconds: (Double(c.seconds) + Double(c.attoseconds) / 1e18) * speed, preferredTimescale: 1_000_000)
     }
     var now: CMTime { lock.withLock { time } }
     func setRunning(_ r: Bool, at t: CMTime?) { lock.withLock { base = t ?? time; since = r ? .now : nil } }
@@ -40,13 +42,13 @@ final class NoSecrets: SecretStore, @unchecked Sendable {
     init() async throws { server = Server(address: try await mock.start(), signIn: .password, user: "demo") }
 
     /// Another folder is another device.
-    func open(_ other: URL? = nil) async throws -> AppModel {
-        let m = try AppModel(folder: other ?? folder, output: SilentOutput(), network: network, secrets: secrets, system: false, access: .personal)
+    func open(_ other: URL? = nil, speed: Double = 20) async throws -> AppModel {
+        let m = try AppModel(folder: other ?? folder, output: SilentOutput(speed: speed), network: network, secrets: secrets, system: false, access: .personal)
         await m.start()
         return m
     }
-    func signedIn() async throws -> AppModel {
-        let m = try await open()
+    func signedIn(speed: Double = 20) async throws -> AppModel {
+        let m = try await open(speed: speed)
         #expect(await m.use(server, secret: "demo") == nil)
         return m
     }
