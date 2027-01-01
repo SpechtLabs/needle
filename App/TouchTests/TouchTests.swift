@@ -274,7 +274,8 @@ import XCTest
         startTyping(); app.textFields["line"].typeText("canal lights")
         let found = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Canal Lights'")).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 5)); found.tap(); see("Added"); tap("Done"); picture("given-added")
-        for _ in 0..<5 where !app.buttons["Shared by Ben"].firstMatch.isHittable { app.swipeDown() }
+        // Under the bar at the top it counts as there, and a tap gets lost.
+        for _ in 0..<3 { app.swipeDown() }
         see("12 songs")
         tap("Shared by Ben"); see("“Kitchen, Loud” is Ben's"); tap("Remove from My Playlists"); see("Remove “Kitchen, Loud”?"); picture("given-leave")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Keep a Copy of My Own'")).firstMatch.tap(); see("This one is yours"); see("12 songs")
