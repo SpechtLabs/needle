@@ -18,3 +18,4 @@ Each one has a default that's already built or planned, so nothing waits for an 
 14. **How long does needle wait for the model's first word?** Default: two minutes. A library of thousands of songs takes the model a while to read, and giving up earlier would throw away an answer that's on its way.
 15. **May a description change a saved playlist directly?** Default: no. "Change in Words" opens it as a draft, and the playlist only changes with Save, which can be taken back.
 16. **Does the sentence about a described playlist go to the server?** Default: yes, as the playlist's comment, so it stands under the name on every device. Comments that only name the file a playlist came from aren't shown.
+17. **Should playlists that aren't saved follow the account to other devices?** Default: not yet. They stay on the device where they were written. It would need a place on needle's server.

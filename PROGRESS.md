@@ -2,6 +2,10 @@
 
 needle is a music player for Mac, iPhone, iPad and Apple TV that plays from a Navidrome server. This file says where the work stands.
 
+Since 2027-01-01 what isn't saved is found again on Home, above the playlists, in the sidebar and under the field, and leaving for another page says once where it stays (`Unsaved.swift`; the web player has the same). Apple TV can describe playlists too (`App/TV/Describe.swift`). Looked at on Mac, iPhone, iPad and in the web player, light and dark, on iPhone and iPad also with large text. `ComposerTests`, `TouchTests` and `TVTests` walk through it.
+
+Not tried: speaking into the real remote, since the simulator takes typed words only, and whether German is understood while the Apple TV's language is English. The text entry says "Hold to dictate in English" on an English system.
+
 ## Works
 
 Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs its tests in about 20 seconds; the package also builds for the iOS simulator.
@@ -48,9 +52,9 @@ If Navidrome has a plugin that analyses the music, such as AudioMuse-AI's, needl
 
 ### Playlists from a description
 
-On Mac, iPhone and iPad, and in the web player since 0.1.4. The server asks the model; `Composing` talks to it, `Composer` holds the drafts. Songs rated with one star and artists marked Never don't go along.
+On Mac, iPhone, iPad and Apple TV, and in the web player since 0.1.4. The server asks the model; `Composing` talks to it, `Composer` holds the drafts. Songs rated with one star and artists marked Never don't go along.
 
-`ComposerTests` runs it against a pretend model in `MockServer`: writing, changing, undo, stopping, every kind of error, playing while songs arrive, going on after a break, another order, an app closed in the middle, several drafts, one that waits for another, the comment on the server, and what goes over the line. `testDescribe`, `testDescribeGoesOn` and `testDescribeWaits` do the whole way with real touches on an iPhone and an iPad simulator, and `testNoModelNoDescribing` checks that a server without a model shows none of it. Looked at in light and dark on all three, and with large text on iPhone and iPad. Not tried yet: a real model, a real device, VoiceOver, the iPhone Duo. Apple TV doesn't have it.
+`ComposerTests` runs it against a pretend model in `MockServer`: writing, changing, undo, stopping, every kind of error, playing while songs arrive, going on after a break, another order, an app closed in the middle, several drafts, one that waits for another, the comment on the server, and what goes over the line. `testDescribe`, `testDescribeGoesOn` and `testDescribeWaits` do the whole way with real touches on an iPhone and an iPad simulator, and `testNoModelNoDescribing` checks that a server without a model shows none of it. Looked at in light and dark on all three, and with large text on iPhone and iPad. Not tried yet: a real model, a real device, VoiceOver, the iPhone Duo.
 
 ### iPhone Duo
 
@@ -160,7 +164,7 @@ It's the scheme `needleTV`, with its views in `App/TV` and the same core as the 
 
 If the server refuses the password, the sign-in comes back with the address and the name filled in. With VoiceOver or Switch Control the resting picture stays away, since it would take the buttons with it.
 
-`App/TVTests` walks through it with a simulated remote (14 tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, Back from the resting picture to the player, and Back to the Home Screen. Looked at in light and dark.
+`App/TVTests` walks through it with a simulated remote (16 tests, simulator `needle-TV`): skipping, holding to wind, up and down to the pages and back, the menu, search, Back from the resting picture to the player, and Back to the Home Screen. Looked at in light and dark.
 
 Build 0.1.2 (9) for Apple TV went to TestFlight on 2026-12-31 and ran on the owner's Apple TV with a real library; it closed the playlists when the last one was reached. 0.1.3 (10), for Apple TV and iOS, fixes that and has the new icon. 0.1.3 (13) followed on 2026-12-31 with square covers, covers on the Home Screen, and the fixes for AAC, the keys on an iPad and a playlist made for a song. The touch and TV tests passed before it was built; five of them only did on a quiet machine, because a press right after the start gets lost under load. tvOS shows its own card in the corner at every new song; no public way to switch it off was found. The team has no registered Apple TV, so it's archived with `CODE_SIGNING_ALLOWED=NO` and signed by the export. The icons of all devices come from `App/Support/icon/draw.py`.
 

@@ -6,7 +6,7 @@ createTime: 2026/12/31 18:00:00
 permalink: /devices/apple-tv/
 ---
 
-On a television, needle shows the cover large, on a background in the cover's own colour. You play your playlists here and make them on another device.
+On a television, needle shows the cover large, on a background in the cover's own colour. You play your playlists here, and you can have a new one written by saying what you want to hear.
 
 ::: info Not in the App Store yet
 For now you [install it with Xcode](../guides/install.md), from a Mac on the same network.
@@ -49,6 +49,16 @@ Press **up**. Your playlists are at the left, with **Search** and, once you've g
 
 Hold the centre for **Shuffle** and **Add All to Queue**.
 
+## Describe a playlist
+
+Choose **Describe a Playlist** at the top of your playlists. Hold the Siri button and say what it's for and how it should sound, then choose **Done**. You can also type, or use the keyboard of an iPhone nearby. The screen says which language it listens in.
+
+![A playlist from a description on Apple TV: four covers at the left, its name, a sentence about it, the songs, and the buttons Play, Save and Change It](/images/tv-describe.png)
+
+The songs come in while you watch, and you can play them from the first one on. **Change It** listens again: "three more", "less melodic". **Save** puts the list among your playlists. Until then it stands under **Describe a Playlist** as **Not saved yet**, also after you've left needle. Hold the centre on it to play, save or discard it.
+
+The row is only there if your server has a model. [Describe a playlist](../guides/playlists.md#describe-a-playlist) says what that takes.
+
 ## See what's next
 
 Press **down**. First come the songs you queued, then the rest of the playlist. Press the centre to jump to a song. If you hold it, you can play it next, queue it, give it a heart, add it to a playlist or take it out of the queue.
@@ -59,7 +69,7 @@ Press **down**. First come the songs you queued, then the rest of the playlist. 
 
 ## Find a song
 
-Open **Search**, the first row above your playlists, and say or type a title, an artist or an album. Press the centre to play the song now; your playlist goes on afterwards. Hold for **Play Next** and **Add to Queue**.
+Open **Search**, above your playlists, and say or type a title, an artist or an album. Press the centre to play the song now; your playlist goes on afterwards. Hold for **Play Next** and **Add to Queue**.
 
 ## The song's menu
 
@@ -67,7 +77,7 @@ Hold the centre in the player.
 
 ![The menu of a song on Apple TV: favorites, add to a playlist, shuffle the rest, repeat](/images/tv-menu.png)
 
-**Add to a Playlist** puts the song you're hearing into one of your lists, which is as far as writing playlists goes on a television.
+**Add to a Playlist** puts the song you're hearing into one of your lists.
 
 ## When nobody touches it
 
@@ -93,7 +103,8 @@ Open needle once after you've installed or updated it, because that's when it pr
 | Change the queue | Yes | Add and remove |
 | Hearts | Yes | Yes |
 | Add a song to a playlist | Yes | Yes |
-| Make, rename and reorder playlists | Yes | No |
+| Describe a playlist, if your server has a model | Yes | Yes |
+| Make playlists by hand, rename and reorder them | Yes | No |
 | Ratings | Yes | No |
 | Downloads | Yes | No |
 | Choose the sound quality | Yes | Always **Best that fits** |

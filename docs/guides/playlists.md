@@ -91,13 +91,21 @@ Tap the line under the first card on **Home**, or **+** in **Playlists**. You ca
 
 Choose **Describe a Playlist** in the sidebar.
 
+@tab Apple TV
+
+Press up in the player for your playlists, and choose **Describe a Playlist** at the top. Hold the Siri button, say what you want to hear, and choose **Done**. The screen says which language it listens in. You can also type, or use the keyboard on an iPhone nearby.
+
 ::::
 
 The songs come in one by one. You can play them from the first one on, and **Stop** keeps what's there.
 
 What you get is a draft. Change it by hand like any playlist, or type what's off into the line under it: "three more", "less melodic", "make it 3 hours". A bar marks the songs that came in with the last change, and a note names the ones that went out. **Undo** takes the whole change back. If the connection breaks, or the list is shorter than you asked, **Go On** adds what's missing.
 
-**Save** puts it among your playlists. Until then it's only on this device, and it waits there when you leave the page. You can have several drafts. Describe the next one while the last one is being written, and it starts by itself. The sentence under the name is saved with the playlist, as its comment on your server.
+**Save** puts it among your playlists. Until then it's only on this device, under **Not saved yet**: on **Home**, above your playlists, in the sidebar and below the field for the next description. It stays there until you save or discard it, also after you quit needle. If you go somewhere else, needle tells you once where it is.
+
+On Apple TV, press the playlist to open it again, or hold to play, save or discard it. **Change It** takes the next sentence.
+
+You can have several that aren't saved. Describe the next one while the last one is being written, and it starts by itself. The sentence under the name is saved with the playlist, as its comment on your server.
 
 A playlist you have already can be changed the same way. Choose the pencil in the line under it, or **Change in Words** in its menu, or **Describe One Like This** for a new one.
 

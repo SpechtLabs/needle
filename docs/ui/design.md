@@ -109,6 +109,10 @@ What came of the last wish stands right above that line, with the way on from it
 
 It's a draft until somebody saves it, kept on the device. There can be several. One is written at a time, and the next description waits for it.
 
+Nothing is saved by itself, so a draft has to be easy to find again. It's called "Not saved yet" everywhere, with its covers and how long it is. The newest one has a card on Home above what was played last, and all of them stand above the playlists, in the sidebar and right under the field for the next one. The row has the one button that page is about: Save with the playlists, Play under the field, both where there's room. Somebody who leaves for a page without any of that is told once where the list stays. A phone marks the Playlists tab with their number, in ink, since nothing is wrong.
+
+On Apple TV a description is said, not typed. The first row of the playlists opens the system's text entry at once, with its dictation. The page that follows has the covers on the left, and on the right the songs as they come, with the buttons under them: Play, Save and Change It, which listens again. What isn't saved stands right under the first row.
+
 The model takes ten seconds and more before the first song. After three the page says how long the last one took and that nobody has to stay. It shows no invented steps and no empty rows. Leaving the page asks nothing and stops nothing. On a phone the page goes along with the newest song until somebody scrolls, and then returns to the name.
 
 ## Offline
