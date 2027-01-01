@@ -10,6 +10,12 @@ Not tried: speaking into the real remote, since the simulator takes typed words 
 
 Since 2027-01-01 it starts with the four playlists played last, each with a play button (two by two; on a phone the second pair is a swipe away), then Favorites as a large card in its cover's colour, and then the rest, sorted by name, last played or last changed (`PlaylistsPage.swift`; the web player has the same). `-situation many` fills the demo with eleven playlists. Apple TV keeps its own list.
 
+## Sharing playlists
+
+Somebody can share a playlist with another account on the same server, to listen or to add songs as well. needle's server remembers who shares what, and a plugin inside Navidrome changes the playlist in its owner's name; both are in needle-web-player. The apps' part is `Core/Sources/AppCore/Sharing.swift`, `App/needle/Parts/Sharing.swift` and `App/Common/Faces.swift`. `-situation shared` stages it. Checked with the mock in core, touch and TV tests, and on the server's side with a throwaway Navidrome. Looked at on iPhone, iPad and Mac. Untested: the owner's server, and a plugin that acts for an admin.
+
+The large play button of a page pauses what it put on.
+
 ## Playlists of other accounts stay out
 
 Navidrome lists everybody's playlists to an admin, and what others made public to everyone. Both players now show only the signed-in account's own. Copies from earlier versions go from the device, with their downloads and anything changed in them, and nothing is sent to the server. Behind a proxy the apps read the account's name from Navidrome's page. Checked with the mock in core tests and a browser check. Untested: the real server behind its proxy, and sign-in with an API key, where the server doesn't tell the name and nothing is left out.

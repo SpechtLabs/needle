@@ -74,9 +74,30 @@ The rest follows by name. The menu beside **More playlists** sorts them by when 
 
 On a Mac or iPad, click **Playlists** in the sidebar to get there. Apple TV has [a list of its own](../devices/apple-tv.md).
 
+## Share a playlist
+
+Share a playlist with somebody who has an account on the same server. They find it under **Shared with you**, and every song you add turns up there within half a minute.
+
+::: warning It takes a plugin in Navidrome
+Navidrome can't share with a single person. So whoever runs your server sets up [needle-web-player](https://github.com/SpechtLabs/needle-web-player#sharing-playlists) 0.1.13 or later and its plugin first. Until then needle shows nothing about sharing.
+:::
+
+Open the playlist and press the button with the two people. Choose who gets it and what they can do:
+
+- **Listen** lets them play it.
+- **Listen and add songs** also lets them put songs in. They can take out only what they added themselves.
+
+Once two people have added songs, each song shows a face for who added it. An orange **new** marks what came in since you last opened the playlist.
+
+To change what somebody can do, press the same button and choose **Change**. **Stop Sharing** is there too. The playlist then goes from their needle, and the songs they added stay until you take them out.
+
+If a playlist was shared with you and you don't want it any longer, choose **Remove from My Playlists** in its menu. It goes from your account only, and its owner keeps it. **Keep a Copy of My Own** leaves you one with the same songs, which no longer follows theirs.
+
+Apple TV plays shared playlists. Sharing and leaving take another device.
+
 ## Playlists needle doesn't show or change
 
-needle shows the playlists of the account you're signed in with. Navidrome also hands out what others share, and everybody's playlists if your account is an admin. needle leaves those out.
+needle shows the playlists of the account you're signed in with, and those [shared with you](#share-a-playlist) in needle. Navidrome also hands out what others made public, and everybody's playlists if your account is an admin. needle leaves those out.
 
 Playlists that Navidrome fills by rules are there to play. They say **Can't be changed here**.
 
