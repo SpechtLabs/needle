@@ -27,6 +27,10 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public internal(set) var goal: Goal?, trouble: Trouble?
     /// It's being written. When that's still there after a start, it broke off.
     var isOpen = false
+    /// A description that waits until the one before it is written.
+    public internal(set) var waits: String?
+    /// Somebody has seen how the last wish ended.
+    public internal(set) var isSeen: Bool?
     /// Named by hand, so the model doesn't do it again.
     var isNamed = false
     /// A saved playlist that's being changed.
@@ -34,6 +38,10 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     init() { id = UUID().uuidString }
 
     public var title: String { name.isEmpty ? "New playlist" : name }
+    /// What tells it apart in a list, also before it has a name.
+    public var label: String { [name, waits ?? "", turns.first?.wish ?? "", typed].first { !$0.isEmpty } ?? title }
+    /// Nothing has come of it yet.
+    public var isBlank: Bool { turns.isEmpty && list == nil }
     /// What the queue and a dragged song call it.
     public var sourceID: String { Self.mark + id }
     static let mark = "draft-"
@@ -49,7 +57,7 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     func takenBack(_ t: Trouble?) -> Draft { var d = self; if let w = d.turns.popLast()?.wish { d.typed = w }; d.trouble = t; d.isOpen = false; return d }
     /// After a start: what was being written broke off.
     var woken: Draft {
-        guard isOpen, let t = turns.last else { return self }
+        guard isOpen, let t = turns.last else { var d = self; d.isOpen = false; d.isSeen = true; return d }
         let why = Trouble(kind: .cut, wish: t.wish, did: t.size > 0)
         guard why.did else { return takenBack(why) }
         var d = self; d.trouble = why; d.isOpen = false; return d
@@ -62,7 +70,7 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public enum Phase: Sendable { case idle, reading, choosing, writing }
     /// How a run ended, for whoever isn't looking. Without a draft the words are back in the field.
     public struct Ending: Sendable { public let draft: Draft?; public let isChange: Bool, isStopped: Bool; public let trouble: Draft.Trouble? }
-    private struct Saved: Codable, Sendable { var drafts: [Draft], wish: String }
+    private struct Saved: Codable, Sendable { var drafts: [Draft], wish: String, took: [Int]? }
 
     /// The server has a model that works right now. Without one nothing about describing playlists shows.
     public internal(set) var isPossible = false
@@ -71,6 +79,10 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public private(set) var phase = Phase.idle
     /// The draft that's being written. There's one at a time.
     public private(set) var writing: String?
+    /// The list is there, and the server looks for more of it.
+    public private(set) var isFilling = false
+    /// How many seconds the last descriptions took, the newest first.
+    public private(set) var took: [Int] = []
     public private(set) var since = ContinuousClock.now
     /// The description that's typed and not sent yet, and why it came back.
     public var wish = "" { didSet { if wish != oldValue { save(); if !wish.isEmpty, phase == .idle, trouble?.wish != wish { trouble = nil } } } }
@@ -91,7 +103,7 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored private var current: Run?
     /// What was there when the request went out.
-    private struct Run { let id = UUID(); var draft: String, was: Draft?, isNew: Bool, isFirst: Bool, goesOn: Bool, began: Int }
+    private struct Run { let id = UUID(); var draft: String, was: Draft?, isNew: Bool, isFirst: Bool, goesOn: Bool, began: Int, lacks = "" }
     /// How long a song waits for the one before it, how long with many of them, and how long the first word may take.
     @ObservationIgnored var pace = (song: Duration.milliseconds(90), rush: Duration.milliseconds(30), patience: Duration.seconds(120))
 
@@ -100,11 +112,11 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         if let s = file.load() { wake(s) }
     }
     private func wake(_ s: Saved) {
-        wish = s.wish; drafts = s.drafts.map(\.woken)
+        took = s.took ?? []; wish = s.wish; drafts = s.drafts.map(\.woken)
         // One that broke off before its first song goes back into the field.
-        if let d = drafts.first(where: { $0.songIDs.isEmpty && $0.turns.isEmpty && $0.trouble != nil }) { drafts.removeAll { $0.id == d.id }; if wish.isEmpty { wish = d.typed }; trouble = d.trouble }
+        if wish.isEmpty, let d = drafts.first(where: { $0.isBlank && $0.waits == nil && $0.trouble != nil }) { drafts.removeAll { $0.id == d.id }; wish = d.typed; trouble = d.trouble }
     }
-    private var saved: Saved { Saved(drafts: drafts, wish: wish) }
+    private var saved: Saved { Saved(drafts: drafts, wish: wish, took: took) }
     private func save() { let s = saved; Task { await file.save(s) } }
     func flush() async { await file.save(saved); await file.flush() }
     /// Somebody else signs in.
@@ -123,13 +135,15 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public func look() async {
         guard let server else { isPossible = false; return }
         let yes = await server.isPossible()
-        if !isBusy, server.address == self.server?.address { isPossible = yes }
+        if !isBusy, server.address == self.server?.address { isPossible = yes; startNext() }
     }
 
     /// Writes a new draft and returns its id. With the id of one, its description is written again, and its songs make room.
+    /// While another one is being written, it waits for that and starts by itself.
     @discardableResult public func compose(_ text: String, again id: String? = nil) -> String? {
+        if isBusy { return wait(text, id) }
         var d = Draft()
-        if let old = draft(id) { d = old; d.name = ""; d.understood = ""; d.lacks = ""; d.songIDs = []; d.turns = []; d.isNamed = false; d.goal = nil }
+        if let old = draft(id) { d = old; d.name = ""; d.understood = ""; d.lacks = ""; d.songIDs = []; d.turns = []; d.isNamed = false; d.goal = nil; d.waits = nil }
         return ask(text, draft(id), d)
     }
     /// Changes a draft in words.
@@ -145,10 +159,10 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isBusy, let model, let server else { return nil }
         let isNew = from.turns.isEmpty && from.list == nil, isFirst = isNew || (goesOn && !from.isChanged)
-        var d = from; d.typed = ""; d.trouble = nil; d.isOpen = true
+        var d = from; d.typed = ""; d.trouble = nil; d.isOpen = true; d.isSeen = false
         if goesOn { d.turns[d.turns.count - 1].isStopped = false } else { d.turns.append(.init(wish: text)) }
         let r = Run(draft: d.id, was: was, isNew: isNew, isFirst: isFirst, goesOn: goesOn, began: d.turns.last?.size ?? 0), id = r.id
-        current = r; trouble = nil; phase = .reading; writing = d.id; since = .now; asksAgain = nil
+        current = r; trouble = nil; isFilling = false; phase = .reading; writing = d.id; since = .now; asksAgain = nil
         if was == nil { drafts.insert(d, at: 0) } else { edit(d.id) { $0 = d } }
         announcement = isFirst ? "Making a playlist. Reading your library." : "Changing the playlist."
         let albums = model.suggestible, lists = model.playlists.filter { Self.speaks(text, of: $0.name) && !$0.songIDs.isEmpty }.prefix(3).map { Composing.Question.List(name: $0.name, songs: $0.songIDs) }
@@ -156,7 +170,11 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         run = Task {
             let waiting = Composing.Waiting()
             var failed: ComposeEvent.Trouble?
-            let question = await Task.detached { Composing.Question(.playlist, wish: wish, before: wishes, name: from.name, list: from.songIDs, lists: Array(lists), albums: albums) }.value
+            let question = await Task.detached {
+                var q = Composing.Question(.playlist, wish: wish, before: wishes, name: from.name, list: from.songIDs, lists: Array(lists), albums: albums)
+                if goesOn { q.goesOn = true; q.minutes = from.goal?.minutes; q.songs = from.goal?.songs }
+                return q
+            }.value
             let watch = Task {
                 try? await Task.sleep(for: patience)
                 guard !Task.isCancelled, current?.id == id, phase != .writing else { return }
@@ -184,13 +202,14 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
 
     private func take(_ e: ComposeEvent, _ r: Run) {
         if e == .choosing { phase = .choosing; announcement = "Choosing songs."; return }
+        if e == .more { isFilling = true; announcement = "Finding more songs."; return }
         phase = .writing
         if isLeaving { switch e { case .add, .done: isLeaving = false; edit(r.draft) { $0.songIDs = [] }; default: break } }
         guard var d = draft(r.draft), var t = d.turns.popLast() else { return }
         switch e {
         case .understood(let s): if r.isNew { d.understood = s } else if !r.isFirst { t.understood = s }; announcement = "Read as: \(s)"
         case .name(let s): if !d.isNamed, !r.goesOn { d.name = s; announcement = "Called \(s)." }
-        case .lacks(let s): if r.isFirst { d.lacks = s } else { t.lacks = s }
+        case .lacks(let s): d.lacks = s; current?.lacks = s
         case .length(let minutes, let songs): d.goal = .init(minutes: minutes, songs: songs)
         // Something else altogether, so the old sentence doesn't describe it any more.
         case .clear: isLeaving = true; t.gone = d.songIDs; d.lacks = ""; if !t.understood.isEmpty { d.understood = t.understood }
@@ -201,7 +220,7 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
             guard model?.catalogue.song(id) != nil, !d.songIDs.contains(id) else { break }
             d.songIDs.insert(id, at: after.map { a in a.isEmpty ? 0 : d.songIDs.firstIndex(of: a).map { $0 + 1 } ?? d.songIDs.count } ?? d.songIDs.count)
             if t.gone.contains(id) { t.gone.removeAll { $0 == id } } else { t.added.append(id) }
-        case .choosing, .done, .trouble: break
+        case .choosing, .more, .done, .trouble: break
         }
         d.turns.append(t); edit(r.draft) { $0 = d }
     }
@@ -212,31 +231,54 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         end()
         if wasLeaving { edit(r.draft) { $0.songIDs = [] } }
         guard let d = draft(r.draft), let t = d.turns.last else { return }
-        let isMoved = !r.isFirst && Self.isOther(r.was?.songIDs ?? [], d.songIDs), came = t.size != r.began || isMoved, did = came || (r.goesOn && r.began > 0), lacks = r.isFirst ? d.lacks : t.lacks
-        let why = (failed ?? (came || isStopped || r.goesOn ? nil : .nothing)).map { Draft.Trouble(kind: $0, wish: t.wish, lacks: lacks, did: did) }
+        let isMoved = !r.isFirst && Self.isOther(r.was?.songIDs ?? [], d.songIDs), came = t.size != r.began || isMoved, did = came || (r.goesOn && r.began > 0)
+        let why = (failed ?? (came || isStopped || r.goesOn ? nil : .nothing)).map { Draft.Trouble(kind: $0, wish: t.wish, lacks: r.lacks, did: did) }
         if did {
             edit(r.draft) { $0.isOpen = false; $0.trouble = why; if isMoved { $0.turns[$0.turns.count - 1].isMoved = true }; if isStopped { $0.turns[$0.turns.count - 1].isStopped = true } }
-            announcement = isStopped ? "Stopped at \(d.songIDs.count) songs." : why != nil ? "" : r.isFirst ? "Done. \(d.songIDs.count) songs. \(d.lacks)" : [t.understood, (draft(r.draft)?.turns.last?.sentence ?? "") + ".", t.lacks].filter { !$0.isEmpty }.joined(separator: " ")
-            if let was = r.was { model?.step(r.goesOn ? "Going On" : "Change", draft: was) }
-            if r.isNew { wish = "" }
+            announcement = isStopped ? "Stopped at \(d.songIDs.count) songs." : why != nil ? "" : r.isFirst ? "Done. \(d.songIDs.count) songs. \(d.lacks)" : [t.understood, (draft(r.draft)?.turns.last?.sentence ?? "") + ".", r.lacks].filter { !$0.isEmpty }.joined(separator: " ")
+            if r.isNew, !isStopped, why == nil { took = Array(([Int((ContinuousClock.now - since).components.seconds)] + took).prefix(3)) }
+            if let was = r.was, !was.isBlank { model?.step(r.goesOn ? "Going On" : "Change", draft: was) }
+            if r.isNew, wish.trimmingCharacters(in: .whitespacesAndNewlines) == t.wish { wish = "" }
         } else {
             // Nothing came of it, so everything is as it was, and the words are back where they were typed.
             announcement = isStopped ? "Stopped. Nothing has changed." : ""
-            if r.isNew {
-                if let was = r.was { edit(r.draft) { $0 = was }; asksAgain = was.id } else { drafts.removeAll { $0.id == r.draft } }
+            let typed = wish.trimmingCharacters(in: .whitespacesAndNewlines)
+            if r.isNew, typed.isEmpty || typed == t.wish {
+                if let was = r.was, !was.isBlank { edit(r.draft) { $0 = was }; asksAgain = was.id } else { drafts.removeAll { $0.id == r.draft } }
                 wish = t.wish; trouble = why
-            } else if let was = r.was { edit(r.draft) { $0 = was; $0.typed = t.wish; $0.trouble = why } }
+            } else if let was = r.was { edit(r.draft) { $0 = was; $0.waits = nil; $0.typed = t.wish; $0.trouble = why } }
         }
-        onEnd?(Ending(draft: did || !r.isNew ? draft(r.draft) : nil, isChange: !r.isFirst, isStopped: isStopped, trouble: why))
-        if failed == .away { Task { await look() } }
+        onEnd?(Ending(draft: asksAgain == r.draft ? nil : draft(r.draft), isChange: !r.isFirst, isStopped: isStopped, trouble: why))
+        if failed == .away { Task { await look() } } else { Task { startNext() } }
     }
+
+    // MARK: One after the other
+
+    private func wait(_ text: String, _ id: String?) -> String? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        var d = draft(id) ?? Draft(); d.waits = text
+        if draft(d.id) == nil { drafts.insert(d, at: 0) } else { edit(d.id) { $0 = d } }
+        wish = ""; trouble = nil; asksAgain = nil
+        return d.id
+    }
+    private func startNext() { if !isBusy, isPossible, let d = drafts.last(where: { $0.waits != nil }) { start(d.id) } }
+    public func start(_ id: String) { if !isBusy, let w = draft(id)?.waits { compose(w, again: id) } }
+    /// It doesn't wait any longer, and its words go back into the field.
+    public func takeBack(_ id: String) {
+        guard let d = draft(id), let w = d.waits else { return }
+        wish = w
+        if d.isBlank { drafts.removeAll { $0.id == id } } else { edit(id) { $0.waits = nil }; asksAgain = id }
+    }
+    /// Somebody saw how it ended, and scrolls on or leaves.
+    public func seen(_ id: String) { if let d = draft(id), d.isSeen != true, !d.isOpen, !d.turns.isEmpty { edit(id) { $0.isSeen = true } } }
 
     /// The songs in both stand in another order.
     private static func isOther(_ a: [String], _ b: [String]) -> Bool { let inA = Set(a), inB = Set(b); return a.filter(inB.contains) != b.filter(inA.contains) }
 
     /// Ends it where it is. What has arrived stays.
     public func stop() { finish(nil, isStopped: true) }
-    private func end() { current = nil; writing = nil; run?.cancel(); run = nil; phase = .idle; isLeaving = false }
+    private func end() { current = nil; writing = nil; run?.cancel(); run = nil; phase = .idle; isLeaving = false; isFilling = false }
 
     // MARK: What hands do to a draft
 
@@ -258,7 +300,7 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         guard var d = draft(id) else { return }
         if writing == id { end(); d.isOpen = false }
         drafts.removeAll { $0.id == id }; if asksAgain == id { asksAgain = nil }
-        model?.step("Discard", draft: d)
+        model?.step("Discard", draft: d); startNext()
     }
     /// Puts one back as it was, also when it's gone by now.
     func bringBack(_ d: Draft) { guard writing != d.id else { return }; if draft(d.id) == nil { drafts.insert(d, at: 0) } else { edit(d.id) { $0 = d } } }
@@ -281,11 +323,11 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     /// A saved playlist that was opened for a change and left as it was.
     public func isUntouched(_ d: Draft) -> Bool { d.turns.isEmpty && model?.playlists.contains { $0.id == d.list && $0.name == d.name && $0.songIDs == d.songIDs } == true }
     /// Somebody left its page. One that was only looked at leaves nothing behind.
-    public func leave(_ id: String) { if let d = draft(id), d.typed.isEmpty, d.trouble == nil, writing != id, isUntouched(d) { drafts.removeAll { $0.id == id } } }
+    public func leave(_ id: String) { seen(id); if let d = draft(id), d.typed.isEmpty, d.trouble == nil, writing != id, isUntouched(d) { drafts.removeAll { $0.id == id } } }
 
     /// The playlist it went into.
     @discardableResult public func saveDraft(_ id: String) -> String? {
-        guard let d = draft(id), !d.songIDs.isEmpty, writing != id, let model else { return nil }
+        guard let d = draft(id), !d.songIDs.isEmpty, writing != id, d.waits == nil, let model else { return nil }
         let list: String, isOn = model.queue.source?.id == d.sourceID, comment = d.understood.isEmpty ? nil : d.understood
         var name = d.title
         if let l = d.list, let p = model.playlists.first(where: { $0.id == l }), !p.isReadOnly {

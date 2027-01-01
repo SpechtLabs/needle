@@ -39,7 +39,7 @@ struct Sidebar: View {
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
                 if model.composer.isPossible { Label("Describe a Playlist", systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1).foregroundStyle(.secondary).tag(Page.describe) }
                 ForEach(model.composer.drafts) { d in
-                    HStack { Label(d.title, systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1); Spacer(minLength: 4); Text("Draft").font(.callout).opacity(0.7) }
+                    HStack { Label(d.label, systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1); Spacer(minLength: 4); Text(d.waits != nil ? "Next" : model.composer.writing == d.id ? "Writing" : "Draft").font(.callout).opacity(0.7) }
                         .tag(Page.draft(d.id)).contextMenu { Button("Discard Draft", role: .destructive) { place.discardDraft(d.id) } }
                 }
             }

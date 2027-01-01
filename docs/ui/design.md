@@ -107,7 +107,9 @@ The line under the songs takes sentences here instead of titles, and says how th
 
 What came of the last wish stands right above that line, with the way on from it: Undo after a change, Go On after a break, a stop or a list shorter than asked, Try Again with the words still there. Under the list nobody would see it. Somebody who left the page hears of it where they are.
 
-It's a draft until somebody saves it, kept on the device. There can be several, and one is written at a time. Leaving the page asks nothing and stops nothing. On a phone the page goes along with the newest song until somebody scrolls, and then returns to the name.
+It's a draft until somebody saves it, kept on the device. There can be several. One is written at a time, and the next description waits for it.
+
+The model takes ten seconds and more before the first song. After three the page says how long the last one took and that nobody has to stay. It shows no invented steps and no empty rows. Leaving the page asks nothing and stops nothing. On a phone the page goes along with the newest song until somebody scrolls, and then returns to the name.
 
 ## Offline
 

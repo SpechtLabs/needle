@@ -85,7 +85,7 @@ private struct AskPage: View {
                 Text("Describe a playlist").headline(Self.size).accessibilityAddTraits(.isHeader)
                 Prose(prompt: "What's it for, and what should it sound like?", text: $c.wish, lines: 3...8, startsFocused: true, calls: calls, name: "describe", isTyping: $isTyping, send: send, escape: leave).font(.title2)
                 if let t = c.trouble { ProblemNote(trouble: t, again: send) }
-                else if c.isBusy { Text("Another playlist is being written. This one can start right after it.").foregroundStyle(.secondary) }
+                else if c.isBusy { Text("\(c.draft(c.writing).flatMap { $0.name.isEmpty ? nil : "“\($0.name)”" } ?? "Another playlist") is being written. This one can start right after it.").foregroundStyle(.secondary) }
                 else { Text("A few sentences will do. Name a song it should be like, say what to leave out and how long.").foregroundStyle(.secondary) }
                 buttons(isEmpty).padding(.vertical, 4)
                 if isEmpty {
@@ -113,9 +113,9 @@ private struct AskPage: View {
     }
 
     @ViewBuilder private func buttons(_ isEmpty: Bool) -> some View {
-        let isEmpty = isEmpty || model.composer.isBusy, back = draft == nil ? "Cancel" : "Back to the Draft"
+        let back = draft == nil ? "Cancel" : "Back to the Draft"
         #if os(macOS)
-        HStack(spacing: 10) { Button("Make Playlist", action: send).buttonStyle(InkButton(isPrimary: true)).disabled(isEmpty); Button(back, action: leave).buttonStyle(InkButton()) }
+        HStack(spacing: 10) { Button(model.composer.isBusy ? "Make It Next" : "Make Playlist", action: send).buttonStyle(InkButton(isPrimary: true)).disabled(isEmpty); Button(back, action: leave).buttonStyle(InkButton()) }
         #else
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) { both(isEmpty, back).fixedSize(horizontal: draft != nil, vertical: false) }.frame(maxWidth: 480)
@@ -125,7 +125,7 @@ private struct AskPage: View {
     }
     #if os(iOS)
     @ViewBuilder private func both(_ isEmpty: Bool, _ back: String) -> some View {
-        Button("Make Playlist", action: send).buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: true)).disabled(isEmpty)
+        Button(model.composer.isBusy ? "Make It Next" : "Make Playlist", action: send).buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: true)).disabled(isEmpty)
         if draft != nil || !place.isPhone { Button(back, action: leave).buttonStyle(BigButton(ink: .primary, ground: .page, isPrimary: false)) }
     }
     #endif
@@ -195,10 +195,10 @@ private struct DraftPage: View {
     private var isOn: Bool { model.queue.source?.id == draft.sourceID && !model.queue.isEmpty }
     private var songs: [Song] { draft.songIDs.compactMap { model.catalogue.song($0) } }
     /// The model's sentence about what it understood, or the person's own words until that's there.
-    private var about: String? { draft.understood.isEmpty ? draft.turns.first.map { "“\($0.wish)”" } : draft.understood }
+    private var about: String? { draft.understood.isEmpty ? (draft.waits ?? draft.turns.first?.wish).map { "“\($0)”" } : draft.understood }
 
     var body: some View {
-        let songs = songs, state = model.playlists.contains { $0.id == draft.list } ? composer.isUntouched(draft) ? "No changes yet" : "Changes not saved" : "Not saved", meta = songs.isEmpty ? state : "\(AppModel.sum(songs)) · \(state)"
+        let songs = songs, saving = model.playlists.contains { $0.id == draft.list } ? composer.isUntouched(draft) ? "No changes yet" : "Changes not saved" : "Not saved", state = draft.waits == nil ? saving : "Waits its turn", meta = songs.isEmpty ? state : "\(AppModel.sum(songs)) · \(state)"
         page(songs, meta)
             .alert("Rename playlist", isPresented: $isNaming) { TextField("Name", text: $name); Button("Rename") { composer.rename(draft.id, name) }; Button("Cancel", role: .cancel) {} }
     }
@@ -210,7 +210,7 @@ private struct DraftPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Head(title: draft.title, meta: meta, isPale: draft.name.isEmpty) {
                         Button(isOn && model.isPlaying ? "Pause" : "Play", action: play).disabled(songs.isEmpty)
-                        Button("Save") { place.saveDraft() }.disabled(songs.isEmpty || isBusy).help("Save to your playlists (⌘S)")
+                        Button("Save") { place.saveDraft() }.disabled(songs.isEmpty || isBusy || draft.waits != nil).help("Save to your playlists (⌘S)")
                         Menu("More", systemImage: "ellipsis") { items(songs) }.menuStyle(.button).menuIndicator(.hidden).labelStyle(.iconOnly)
                     }
                     Words(about: about, draft: draft).frame(maxWidth: 680, alignment: .leading).padding(.bottom, 12)
@@ -230,7 +230,7 @@ private struct DraftPage: View {
         let albums = model.sleeves(songs), ground = (edge ?? Self.blank(scheme)).fitting(isDark: scheme == .dark), hasHead = !(edit.isEditing && place.isPhone)
         return DraftList(draft: draft, play: play) {
             if hasHead {
-                Hero(albums: albums, title: draft.title, meta: meta, ground: ground, isPale: draft.name.isEmpty, isReady: !songs.isEmpty, isSmall: true, isPlaying: isOn && model.isPlaying, play: play, shuffle: {}, save: isBusy ? nil : { place.saveDraft() }, savesInstead: true) {
+                Hero(albums: albums, title: draft.title, meta: meta, ground: ground, isPale: draft.name.isEmpty, isReady: !songs.isEmpty, isSmall: true, isPlaying: isOn && model.isPlaying, play: play, shuffle: {}, save: isBusy || draft.waits != nil ? nil : { place.saveDraft() }, savesInstead: true) {
                     Words(about: about, draft: draft, side: place.isPhone ? .center : .leading).font(.subheadline)
                 }
                 .padding(.bottom, 8)
@@ -291,7 +291,7 @@ private struct DraftNotes: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let busy = model.composer.writing == draft.id, gone = busy ? [] : (draft.turns.last?.gone ?? []).compactMap { model.catalogue.song($0)?.title }
-        if !gone.isEmpty || draft.songIDs.isEmpty && !busy {
+        if !gone.isEmpty || draft.songIDs.isEmpty && !busy && !draft.turns.isEmpty {
             Text(gone.isEmpty ? "There are no songs in this draft." : "Taken out: \(gone.prefix(3).joined(separator: ", "))\(gone.count > 3 ? " and \(gone.count - 3) more" : "").")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 680, alignment: .leading).padding(.vertical, 12)
         }
@@ -357,7 +357,7 @@ private struct DraftList<Header: View, Ending: View>: View {
             .onDeleteCommand { removeSelected() }
             #else
             .onChange(of: place.removals) { removeSelected() }.onChange(of: selection) { place.selectedCount = selection.count }
-            .onScrollPhaseChange { _, p in if p == .interacting { follows = false } }
+            .onScrollPhaseChange { _, p in if p == .interacting { follows = false; if !busy, !draft.isChanged { c.seen(draft.id) } } }
             // On a phone the head leaves room for a song or two, so the page goes along, and then back up to what it's called.
             .onChange(of: draft.songIDs.count) { if goes, let last = self.rows.last { withAnimation(isStill ? nil : .easeOut(duration: 0.2)) { reader.scrollTo(last.at, anchor: .bottom) } } }
             #endif
@@ -398,14 +398,26 @@ private struct DraftList<Header: View, Ending: View>: View {
 
 /// What's to say about a draft: what just happened to it, what went wrong, or what the last wish brought.
 private struct News: Equatable {
-    enum Way { case undo, goOn, again }
+    enum Way { case undo, goOn, again, start, takeBack }
     var text: String, way: Way?, isBad = false
 
     @MainActor init?(_ d: Draft, _ songs: [Song], _ model: AppModel, _ place: Place) {
         let c = model.composer, can = c.isPossible && !c.isBusy, n = Say.count(d.songIDs.count, "song")
+        if d.waits != nil {
+            let one = c.draft(c.writing).flatMap { $0.name.isEmpty ? nil : "“\($0.name)”" } ?? "the one before it"
+            self.init(c.isBusy ? "Starts by itself after \(one)." : "This one hasn't started yet.", can ? .start : .takeBack); return
+        }
         if let m = place.message, m.open == nil { self.init(m.text, m.canUndo ? .undo : nil); return }
         if let t = d.trouble {
-            if t.did, t.kind == .budget { self.init("The budget for this is used up for now. The \(n) are kept.", nil, true) }
+            if d.isBlank {
+                switch t.kind {
+                case .nothing: self.init(["Nothing in your library fits that.", t.lacks].filter { !$0.isEmpty }.joined(separator: " "), nil, true)
+                case .budget: self.init("The budget for this is used up for now. Your words are still here.", nil, true)
+                case .refused: self.init("The model wouldn't take this one. Try other words.", nil, true)
+                default: self.init("That didn't work. Your words are still here.", can ? .again : nil, true)
+                }
+            }
+            else if t.did, t.kind == .budget { self.init("The budget for this is used up for now. The \(n) are kept.", nil, true) }
             else if t.did { self.init(d.isChanged ? "That change broke off. So far: \(d.turns.last.map { $0.sentence.isEmpty ? "nothing" : $0.sentence } ?? "nothing")." : "It broke off at \(n). They're kept.", can ? .goOn : nil, true) }
             else {
                 switch t.kind {
@@ -418,13 +430,17 @@ private struct News: Equatable {
             return
         }
         guard let t = d.turns.last, d.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let seconds = songs.reduce(0) { $0 + ($1.duration ?? 0) }, isSeen = d.isSeen == true
         if d.isChanged {
-            self.init([t.isStopped ? "Stopped." : t.understood, (t.sentence.isEmpty ? "Nothing changed" : t.sentence) + ".", t.lacks].filter { !$0.isEmpty }.joined(separator: " "), model.steps.isEmpty ? nil : .undo); return
+            // Once seen it only repeats what the page shows.
+            if isSeen { return nil }
+            self.init([t.isStopped ? "Stopped." : t.understood, (t.sentence.isEmpty ? "Nothing changed" : t.sentence) + "."].filter { !$0.isEmpty }.joined(separator: " "), model.steps.isEmpty ? nil : .undo); return
         }
         if t.isStopped { self.init("Stopped at \(n)", can ? .goOn : nil); return }
-        let seconds = songs.reduce(0) { $0 + ($1.duration ?? 0) }
         if let m = d.goal?.minutes, seconds < Double(m) * 60 * 0.94 { self.init("Done · \(AppModel.sum(songs)) of \(Say.length(Double(m) * 60))", can ? .goOn : nil) }
         else if let w = d.goal?.songs, songs.count < w { self.init("Done · \(songs.count) of \(Say.count(w, "song"))", can ? .goOn : nil) }
+        else if isSeen { return nil }
+        else if let m = d.goal?.minutes, seconds > Double(m) * 66 { self.init("Done · \(AppModel.sum(songs)), longer than the \(Say.length(Double(m) * 60)) you asked for", nil) }
         else { self.init("Done · \(AppModel.sum(songs))", nil) }
     }
     private init(_ text: String, _ way: Way?, _ isBad: Bool = false) { self.text = text; self.way = way; self.isBad = isBad }
@@ -439,6 +455,7 @@ private struct ChangeLine: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var calls = 0
     @State private var isTyping = false
+    @State private var showsAll = false
 
     private var isBusy: Bool { model.composer.writing == draft.id }
     private var isBlank: Bool { draft.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -446,7 +463,7 @@ private struct ChangeLine: View {
         let c = model.composer, busy = isBusy, id = draft.id, news = busy ? nil : News(draft, songs, model, place)
         VStack(alignment: .leading, spacing: 0) {
             if let news { says(news) }
-            if c.isPossible || busy {
+            if draft.waits != nil { rule(false) } else if c.isPossible || busy {
                 (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))) {
                     HStack(spacing: 12) {
                         Image(systemName: "pencil.line").foregroundStyle(.secondary).frame(width: 24).accessibilityHidden(true)
@@ -459,7 +476,8 @@ private struct ChangeLine: View {
                 }
                 .padding(.vertical, 8).frame(minHeight: 52)
                 .overlay(alignment: .top) { rule(false) }.overlay(alignment: .bottom) { rule(isTyping) }
-                if !busy, draft.trouble == nil, !draft.isChanged, Self.isMac || isTyping && isBlank { Text("Say what's off: “three more”, “less melodic”, “make it 3 hours”, “add” and the name of a song.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.vertical, 10) }
+                if busy, !draft.isChanged, songs.isEmpty { patience }
+                if !busy, draft.trouble == nil, !draft.isChanged, !draft.isBlank, Self.isMac || isTyping && isBlank { Text("Say what's off: “three more”, “less melodic”, “make it 3 hours”, “add” and the name of a song.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.vertical, 10) }
             } else { Text("Changing it in words isn't possible right now.").foregroundStyle(.secondary).padding(.vertical, 14).overlay(alignment: .top) { rule(false) } }
         }
         #if os(iOS)
@@ -479,23 +497,35 @@ private struct ChangeLine: View {
 
     private func says(_ n: News) -> some View {
         HStack(spacing: 12) {
-            Text(n.text).fontWeight(n.isBad ? .semibold : .regular).foregroundStyle(n.isBad ? .primary : .secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("news")
+            Text(n.text).fontWeight(n.isBad ? .semibold : .regular).foregroundStyle(n.isBad ? .primary : .secondary).monospacedDigit().lineLimit(showsAll ? nil : type.isAccessibilitySize ? 5 : 3).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect).onTapGesture { showsAll.toggle() }.accessibilityIdentifier("news")
             switch n.way {
             case .undo: Chip("Undo", key: "⌘Z") { place.undo() }
             case .goOn: Chip("Go On") { model.composer.goOn(draft.id) }
             case .again: Chip("Try Again") { model.composer.change(draft.id, isBlank ? draft.trouble?.wish ?? "" : draft.typed) }
+            case .start: Chip("Start") { model.composer.start(draft.id) }
+            case .takeBack: Chip("Take Back") { place.takeBack(draft.id) }
             case nil: EmptyView()
             }
         }
-        .font(Self.isMac ? .body : .subheadline).padding(.vertical, 6).padding(.leading, Self.isMac ? 36 : 0).frame(minHeight: Self.isMac ? 40 : 48).overlay(alignment: .top) { rule(false) }
-        .onAppear { tell(n) }.onChange(of: n) { tell(n) }
+        .font(Self.isMac ? .body : .subheadline).padding(.vertical, 6).padding(.leading, 36).frame(minHeight: Self.isMac ? 40 : 48).overlay(alignment: .top) { rule(false) }
+        .onAppear { tell(n) }.onChange(of: n) { showsAll = false; tell(n) }
     }
     private func tell(_ n: News) { if n.isBad { AccessibilityNotification.Announcement(n.text).post() } }
 
+    /// After a few seconds: how long it took the last time, and that nobody has to wait here.
+    private var patience: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+            let last = model.composer.took.first
+            Text((last.map { "The last one took \($0 < 90 ? Say.count($0, "second") : "about \(Int((Double($0) / 60).rounded())) minutes"). " } ?? "") + "needle says when it's ready, wherever you are.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.vertical, 10).padding(.leading, 36)
+                .opacity(passed < 3 ? 0 : 1).animation(.easeOut(duration: 0.3), value: passed < 3)
+        }
+    }
+    private var goal: String { draft.goal?.minutes.map { " for \(Say.length(Double($0) * 60))" } ?? draft.goal?.songs.map { " for \(Say.count($0, "song"))" } ?? "" }
     private var doing: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             let c = model.composer
-            Text(draft.isChanged ? draft.turns.last?.wish ?? "" : c.phase == .writing ? songs.isEmpty ? "Choosing songs" : "\(Say.count(songs.count, "song")) so far" : c.phase == .choosing ? passed < 40 ? "Choosing songs" : "Still choosing songs" : passed < 25 ? "Reading your library" : "Still reading. \(Say.count(model.catalogue.songCount, "song")) take a moment.")
+            Text(draft.isChanged ? draft.turns.last?.wish ?? "" : c.phase == .writing ? songs.isEmpty ? "Choosing songs" : "\(Say.count(songs.count, "song")) so far\(c.isFilling ? " · finding more\(goal)" : "")" : c.phase == .choosing ? passed < 40 ? "Choosing songs" : "Still choosing songs" : passed < 25 ? "Reading your library" : "Still reading. \(Say.count(model.catalogue.songCount, "song")) take a moment.")
                 .foregroundStyle(.secondary).monospacedDigit().lineLimit(type.isAccessibilitySize ? 4 : 2)
         }
     }
@@ -505,7 +535,7 @@ private struct ChangeLine: View {
         let c = model.composer
         if isBusy {
             HStack(spacing: 12) {
-                if c.phase != .writing || draft.isChanged { TimelineView(.periodic(from: .now, by: 0.5)) { _ in Text(Say.clock(Double(passed))).foregroundStyle(.secondary).monospacedDigit() }.accessibilityHidden(true) }
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in Text(Say.clock(Double(passed))).foregroundStyle(.secondary).monospacedDigit() }.accessibilityHidden(true)
                 Chip("Stop", key: "esc") { c.stop() }.keyboardShortcut(.cancelAction)
             }
         } else if !isBlank { Chip("Change", key: "↩", send).disabled(c.isBusy) }
@@ -519,7 +549,7 @@ extension Composer {
     var isOffered: Bool { isPossible || !drafts.isEmpty }
     func standing(_ d: Draft) -> String {
         let n = Say.count(d.songIDs.count, "song")
-        return writing == d.id ? d.songIDs.isEmpty ? "Being written" : "\(n) so far" : "\(d.trouble?.did == true ? "Broke off" : "Draft") · \(n)"
+        return d.waits != nil ? "Next" : writing == d.id ? d.songIDs.isEmpty ? "Being written" : "\(n) so far" : "\(d.trouble?.did == true ? "Broke off" : "Draft") · \(n)"
     }
 }
 
@@ -533,7 +563,7 @@ struct DescribeLine: View {
         if c.isOffered {
             VStack(spacing: 0) {
                 Rectangle().fill(Color.hair).frame(height: 1)
-                ForEach(drafts) { d in line("pencil.line", d.title, c.standing(d)) { place.open(.draft(d.id)) } }
+                ForEach(drafts) { d in line("pencil.line", d.label, c.standing(d)) { place.open(.draft(d.id)) } }
                 if c.isPossible { line(drafts.isEmpty ? "pencil.line" : "plus", "Describe a playlist", nil) { place.describe() }.accessibilityIdentifier("describe-line") }
             }
             .padding(.horizontal, Fit.side).padding(.top, 20)
@@ -557,7 +587,7 @@ struct DraftTile: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {
-        Button { place.open(.draft(draft.id)) } label: { Tile(draft.title, model.composer.standing(draft), plays: model.queue.source?.id == draft.sourceID) { Mosaic(albums: model.sleeves(draft.songIDs.compactMap { model.catalogue.song($0) })) } }
+        Button { place.open(.draft(draft.id)) } label: { Tile(draft.label, model.composer.standing(draft), plays: model.queue.source?.id == draft.sourceID) { Mosaic(albums: model.sleeves(draft.songIDs.compactMap { model.catalogue.song($0) })) } }
             .buttonStyle(.plain).contextMenu { Button("Discard Draft", systemImage: "trash", role: .destructive) { place.discardDraft(draft.id) } }
     }
 }

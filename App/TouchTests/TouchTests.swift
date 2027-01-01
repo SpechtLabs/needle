@@ -238,6 +238,14 @@ import XCTest
         see("Slow Afternoon"); picture("describe-home")
     }
 
+    /// A second description waits for the first one and starts by itself.
+    func testDescribeWaits() {
+        launch("-open", "describe", "-do", "long;compose:Something slow, 3 hours;wait:2;field;wish:Something for cooking")
+        tap("Make It Next"); see("Starts by itself after"); see("“Something for cooking”"); picture("describe-next")
+        tap("Take Back"); tap("Make It Next"); see("Starts by itself after")
+        see("Done", 45); picture("describe-next-done")
+    }
+
     /// A server without a model offers nothing of it.
     func testNoModelNoDescribing() {
         launch("-open", "home", "-model", "off")

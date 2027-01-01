@@ -97,7 +97,7 @@ The songs come in one by one. You can play them from the first one on, and **Sto
 
 What you get is a draft. Change it by hand like any playlist, or type what's off into the line under it: "three more", "less melodic", "make it 3 hours". A bar marks the songs that came in with the last change, and a note names the ones that went out. **Undo** takes the whole change back. If the connection breaks, or the list is shorter than you asked, **Go On** adds what's missing.
 
-**Save** puts it among your playlists. Until then it's only on this device, and it waits there when you leave the page. You can have several drafts, and begin the next one when the last one is written. The sentence under the name is saved with the playlist, as its comment on your server.
+**Save** puts it among your playlists. Until then it's only on this device, and it waits there when you leave the page. You can have several drafts. Describe the next one while the last one is being written, and it starts by itself. The sentence under the name is saved with the playlist, as its comment on your server.
 
 A playlist you have already can be changed the same way. Choose the pencil in the line under it, or **Change in Words** in its menu, or **Describe One Like This** for a new one.
 

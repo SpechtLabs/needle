@@ -51,7 +51,7 @@ import Testing
         let list = m.makePlaylist("Kitchen, loud", Array(m.catalogue.albums[1].songs.prefix(2)))
         c.compose("a similar vibe to kitchen loud"); #expect(await soon { !c.isBusy })
         let sent = try #require(b.mock.questions.first.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
-        #expect(Set(sent.keys) == ["mode", "wish", "before", "name", "list", "count", "lists", "albums"])
+        #expect(Set(sent.keys) == ["mode", "wish", "before", "name", "list", "count", "lists", "albums", "goesOn"])
         let songs = (sent["albums"] as? [[String: Any]] ?? []).flatMap { $0["songs"] as? [[String: Any]] ?? [] }
         #expect(songs.count == m.catalogue.songCount - 1 && !songs.contains { $0["id"] as? String == bad.id } && Set(songs.flatMap(\.keys)) == ["id", "title", "artist", "seconds"])
         #expect((sent["lists"] as? [[String: Any]])?.first?["songs"] as? [String] == list.songIDs)
@@ -64,7 +64,7 @@ import Testing
             #expect(c.trouble?.kind == kind && c.drafts.isEmpty && c.wish == "slow")
         }
         b.mock.setModelTrouble(nil)
-        c.compose("nothing at all"); #expect(await soon { !c.isBusy }); #expect(c.trouble?.kind == .nothing && c.drafts.isEmpty)
+        c.wish = "nothing at all"; c.compose(c.wish); #expect(await soon { !c.isBusy }); #expect(c.trouble?.kind == .nothing && c.drafts.isEmpty)
         let id = try #require(c.compose("slow")); #expect(await soon { !c.isBusy })
         let d = try #require(c.draft(id))
         b.mock.setModelTrouble("failed"); c.change(id, "warmer"); #expect(await soon { !c.isBusy })
@@ -111,8 +111,11 @@ import Testing
     @Test func draftsStandSideBySide() async throws {
         let (b, m, c) = try await begin(); defer { b.mock.stop(); m.stop() }
         var ends: [Composer.Ending] = []; c.onEnd = { ends.append($0) }
-        let one = try #require(c.compose("slow")); #expect(c.compose("another") == nil, "one at a time"); #expect(await soon { !c.isBusy })
-        let two = try #require(c.compose("another")); #expect(await soon { !c.isBusy })
+        let one = try #require(c.compose("slow")); #expect(c.writing == one)
+        // The second one waits, starts by itself, and can be taken back before that.
+        let gone = try #require(c.compose("a third")); #expect(c.draft(gone)?.waits == "a third" && c.saveDraft(gone) == nil); c.takeBack(gone); #expect(c.draft(gone) == nil && c.wish == "a third"); c.wish = ""
+        let two = try #require(c.compose("another")); #expect(c.draft(two)?.waits == "another" && c.draft(two)?.label == "another")
+        #expect(await soon { ends.count == 2 && !c.isBusy }); #expect(c.draft(two)?.waits == nil && c.draft(two)?.songIDs.isEmpty == false && c.took.count == 2)
         c.type("half a wi", in: one)
         #expect(c.drafts.map(\.id) == [two, one] && ends.count == 2 && ends[0].draft?.id == one && !ends[0].isChange)
         c.discard(two); #expect(c.drafts.map(\.id) == [one]); await m.undo(); #expect(Set(c.drafts.map(\.id)) == [one, two])
@@ -120,7 +123,7 @@ import Testing
         let p = m.makePlaylist("Mine", m.catalogue.albums[0].songs), three = c.change(p)
         let looked = try #require(c.draft(three)); #expect(c.change(p) == three && c.isUntouched(looked)); c.leave(three); #expect(c.draft(three) == nil)
         let four = c.change(p); c.type("louder", in: four); c.leave(four); #expect(c.draft(four)?.typed == "louder")
-        await c.flush(); #expect(Composer(folder: b.folder).drafts == c.drafts)
+        await c.flush(); let again = Composer(folder: b.folder).drafts; #expect(again.map(\.songIDs) == c.drafts.map(\.songIDs) && again.map(\.typed) == c.drafts.map(\.typed))
     }
 
     @Test func stopsWhereItIs() async throws {

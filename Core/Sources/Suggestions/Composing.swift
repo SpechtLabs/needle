@@ -5,7 +5,8 @@ import Synchronization
 /// What needle's own server says while a model writes a playlist.
 public enum ComposeEvent: Sendable, Equatable {
     /// `choosing` once the model has read the library, and `length` is what somebody asked for.
-    case choosing, understood(String), name(String), lacks(String), length(minutes: Int?, songs: Int?)
+    /// `more` says that the server looks for further songs to reach that.
+    case choosing, more, understood(String), name(String), lacks(String), length(minutes: Int?, songs: Int?)
     /// `after` is the song it comes behind, "" the top of the list, and nil its end.
     case add(String, after: String?, why: String), remove(String), clear, done, trouble(Trouble)
 
@@ -42,6 +43,8 @@ public struct Composing: Sendable {
         struct Line: Encodable, Sendable { var id: String, title: String, artist: String, seconds: Int }
         struct Shelf: Encodable, Sendable { var name: String, artist: String, year: Int, genre: String, songs: [Line] }
         var mode: Mode, wish: String, before: [String], name: String, list: [String], count: Int, lists: [List], albums: [Shelf]
+        /// Fills up a list that broke off or is too short, to this length if one was asked for.
+        public var goesOn = false, minutes: Int?, songs: Int?
 
         /// The albums always stand in the same order, so the model's provider can keep what it has read.
         public init(_ mode: Mode, wish: String, before: [String] = [], name: String = "", list: [String] = [], count: Int = 0, lists: [List] = [], albums: [Album]) {
@@ -100,6 +103,7 @@ public struct Composing: Sendable {
         guard let s = try? JSONDecoder().decode(Said.self, from: data) else { return nil }
         return switch name {
         case "choosing": .choosing
+        case "more": .more
         case "length": .length(minutes: s.minutes, songs: s.songs)
         case "understood": s.text.map { .understood($0) }
         case "name": s.text.map { .name($0) }

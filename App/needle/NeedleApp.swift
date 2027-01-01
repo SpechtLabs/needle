@@ -138,6 +138,9 @@ struct Root: View {
                     else { Shell() }
                 }
                 .environment(model).environment(stage.place)
+                #if os(iOS)
+                .background { Finishing(composer: model.composer) }
+                #endif
                 .onChange(of: model.notice) { _, n in if let n { stage.place.say(n.text) } }
             } else if let p = stage.problem { ContentUnavailableView("needle can't start", systemImage: "exclamationmark.triangle", description: Text(p)) } else { Color.clear }
         }
@@ -146,3 +149,17 @@ struct Root: View {
         .onOpenURL { stage.open($0) }
     }
 }
+
+#if os(iOS)
+/// A playlist that's being written goes on for a while when somebody leaves the app. iOS gives it about half a minute.
+private struct Finishing: View {
+    var composer: Composer
+    @State private var task = UIBackgroundTaskIdentifier.invalid
+    var body: some View {
+        Color.clear.onChange(of: composer.isBusy) { _, busy in
+            if busy, task == .invalid { task = UIApplication.shared.beginBackgroundTask(withName: "Playlist") { end() } } else if !busy { end() }
+        }
+    }
+    private func end() { if task != .invalid { UIApplication.shared.endBackgroundTask(task); task = .invalid } }
+}
+#endif

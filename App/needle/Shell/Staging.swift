@@ -125,6 +125,11 @@ enum Staging {
             case "again": if let d = m.composer.drafts.first { m.composer.goOn(d.id) }
             case "break": mock.breakModel(after: Int(with) ?? 8)
             case "change": if let d = m.composer.drafts.first { m.composer.type(with, in: d.id) }
+            case "slow": mock.setModel(true, wait: 8, pause: 0.1); await m.composer.look()
+            case "long": mock.setModel(true, wait: 0.5, pause: 0.5); await m.composer.look()
+            case "second": place.describe(); m.composer.wish = "Another one, for the evening"; place.compose()
+            case "field": place.describe()
+            case "home": place.open(.home)
             case "send": if let d = m.composer.drafts.first { m.composer.change(d.id, d.typed) }
             case "draft": if let d = m.composer.drafts.first { place.open(.draft(d.id)) }
             case "trouble": mock.setModelTrouble(with.isEmpty ? nil : with)

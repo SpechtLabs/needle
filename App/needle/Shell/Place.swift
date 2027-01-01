@@ -158,10 +158,16 @@ enum Verb { case add, next, queue, play }
     }
     @ObservationIgnored private var otherWords: String?
     /// A saved playlist, to be changed in words.
-    func describe(changing p: SavedPlaylist) { if let id = model?.composer.change(p) { open(.draft(id)); focus() } }
+    func describe(changing p: SavedPlaylist) { message = nil; if let id = model?.composer.change(p) { open(.draft(id)); focus() } }
     func compose(again id: String? = nil) {
         guard let c = model?.composer, let new = c.compose(c.wish, again: id), id == nil else { return }
         swap(.describe, for: .draft(new))
+    }
+    /// A description that waits goes back into the field.
+    func takeBack(_ id: String) {
+        guard let c = model?.composer else { return }
+        c.takeBack(id)
+        if c.draft(id) == nil { swap(.draft(id), for: .describe) }
     }
     /// One page takes the place of another, also on the way back.
     private func swap(_ old: Page, for new: Page?) {

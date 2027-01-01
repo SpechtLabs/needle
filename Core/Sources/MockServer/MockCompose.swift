@@ -61,7 +61,7 @@ final class MockCompose: @unchecked Sendable {
         if wish.contains("nothing at all") { return [("done", [:])] }
         if list.isEmpty {
             return [("understood", ["text": "Warm, unhurried songs with real instruments, and nothing that shouts."]), ("name", ["text": "Slow Afternoon"])] + hours
-                + (wish.contains("harp") ? [("lacks", ["text": "There's hardly any harp in your library, so a few neighbours fill in."])] : []) + take(18).map { ("add", ["id": $0.id]) } + [("done", [:])]
+                + (wish.contains("harp") ? [("lacks", ["text": "There's hardly any harp in your library, so a few neighbours fill in."])] : []) + take(18).map { ("add", ["id": $0.id]) } + (hours.isEmpty ? [] : [("more", [:])] + take(24).suffix(6).map { ("add", ["id": $0.id]) }) + [("done", [:])]
         }
         if wish.contains("mix it up") { return [("understood", ["text": "Turns the order around."]), ("clear", [:])] + list.reversed().map { ("add", ["id": $0]) } + [("done", [:])] }
         let named = rest.filter { wish.contains($0.title.lowercased()) }.prefix(3)
