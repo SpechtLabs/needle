@@ -86,8 +86,8 @@ import Testing
 
     /// The app was closed in the middle: what's there says so, and nothing looks finished that isn't.
     @Test func aRunThatWasCutSaysSo() async throws {
-        let (b, m, c) = try await begin(pause: 0.05); defer { b.mock.stop(); m.stop() }
-        let id = try #require(c.compose("slow")); #expect(await soon(3) { (c.draft(id)?.songIDs.count ?? 0) >= 2 })
+        let (b, m, c) = try await begin(pause: 0.2); defer { b.mock.stop(); m.stop() }
+        let id = try #require(c.compose("slow")); #expect(await soon { (c.draft(id)?.songIDs.count ?? 0) >= 2 })
         await c.flush(); let again = Composer(folder: b.folder)
         #expect(again.draft(id)?.trouble?.kind == .cut && again.draft(id)?.trouble?.did == true && again.draft(id)?.isOpen == false)
         c.stop()
@@ -128,10 +128,10 @@ import Testing
     }
 
     @Test func stopsWhereItIs() async throws {
-        let (b, m, c) = try await begin(wait: 0.3, pause: 0.05); defer { b.mock.stop(); m.stop() }
+        let (b, m, c) = try await begin(wait: 0.3, pause: 0.2); defer { b.mock.stop(); m.stop() }
         c.compose("slow"); c.stop()
         #expect(!c.isBusy && c.drafts.isEmpty && c.wish == "slow" && c.trouble == nil)
-        let id = try #require(c.compose("slow")); #expect(await soon(3) { (c.draft(id)?.songIDs.count ?? 0) >= 3 }, "\(c.phase) \(String(describing: c.trouble))"); c.stop()
+        let id = try #require(c.compose("slow")); #expect(await soon { (c.draft(id)?.songIDs.count ?? 0) >= 3 }, "\(c.phase) \(String(describing: c.trouble))"); c.stop()
         let n = c.draft(id)?.songIDs.count
         #expect(c.draft(id)?.turns.last?.isStopped == true && !c.isBusy)
         try await Task.sleep(for: .milliseconds(200)); #expect(c.draft(id)?.songIDs.count == n)
