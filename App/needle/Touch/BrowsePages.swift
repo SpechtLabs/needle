@@ -415,8 +415,9 @@ struct Dock: View {
             .padding(.horizontal, 14).padding(.bottom, 10).edge(of: model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         }
     }
+    /// Its corners run parallel to the card's, 24 less the space between them.
     private func sleeve(_ side: Double) -> some View {
-        Button { place.showsPlayer = true } label: { Cover(album: model.currentAlbum, size: .full).frame(width: side, height: side) }.buttonStyle(.plain).matchedTransitionSource(id: "sleeve", in: space).accessibilityLabel("Now Playing")
+        Button { place.showsPlayer = true } label: { Cover(album: model.currentAlbum, size: .full).frame(width: side, height: side).clipShape(.rect(cornerRadius: isLarge ? 8 : 10, style: .continuous)) }.buttonStyle(.plain).matchedTransitionSource(id: "sleeve", in: space).accessibilityLabel("Now Playing")
     }
     private func names(_ s: Song, _ size: Double) -> some View {
         VStack(alignment: .leading, spacing: 1) { Text(s.title).headline(size).lineLimit(isLarge ? 2 : 1); (model.controlled.map { Text("\(s.artist ?? ""), \($0.place)") } ?? Text(s.artist ?? "")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }

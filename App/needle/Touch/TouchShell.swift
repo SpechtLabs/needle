@@ -56,12 +56,12 @@ private struct PhoneShell: View {
             Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryFront() } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
-        .modifier(PlayerBar(space: space, isOn: !isOpen)).environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.never).environment(\.rowInset, 8).environment(\.isCovered, place.showsPlayer)
+        .environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.never).environment(\.rowInset, 8).environment(\.isCovered, place.showsPlayer)
         .sheet(isPresented: Binding { place.isNaming } set: { if !$0, place.isNaming { place.name("") } }) { NewPlaylistPage().padding(.top, 32).presentationDetents([.height(300), .medium]).presentationBackground(Color.page).presentationDragIndicator(.visible) }
     }
     private func stack(_ t: Place.Tab, @ViewBuilder _ root: @escaping () -> some View) -> some View {
         NavigationStack(path: Binding { place.paths[t] ?? [] } set: { place.paths[t] = $0 }) { Measured { root() }.navigationDestination(for: Page.self) { p in Measured { PageView(page: p) } } }
-            .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
+            .modifier(PlayerBar(space: space, isOn: !isOpen)).animation(.easeOut(duration: 0.2), value: place.message)
     }
 }
 
@@ -79,7 +79,7 @@ private struct PlayerStack: View {
                         Measured { PageView(page: p) }.environment(\.rowInset, 8).environment(\.horizontalSizeClass, .compact)
                             // What plays stays at hand, and a tap leads straight back to it.
                             .safeAreaInset(edge: .bottom, spacing: 0) {
-                                VStack(spacing: 0) { Toast(); if !place.isTyping { MiniPlayer(space: space, scheme: isDark ? .dark : .light).frame(height: 48).padding(.horizontal, 21).padding(.bottom, 6) } }.animation(.easeOut(duration: 0.2), value: place.message)
+                                VStack(spacing: 0) { Toast(); if !place.isTyping { MiniPlayer(space: space).padding(.horizontal, 21).padding(.bottom, 6) } }.animation(.easeOut(duration: 0.2), value: place.message)
                             }
                     }
             }
@@ -94,15 +94,19 @@ extension EnvironmentValues {
     @Entry var isCovered = false
 }
 
-/// The song that plays, above the tabs. With nothing playing there's no empty bar where the system allows that.
+/// The song that plays, above the tabs. It isn't in the system's own place for that, which makes a capsule of everything.
 private struct PlayerBar: ViewModifier {
     var space: Namespace.ID
     var isOn: Bool
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
+    /// The keyboard would carry it up into the page.
+    @State private var hasKeyboard = false
+    private var isShown: Bool { isOn && !hasKeyboard && (model.currentSong != nil || model.preview != nil || model.controlled != nil || !model.devices.isEmpty) }
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil || model.controlled != nil || !model.devices.isEmpty)) { MiniPlayer(space: space, scheme: scheme) } }
-        else { content.tabViewBottomAccessory { MiniPlayer(space: space, scheme: scheme) } }
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { Toast(); if isShown { MiniPlayer(space: space).padding(.horizontal, 21).padding(.bottom, 8) } } }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in hasKeyboard = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in hasKeyboard = false }
     }
 }
 
@@ -135,13 +139,15 @@ struct PageView: View {
 /// What plays, above the tabs. A tap opens the player.
 struct MiniPlayer: View {
     var space: Namespace.ID
-    /// The app's own. The one in here is the glass's, and that turns dark over dark covers.
-    var scheme: ColorScheme
+    @Environment(\.colorScheme) private var scheme
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @State private var edge: Ground?
     /// Put away until that device stops.
     @State private var ignored: String?
+    /// The cover lies this far inside, and its corners run parallel to the bar's.
+    private static let gap = 6.0, corner = 16.0
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Self.corner, style: .continuous) }
 
     var body: some View {
         Group { if let d = model.elsewhere, d.id != ignored, model.preview == nil { other(d) } else { own } }
@@ -163,7 +169,7 @@ struct MiniPlayer: View {
             .accessibilityLabel("Control \(d.name), which plays \(d.now?.title ?? "")").accessibilityIdentifier("elsewhere")
             Button("Not Now", systemImage: "xmark") { ignored = d.id }.labelStyle(.iconOnly).font(.system(size: 13, weight: .semibold)).frame(width: 32, height: 40).contentShape(.rect)
         }
-        .buttonStyle(.plain).padding(.leading, 12).padding(.trailing, 8).frame(maxWidth: .infinity, maxHeight: .infinity).background { Solid(color: .side).clipShape(.capsule) }
+        .buttonStyle(.plain).padding(.leading, 12).padding(.trailing, 8).frame(maxWidth: .infinity, minHeight: 58).background(Color.side, in: shape).overlay { shape.strokeBorder(Color.primary.opacity(0.18)).allowsHitTesting(false) }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
@@ -177,7 +183,7 @@ struct MiniPlayer: View {
             Button { place.playerPath = []; place.showsPlayer = true } label: {
                 HStack(spacing: 10) {
                     if let s = model.preview?.song ?? model.currentSong {
-                        Cover(album: model.album(of: s)).frame(width: 34, height: 34).clipShape(.rect(cornerRadius: 4)).matchedTransitionSource(id: "sleeve", in: space)
+                        Cover(album: model.album(of: s)).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: Self.corner - Self.gap, style: .continuous)).matchedTransitionSource(id: "sleeve", in: space)
                         VStack(alignment: .leading, spacing: 0) { Text(s.title).font(.subheadline.weight(.semibold)); second(s).font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
                     } else if let d = model.controlled { Image(systemName: d.symbol).font(.system(size: 18)).frame(width: 34); Text("Nothing is on \(d.place)").font(.subheadline) } else { Text("Nothing is playing").foregroundStyle(.secondary) }
                     Spacer(minLength: 0)
@@ -191,23 +197,13 @@ struct MiniPlayer: View {
                 Button("Next Song", systemImage: "forward.fill") { run { await model.next() } }.frame(width: 40, height: 40).contentShape(.rect)
             }
         }
-        .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil && model.controlled == nil && model.devices.isEmpty).padding(.leading, 12).padding(.trailing, 8)
+        .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil && model.controlled == nil && model.devices.isEmpty).padding(.leading, Self.gap).padding(.trailing, 8)
         // In the colour of the sleeve and solid: through glass the list behind would mix with the names.
-        .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background { Solid(color: known == nil ? Color.side : g.color).clipShape(.capsule) }
+        .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, minHeight: 58).background(known == nil ? Color.side : g.color, in: shape)
         // The colour of a dark sleeve is hard to tell from the page.
-        .overlay { if model.currentSong != nil || model.preview != nil { Solid(color: .needle).environment(\.colorScheme, scheme).mask { Capsule().strokeBorder(lineWidth: 1.5) }.allowsHitTesting(false) } }
+        .overlay { if model.currentSong != nil || model.preview != nil { shape.strokeBorder(Color.needle, lineWidth: 1.5).allowsHitTesting(false) } }
         .edge(of: (model.preview?.song).flatMap(model.album) ?? model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-}
-
-/// A colour as a picture. The system mixes plain fills into its glass, and then the list shows through; pictures it leaves alone.
-private struct Solid: View {
-    var color: Color
-    @Environment(\.self) private var environment
-    var body: some View {
-        let c = color.resolve(in: environment).cgColor
-        Image(size: CGSize(width: 2, height: 2), opaque: true) { $0.fill(Path(CGRect(x: 0, y: 0, width: 2, height: 2)), with: .color(Color(cgColor: c))) }.resizable()
     }
 }
 
