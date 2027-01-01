@@ -69,6 +69,8 @@ private struct AskPage: View {
     private static let size = Head<EmptyView>.size
     #endif
 
+    /// On a phone the keyboard would cover them.
+    private var hasUnsaved: Bool { draft == nil && !model.composer.unsaved.isEmpty }
     private var examples: [String] {
         let last = model.history.plays.last.flatMap { model.catalogue.song($0.songID) }, list = model.recentSources.first { $0.kind == .playlist }.flatMap { s in model.playlists.first { $0.id == s.id } }
         return ["Something for cooking on a Sunday. Warm, not too fast, about an hour."]
@@ -83,12 +85,13 @@ private struct AskPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Describe a playlist").headline(Self.size).accessibilityAddTraits(.isHeader)
-                Prose(prompt: "What's it for, and what should it sound like?", text: $c.wish, lines: 3...8, startsFocused: true, calls: calls, name: "describe", isTyping: $isTyping, send: send, escape: leave).font(.title2)
+                Prose(prompt: "What's it for, and what should it sound like?", text: $c.wish, lines: 3...8, startsFocused: !(place.isPhone && hasUnsaved), calls: calls, name: "describe", isTyping: $isTyping, send: send, escape: leave).font(.title2)
                 if let t = c.trouble { ProblemNote(trouble: t, again: send) }
                 else if c.isBusy { Text("\(c.draft(c.writing).flatMap { $0.name.isEmpty ? nil : "“\($0.name)”" } ?? "Another playlist") is being written. This one can start right after it.").foregroundStyle(.secondary) }
                 else { Text("A few sentences will do. Name a song it should be like, say what to leave out and how long.").foregroundStyle(.secondary) }
                 buttons(isEmpty).padding(.vertical, 4)
-                if isEmpty {
+                if draft == nil { Unsaved(title: "Not saved yet").padding(.top, 18) }
+                if isEmpty, !(place.isPhone && hasUnsaved) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("For instance").small().padding(.bottom, 4)
                         ForEach(Array(examples.enumerated()), id: \.offset) { i, x in
@@ -547,47 +550,4 @@ private struct ChangeLine: View {
 extension Composer {
     /// Something to open: a way to describe a playlist, or a draft that's there.
     var isOffered: Bool { isPossible || !drafts.isEmpty }
-    func standing(_ d: Draft) -> String {
-        let n = Say.count(d.songIDs.count, "song")
-        return d.waits != nil ? "Next" : writing == d.id ? d.songIDs.isEmpty ? "Being written" : "\(n) so far" : "\(d.trouble?.did == true ? "Broke off" : "Draft") · \(n)"
-    }
-}
-
-/// On Home: the drafts that were begun last, and the way to a new one. They look like the line they lead to.
-struct DescribeLine: View {
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    @Environment(\.dynamicTypeSize) private var type
-    var body: some View {
-        let c = model.composer, drafts = c.drafts.prefix(2)
-        if c.isOffered {
-            VStack(spacing: 0) {
-                Rectangle().fill(Color.hair).frame(height: 1)
-                ForEach(drafts) { d in line("pencil.line", d.label, c.standing(d)) { place.open(.draft(d.id)) } }
-                if c.isPossible { line(drafts.isEmpty ? "pencil.line" : "plus", "Describe a playlist", nil) { place.describe() }.accessibilityIdentifier("describe-line") }
-            }
-            .padding(.horizontal, Fit.side).padding(.top, 20)
-        }
-    }
-    private func line(_ symbol: String, _ name: String, _ standing: String?, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))) {
-                HStack(spacing: 12) { Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24); Text(name).foregroundStyle(standing == nil ? .secondary : .primary).lineLimit(type.isAccessibilitySize ? 2 : 1) }
-                if let standing { Spacer(minLength: 8); Text(standing).small().monospacedDigit() }
-            }
-            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading).contentShape(.rect)
-            .overlay(alignment: .bottom) { Rectangle().fill(Color.hair).frame(height: 1) }
-        }
-        .buttonStyle(.plain).accessibilityElement(children: .combine)
-    }
-}
-
-struct DraftTile: View {
-    var draft: Draft
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    var body: some View {
-        Button { place.open(.draft(draft.id)) } label: { Tile(draft.label, model.composer.standing(draft), plays: model.queue.source?.id == draft.sourceID) { Mosaic(albums: model.sleeves(draft.songIDs.compactMap { model.catalogue.song($0) })) } }
-            .buttonStyle(.plain).contextMenu { Button("Discard Draft", systemImage: "trash", role: .destructive) { place.discardDraft(draft.id) } }
-    }
 }

@@ -76,6 +76,7 @@ private struct Aside: View {
                     Text(m.text).lineLimit(1)
                     if m.canUndo { Button { place.undo() } label: { Keyed("Undo", "⌘Z") }.buttonStyle(QuietButton()) }
                     if let p = m.open { Button("Open") { place.open(p) }.buttonStyle(QuietButton()) }
+                    if let d = m.save { Button("Save") { place.saveDraft(d) }.buttonStyle(QuietButton()) }
                 }
                 .padding(.horizontal, 18).frame(minHeight: 36).background { Capsule().fill(Color.page).stroke(Color.hair).shadow(color: .black.opacity(0.18), radius: 14, y: 4) }.padding(.bottom, 72)
                 .transition(.opacity)

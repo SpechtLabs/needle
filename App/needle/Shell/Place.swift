@@ -11,7 +11,7 @@ enum Verb { case add, next, queue, play }
 /// Where somebody is in the app, and the line they type songs into.
 @Observable final class Place {
     /// `open` is a page with what it's about.
-    struct Message: Equatable { var text: String; var canUndo = false; var again: [Song] = []; var open: Page? }
+    struct Message: Equatable { var text: String; var canUndo = false; var again: [Song] = []; var open: Page?; var save: String? }
     struct Row: Identifiable, Equatable { var song: Song; var reason: String?; var id: String { song.id } }
 
     /// The four stacks of pages on a phone. Wider devices have one page and a way back.
@@ -175,11 +175,24 @@ enum Verb { case add, next, queue, play }
         back = back.compactMap { $0 == old ? new : $0 }
         if page == old { if let new { show(new) } else if !back.isEmpty { goBack() } else { show(.home) } }
     }
-    func saveDraft() {
-        guard case .draft(let d) = page, let id = model?.composer.saveDraft(d) else { return }
-        swap(page, for: .playlist(id))
-        message = Message(text: "Saved to your playlists")
+    func saveDraft() { if case .draft(let d) = page { saveDraft(d) } }
+    /// From wherever it's offered. Its page becomes the playlist's.
+    func saveDraft(_ d: String) {
+        let isHere = page == .draft(d)
+        guard let id = model?.composer.saveDraft(d) else { return }
+        swap(.draft(d), for: .playlist(id))
+        message = Message(text: "Saved to your playlists", open: isHere ? nil : .playlist(id))
     }
+    /// Somebody went somewhere that doesn't show it, so it's said once where it is.
+    private func remind(_ id: String) {
+        guard let c = model?.composer, let d = c.draft(id), c.canSave(d), !c.isUntouched(d), reminded[id] != d.songIDs, !showsPlayer, message == nil else { return }
+        if isPhone, paths[tab]?.contains(.draft(id)) == true { return }
+        // A phone's library is a tab of its own, without a page.
+        switch page { case .home where isPhone && tab == .library: break; case .draft, .describe, .home, .playlists: return; default: break }
+        reminded[id] = d.songIDs
+        message = Message(text: "\(d.label) isn't saved, and it's kept in Playlists", open: .draft(id), save: id)
+    }
+    @ObservationIgnored private var reminded: [String: [String]] = [:]
     func discardDraft(_ id: String) {
         guard let c = model?.composer else { return }
         c.discard(id); swap(.draft(id), for: nil)
@@ -188,6 +201,7 @@ enum Verb { case add, next, queue, play }
     /// A page of a draft went out of sight. If nothing was done to it, it goes, and no way back leads to it. On a phone
     /// it may only lie under another page or in another tab.
     func left(_ id: String) {
+        defer { remind(id) }
         guard let c = model?.composer, !(isPhone && paths.values.contains { $0.contains(.draft(id)) }) else { return }
         c.leave(id)
         if c.draft(id) == nil { back.removeAll { $0 == .draft(id) } }

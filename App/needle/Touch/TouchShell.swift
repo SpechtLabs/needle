@@ -13,6 +13,10 @@ struct Shell: View {
 
     /// The names of the pages in the bars are in the same narrow cut as everywhere else.
     init() {
+        // The mark on a tab is ink. It's a hint, and nothing is wrong.
+        let tabs = UITabBarAppearance(); tabs.configureWithDefaultBackground()
+        for l in [tabs.stackedLayoutAppearance, tabs.inlineLayoutAppearance, tabs.compactInlineLayoutAppearance] { for s in [l.normal, l.selected] { s.badgeBackgroundColor = .label } }
+        UITabBar.appearance().standardAppearance = tabs
         let bar = UINavigationBar.appearance()
         bar.largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 40, weight: .bold, width: .condensed), maximumPointSize: 56)]
         bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: .systemFont(ofSize: 18, weight: .bold, width: .condensed), maximumPointSize: 24)]
@@ -38,6 +42,7 @@ private struct PhoneShell: View {
     var space: Namespace.ID
     /// Opened like a book, what plays has a page of its own.
     var isOpen: Bool
+    @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {
         Gatefold(space: space, isOpen: isOpen) { tabs }
@@ -46,7 +51,7 @@ private struct PhoneShell: View {
         @Bindable var place = place
         return TabView(selection: $place.tab) {
             Tab("Home", systemImage: "house", value: Place.Tab.home) { stack(.home) { HomePage() } }
-            Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { PlaylistsPage() } }
+            Tab("Playlists", systemImage: "music.note.list", value: Place.Tab.playlists) { stack(.playlists) { PlaylistsPage() } }.badge(model.composer.unsaved.isEmpty ? nil : Text("\(model.composer.unsaved.count)").accessibilityLabel("\(model.composer.unsaved.count) not saved"))
             Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryFront() } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }

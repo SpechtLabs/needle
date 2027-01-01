@@ -24,6 +24,17 @@ struct Sidebar: View {
             Label("Albums", systemImage: "square.stack").tag(Page.albums)
             Label("Artists", systemImage: "music.microphone").tag(Page.artists)
             Label("Downloaded", systemImage: "arrow.down.circle").tag(Page.downloaded)
+            if !model.composer.unsaved.isEmpty {
+                Section("Not saved yet") {
+                    ForEach(model.composer.unsaved) { d in
+                        HStack(spacing: 9) {
+                            Mosaic(albums: model.sleeves(model.composer.songs(d))).frame(width: 32, height: 32).clipShape(.rect(cornerRadius: 3))
+                            VStack(alignment: .leading, spacing: 1) { Text(d.label).fontWeight(.medium).lineLimit(type.isAccessibilitySize ? 2 : 1); Text(model.composer.standing(d)).font(.caption).opacity(0.7).lineLimit(type.isAccessibilitySize ? 2 : 1).monospacedDigit() }
+                        }
+                        .accessibilityElement(children: .combine).tag(Page.draft(d.id)).contextMenu { DraftMenu(draft: d) }
+                    }
+                }
+            }
             Section("Playlists") {
                 ForEach(model.playlists) { p in
                     HStack {
@@ -38,10 +49,6 @@ struct Sidebar: View {
                 }
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
                 if model.composer.isPossible { Label("Describe a Playlist", systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1).foregroundStyle(.secondary).tag(Page.describe) }
-                ForEach(model.composer.drafts) { d in
-                    HStack { Label(d.label, systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1); Spacer(minLength: 4); Text(d.waits != nil ? "Next" : model.composer.writing == d.id ? "Writing" : "Draft").font(.callout).opacity(0.7) }
-                        .tag(Page.draft(d.id)).contextMenu { Button("Discard Draft", role: .destructive) { place.discardDraft(d.id) } }
-                }
             }
         }
         .tint(.gray).foregroundStyle(.primary)

@@ -34,6 +34,7 @@ struct Line: View {
             Text(m.text).foregroundStyle(.secondary).lineLimit(1)
             if m.canUndo { Button { place.undo() } label: { Keyed("Undo", "⌘Z") }.buttonStyle(QuietButton()) }
             if let p = m.open { Button("Open") { place.open(p) }.buttonStyle(QuietButton()) }
+            if let d = m.save { Button("Save") { place.saveDraft(d) }.buttonStyle(QuietButton()) }
             if !m.again.isEmpty { Button("Add Again") { place.perform(.add, m.again, evenIfIn: true) }.buttonStyle(QuietButton()) }
         } else if place.isSuggesting {
             if case .found(let s) = model.suggesting { Text("\(Say.count(s.count, "song")) that might fit").foregroundStyle(.secondary).lineLimit(1) }

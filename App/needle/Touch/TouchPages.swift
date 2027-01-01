@@ -63,6 +63,7 @@ private struct LineEnd: View {
         if let m = place.message {
             Text(m.text).small().lineLimit(type.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8).layoutPriority(1)
             if m.canUndo { Button("Undo") { place.undo() }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }
+            if let d = m.save { Button("Save") { place.saveDraft(d) }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }
             if !m.again.isEmpty { Button("Add Again") { place.perform(.add, m.again, evenIfIn: true) }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }
         } else if place.canSuggest, !place.isSuggesting {
             Button("Suggest") { place.isTyping = hasColumn; place.suggest() }.buttonStyle(CapsuleButton())

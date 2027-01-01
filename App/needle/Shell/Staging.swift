@@ -130,6 +130,8 @@ enum Staging {
             case "second": place.describe(); m.composer.wish = "Another one, for the evening"; place.compose()
             case "field": place.describe()
             case "home": place.open(.home)
+            case "go": if place.isPhone { place.tab = .library } else { place.open(.songs) }
+            case "lists": if place.isPhone { place.tab = .playlists } else { place.open(.playlists) }
             case "send": if let d = m.composer.drafts.first { m.composer.change(d.id, d.typed) }
             case "draft": if let d = m.composer.drafts.first { place.open(.draft(d.id)) }
             case "trouble": mock.setModelTrouble(with.isEmpty ? nil : with)

@@ -127,6 +127,21 @@ import Testing
         await c.flush(); let again = Composer(folder: b.folder).drafts; #expect(again.map(\.songIDs) == c.drafts.map(\.songIDs) && again.map(\.typed) == c.drafts.map(\.typed))
     }
 
+    /// What nobody saved stays in sight, also after a restart, and what broke off can go on from there.
+    @Test func unsavedStaysInSight() async throws {
+        let (b, m, c) = try await begin(); defer { b.mock.stop(); m.stop() }
+        let one = try #require(c.compose("slow")); #expect(c.unsaved.map(\.id) == [one] && !c.canSave(c.draft(one)!))
+        #expect(await soon { !c.isBusy }); #expect(c.canSave(c.draft(one)!) && c.rest(of: c.draft(one)!) == nil)
+        // A playlist that was only opened for a change isn't among them, and one with words in it is.
+        let p = m.makePlaylist("Mine", m.catalogue.albums[0].songs), two = c.change(p); #expect(c.drafts.count == 2 && c.unsaved.map(\.id) == [one])
+        c.type("louder", in: two); #expect(c.unsaved.map(\.id) == [two, one]); c.discard(two)
+        b.mock.breakModel(after: 6); let three = try #require(c.compose("another")); #expect(await soon { !c.isBusy })
+        let broke = try #require(c.draft(three)), n = broke.songIDs.count; #expect(c.rest(of: broke) == .goOn && n > 0 && c.canSave(broke))
+        await c.flush(); #expect(Composer(folder: b.folder).unsaved.map(\.id) == [three, one])
+        c.finishRest(of: broke); #expect(c.rest(of: c.draft(three)!) == nil, "one at a time"); #expect(await soon { !c.isBusy }); #expect((c.draft(three)?.songIDs.count ?? 0) > n)
+        #expect(c.saveDraft(one) != nil && c.unsaved.map(\.id) == [three])
+    }
+
     @Test func stopsWhereItIs() async throws {
         let (b, m, c) = try await begin(wait: 0.3, pause: 0.2); defer { b.mock.stop(); m.stop() }
         c.compose("slow"); c.stop()

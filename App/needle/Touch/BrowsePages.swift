@@ -87,16 +87,21 @@ struct HeroBar<Buttons: View>: ViewModifier {
 
 /// What was just done, with the way back. Stands above the tabs on every page.
 struct Toast: View {
+    @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {
         // The queue's sheet says it itself.
-        if let m = place.message, !(place.isTyping || place.isSplit || place.showsQueue || place.isOnDraft && m.open == nil && !place.showsPlayer) {
-            HStack(spacing: 14) {
-                Text(m.text).font(.subheadline.weight(.medium)).lineLimit(2)
-                if m.canUndo { Button("Undo") { place.undo() }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
-                if let p = m.open { Button("Open") { place.open(p) }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
+        if let m = place.message, !(m.save != nil && place.page == .home && !(place.isPhone && place.tab == .library)), !(place.isTyping || place.isSplit || place.showsQueue || place.isOnDraft && m.open == nil && !place.showsPlayer) {
+            Group {
+                if let id = m.save, let d = model.composer.draft(id) { Kept(draft: d) } else {
+                    HStack(spacing: 14) {
+                        Text(m.text).font(.subheadline.weight(.medium)).lineLimit(2)
+                        if m.canUndo { Button("Undo") { place.undo() }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
+                        if let p = m.open { Button("Open") { place.open(p) }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
+                    }
+                    .padding(.horizontal, Fit.side).frame(minHeight: 46).background { Capsule().fill(Color.page).stroke(Color.hair).shadow(color: .black.opacity(0.18), radius: 14, y: 4) }.padding(.horizontal, 24).padding(.bottom, 10)
+                }
             }
-            .padding(.horizontal, Fit.side).frame(minHeight: 46).background { Capsule().fill(Color.page).stroke(Color.hair).shadow(color: .black.opacity(0.18), radius: 14, y: 4) }.padding(.horizontal, 24).padding(.bottom, 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

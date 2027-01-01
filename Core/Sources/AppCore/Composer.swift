@@ -281,6 +281,19 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     public func stop() { finish(nil, isStopped: true) }
     private func end() { current = nil; writing = nil; run?.cancel(); run = nil; phase = .idle; isLeaving = false; isFilling = false }
 
+    // MARK: What's not saved yet
+
+    /// Everything nobody has saved or discarded yet, the newest first. A playlist that was only opened for a change isn't among it.
+    public var unsaved: [Draft] { drafts.filter { !$0.typed.isEmpty || $0.trouble != nil || !isUntouched($0) } }
+    public func songs(_ d: Draft) -> [Song] { d.songIDs.compactMap { model?.catalogue.song($0) } }
+    public func canSave(_ d: Draft) -> Bool { !d.songIDs.isEmpty && writing != d.id && d.waits == nil }
+    /// What's left to do with one that came to nothing, or to less.
+    public enum Rest: Sendable { case goOn, retry }
+    public func rest(of d: Draft) -> Rest? { isBusy || !isPossible || d.waits != nil ? nil : d.trouble?.did == true ? .goOn : d.trouble != nil && !d.typed.isEmpty ? .retry : nil }
+    public func finishRest(of d: Draft) {
+        switch rest(of: d) { case .goOn: goOn(d.id); case .retry: if d.isBlank { compose(d.typed, again: d.id) } else { change(d.id, d.typed) }; case nil: break }
+    }
+
     // MARK: What hands do to a draft
 
     private func step(_ id: String, _ name: String, _ body: (inout Draft) -> Void) {

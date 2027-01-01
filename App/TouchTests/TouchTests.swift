@@ -238,6 +238,21 @@ import XCTest
         see("Slow Afternoon"); picture("describe-home")
     }
 
+    /// One that isn't saved is on Home, with the playlists and under the field, and says so where it isn't.
+    func testUnsavedStaysInSight() {
+        launch("-open", "describe", "-do", "compose:Something slow;written;field;compose:Something for cooking;written;go")
+        see("Not saved, kept in Playlists", 30); picture("unsaved-left")
+        // The tab still has the list open, and a second tap leads to its front.
+        if isPad { app.staticTexts["Home"].firstMatch.tap() } else { app.buttons["Home"].firstMatch.tap(); see("Warm, unhurried songs"); app.buttons["Home"].firstMatch.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["unsaved-card"].firstMatch.waitForExistence(timeout: 5)); see("Not saved yet"); picture("unsaved-home")
+        tap("1 more not saved")
+        see("Your playlists"); picture("unsaved-playlists")
+        let rows = app.buttons.matching(identifier: "unsaved"); XCTAssertEqual(rows.count, 2)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save Slow'")).firstMatch.tap(); see("Saved to your playlists"); picture("unsaved-saved")
+        XCTAssertEqual(rows.count, 1)
+        rows.firstMatch.tap(); see("Warm, unhurried songs")
+    }
+
     /// A second description waits for the first one and starts by itself.
     func testDescribeWaits() {
         launch("-open", "describe", "-do", "long;compose:Something slow, 3 hours;wait:2;field;wish:Something for cooking")

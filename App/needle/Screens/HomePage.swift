@@ -21,6 +21,7 @@ struct HomePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 heading
+                UnsavedCard()
                 if let top { Feature(playlist: top, isLast: top.id == last, rename: { renaming = top }, delete: { deleting = top }) } else { First() }
                 DescribeLine()
                 picked
@@ -135,11 +136,19 @@ struct PlaylistsPage: View {
     @Environment(\.isBroad) private var isBroad
     @State private var renaming: SavedPlaylist?
     @State private var deleting: SavedPlaylist?
+    #if os(macOS)
+    private static let top = 44.0
+    #else
+    private static let top = 0.0
+    #endif
     var body: some View {
         ScrollView {
-            if model.playlists.isEmpty, model.composer.drafts.isEmpty { First() } else {
+            if !place.isPhone {
+                Text("Playlists").headline(44).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Fit.side).padding(.top, Self.top).padding(.bottom, 12).accessibilityAddTraits(.isHeader)
+            }
+            if model.playlists.isEmpty, model.composer.unsaved.isEmpty { First() } else {
+                if !model.composer.unsaved.isEmpty { Unsaved(title: "Not saved yet", saves: true).padding(.horizontal, Fit.side).padding(.top, 6); if !model.playlists.isEmpty { ShelfTitle(text: "Your playlists") } }
                 LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
-                    ForEach(model.composer.drafts) { DraftTile(draft: $0) }
                     if place.isPhone { favorites }
                     ForEach(model.playlists) { p in Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) } }
                     Button { place.newPlaylist() } label: {
