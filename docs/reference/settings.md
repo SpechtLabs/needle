@@ -41,6 +41,14 @@ Both offer the same choices: **Best that fits**, **The file as it is**, or Opus 
 
 The same section shows how much your downloads take, and how much of the room is in use.
 
+## Other devices
+
+| Setting | Default | What it does |
+| ------- | ------- | ------------ |
+| Web player's address | Same as the server | Where your devices find each other, so that [one can control the other](../guides/devices.md) |
+
+**Open now** lists the devices needle is open on. "Not available" means that no web player answers at this address, or only an old one.
+
 ## Suggestions for playlists
 
 **Ask** is set to **Nobody**. You can choose Apple's model on the device, or **Claude, or a server of your own**; [Get suggestions](../guides/playlists.md#get-suggestions) says what each one gets to see.

@@ -71,7 +71,7 @@ Or download **needle.dmg** from the [releases](https://github.com/SpechtLabs/nee
 | --- | --- |
 | **Learn** | [Your first playlist](docs/getting-started/first-playlist.md) |
 | **Your device** | [Mac](docs/devices/mac.md) · [iPhone](docs/devices/iphone.md) · [iPad](docs/devices/ipad.md) · [Apple TV](docs/devices/apple-tv.md) |
-| **Do** | [Build playlists](docs/guides/playlists.md) · [Play and queue](docs/guides/queue.md) · [Listen offline](docs/guides/offline.md) · [Troubleshooting](docs/guides/troubleshooting.md) |
+| **Do** | [Build playlists](docs/guides/playlists.md) · [Play and queue](docs/guides/queue.md) · [Listen offline](docs/guides/offline.md) · [Play on another device](docs/guides/devices.md) · [Troubleshooting](docs/guides/troubleshooting.md) |
 | **Look up** | [Keys](docs/reference/keys.md) · [Sound and quality](docs/reference/sound.md) · [Settings](docs/reference/settings.md) · [What needle writes to the server](docs/reference/server.md) |
 | **Understand** | [How your devices stay in step](docs/understanding/in-step.md) · [How needle picks songs](docs/understanding/picks.md) · [How the sound gets out](docs/understanding/playback.md) · [What leaves your device](docs/understanding/privacy.md) · [The design](docs/ui/design.md) |
 

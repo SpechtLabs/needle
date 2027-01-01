@@ -63,6 +63,12 @@ The full-window player is on all three. On the Mac it closes with Escape, also i
 
 On the Mac needle has its own volume, and can play on another output than the rest of the Mac. On iPhone and iPad the player shows the device's volume. AirPlay is a button on all three.
 
+### Several devices
+
+needle on one device controls needle on another one of the same account. They talk through the web player's server (`/live`); `AppCore/Live.swift` has the words and the line, `AppCore/Elsewhere.swift` what they mean. `DevicesTests` runs two models against the mock, `testOtherDevice` takes over an invented Apple TV with real touches, and `scripts/check-app.ts` in needle-web-player lets a browser control the real app on a simulator through the real server. Staging: `-elsewhere "Living Room"`, step `control`.
+
+Not tried yet: real devices, and the owner's server.
+
 ### Widgets
 
 "Now Playing" (small, medium, and the lock screen on iPhone and iPad) and "Playlists" (medium, large). `testWidgets` puts both on the simulators' home screens and presses play in one. On the Mac they build, the system lists them, and the app can write their data; nobody has looked at one there yet.

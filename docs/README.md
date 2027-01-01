@@ -102,6 +102,7 @@ Playlists and hearts live on your server. What you change on the Mac appears on 
   <LinkCard icon="mdi:airplane" title="Take music on a trip" href="/guides/offline/" description="Download it, and check that it has arrived." />
   <LinkCard icon="mdi:keyboard" title="Stay on the keyboard" href="/reference/keys/" description="Every shortcut on the Mac and the iPad." />
   <LinkCard icon="mdi:server" title="Know what it writes" href="/reference/server/" description="Playlists, hearts, ratings and plays go to your server, and nothing else." />
+  <LinkCard icon="mdi:cast-audio-variant" title="Control the Apple TV from your phone" href="/guides/devices/" description="Pick a device, and what you tap plays there." />
   <LinkCard icon="mdi:lifebuoy" title="Fix something" href="/guides/troubleshooting/" description="No connection, no lossless sound, a download that won't start." />
   <LinkCard icon="mdi:web" title="Listen in a browser" href="https://github.com/SpechtLabs/needle-web-player" description="needle-web-player, a container that runs next to Navidrome." />
 </CardGrid>

@@ -95,7 +95,7 @@ private struct PlayerBar: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil || model.controlled != nil || model.elsewhere != nil)) { MiniPlayer(space: space, scheme: scheme) } }
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil || model.controlled != nil || !model.devices.isEmpty)) { MiniPlayer(space: space, scheme: scheme) } }
         else { content.tabViewBottomAccessory { MiniPlayer(space: space, scheme: scheme) } }
     }
 }
@@ -177,12 +177,13 @@ struct MiniPlayer: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityHint("Opens Now Playing").accessibilityIdentifier("mini")
-            if model.preview != nil { Button("Stop") { run { await model.stopListening() } }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(minHeight: 40) } else {
+            if model.preview == nil, model.currentSong == nil, model.controlled != nil || !model.devices.isEmpty { DeviceButton(side: 40, size: 16) }
+            else if model.preview != nil { Button("Stop") { run { await model.stopListening() } }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(minHeight: 40) } else {
                 Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") { run { await model.toggle() } }.frame(width: 40, height: 40).contentShape(.rect)
                 Button("Next Song", systemImage: "forward.fill") { run { await model.next() } }.frame(width: 40, height: 40).contentShape(.rect)
             }
         }
-        .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil).padding(.leading, 12).padding(.trailing, 8)
+        .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil && model.controlled == nil && model.devices.isEmpty).padding(.leading, 12).padding(.trailing, 8)
         // In the colour of the sleeve and solid: through glass the list behind would mix with the names.
         .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background { Solid(color: known == nil ? Color.side : g.color).clipShape(.capsule) }
         .edge(of: (model.preview?.song).flatMap(model.album) ?? model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)

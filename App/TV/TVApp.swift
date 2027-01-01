@@ -82,10 +82,16 @@ import SwiftUI
         model?.stop()
         do {
             let server = MockNavidrome(signIn: .proxy), f = DemoFolder.fresh()
+            server.setLive(true)
             let m = try AppModel(folder: f, network: NetworkWatch(monitored: false), secrets: Forgetful(), access: .personal)
             m.change { $0.loadsRecent = false }
             await m.start()
-            problem = await m.use(Server(address: try await server.start()), secret: nil)
+            var address = try await server.start()
+            #if targetEnvironment(simulator)
+            // A server on this Mac that other devices use as well: `-server http://127.0.0.1:…`.
+            if let a = UserDefaults.standard.string(forKey: "server"), let u = URL(string: a), u.host() == "127.0.0.1" { address = u }
+            #endif
+            problem = await m.use(Server(address: address), secret: nil)
             folder = nil; mock = server; isDemo = true
             if UserDefaults.standard.string(forKey: "situation") != "first" { await Self.fill(m) }
             model = m

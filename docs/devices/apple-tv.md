@@ -73,6 +73,10 @@ Hold the centre in the player.
 
 If you leave the player alone for three minutes, needle dims the picture and moves it slowly from place to place, so that nothing burns into the screen. The first press brings the player back and does nothing else. Only the play button works right away.
 
+## Control it from your phone
+
+needle on a phone, a Mac or in the browser can choose what plays here. [Play on another device](../guides/devices.md) shows how.
+
 ## On the Home Screen
 
 Put needle into the top row of apps. When you select it there, the space above shows covers: the song you left off with, your favorites and your playlists. Swipe up to fill the screen. **Play** starts what you see, and **More Info** opens it in needle.

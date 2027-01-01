@@ -61,14 +61,17 @@ struct ElsewhereNote: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let d = model.controlled, model.currentSong == nil {
-            note(d, d.name, model.isFarKnown ? "Nothing is on. What you play goes there" : "Asking what it plays") { Menu("Change") { DeviceItems() }.menuStyle(.button).menuIndicator(.hidden).fixedSize() }
+            note(d.symbol, d.name, model.isFarKnown ? "Nothing is on. What you play goes there" : "Asking what it plays") { Menu("Change") { DeviceItems() }.menuStyle(.button).menuIndicator(.hidden).fixedSize() }
         } else if let d = model.elsewhere, let n = d.now {
-            note(d, n.title, "Plays \(d.place)") { Button("Control") { run { await model.control(d) } }.accessibilityLabel("Control \(d.name)") }
+            note(d.symbol, n.title, "Plays \(d.place)") { Button("Control") { run { await model.control(d) } }.accessibilityLabel("Control \(d.name)") }
+        } else if model.controlled == nil, model.currentSong == nil, !model.devices.isEmpty {
+            // With nothing on, there's no player that could have the button.
+            note("rectangle.on.rectangle", "Play on another device", model.devices.map(\.name).formatted(.list(type: .and))) { Menu("Choose") { DeviceItems() }.menuStyle(.button).menuIndicator(.hidden).fixedSize() }
         }
     }
-    private func note(_ d: Device, _ title: String, _ text: String, @ViewBuilder _ button: () -> some View) -> some View {
+    private func note(_ symbol: String, _ title: String, _ text: String, @ViewBuilder _ button: () -> some View) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: d.symbol).font(.system(size: 17)).foregroundStyle(.secondary).frame(width: 24)
+            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(.secondary).frame(width: 24)
             VStack(alignment: .leading, spacing: 1) { Text(title).fontWeight(.medium).lineLimit(1); Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
             Spacer(minLength: 4)
             #if os(macOS)

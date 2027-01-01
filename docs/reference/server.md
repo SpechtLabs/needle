@@ -17,6 +17,8 @@ needle uses the OpenSubsonic API with your account, so it can do what you can do
 
 It writes nothing else: no files, no tags, no shares, no settings.
 
+If you have the web player's server, needle also tells it what each device plays, so that [one can control the other](../guides/devices.md). That stays in the server's memory and goes to your own devices only.
+
 Without a connection all four wait on the device, also through a restart, and go out later.
 
 ## How often it asks

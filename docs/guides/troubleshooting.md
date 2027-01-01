@@ -31,6 +31,14 @@ needle asks the server when you return to it, and every 30 seconds while it's op
 
 New albums show once Navidrome has scanned them. Changed tags can take a quarter of an hour longer, and ratings from other apps show within a minute or two, or with the next scan if needle can't read [Navidrome's own interface](../understanding/picks.md#the-same-on-every-device). On an iPhone, pulling down **Library** fetches both at once.
 
+## My other device isn't in the list
+
+- Is needle open there, or playing? A phone in a pocket without music isn't reachable.
+- Do both use the same account?
+- On a Mac, iPhone or iPad, look at **Open now** in the settings under **Other devices**. If it says "Not available", needle found no web player at that address. [Play on another device](devices.md#set-it-up) says what's needed.
+
+After you've updated the web player, needle notices within five minutes, or when you restart it.
+
 ## A download doesn't start
 
 A dotted arrow means it's waiting. Downloads wait for Wi-Fi, and don't use a hotspot or mobile data. They also wait while **Stay offline** is on.
