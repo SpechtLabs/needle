@@ -24,6 +24,9 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     /// Has changes the server doesn't know yet.
     public var isWaiting: Bool { server.map { $0.name != name || $0.songIDs != songIDs || $0.comment != comment } ?? true || isDeleted }
 
+    /// When it was changed last, here or anywhere else. What the server doesn't know yet is the newest.
+    public var changed: Date { isWaiting ? .distantFuture : server?.changed ?? .distantPast }
+
     /// The comment, unless it only says which file a playlist came from.
     public var sentence: String? { comment.flatMap { $0.lowercased().hasPrefix("auto-imported") ? nil : $0 } }
 

@@ -6,6 +6,10 @@ Since 2027-01-01 what isn't saved is found again on Home, above the playlists, i
 
 Not tried: speaking into the real remote, since the simulator takes typed words only, and whether German is understood while the Apple TV's language is English. The text entry says "Hold to dictate in English" on an English system.
 
+## The Playlists page
+
+Since 2027-01-01 it starts with the four playlists played last, each with a play button (two by two; on a phone the second pair is a swipe away), then Favorites as a large card in its cover's colour, and then the rest, sorted by name, last played or last changed (`PlaylistsPage.swift`; the web player has the same). `-situation many` fills the demo with eleven playlists. Apple TV keeps its own list.
+
 ## Playlists of other accounts stay out
 
 Navidrome lists everybody's playlists to an admin, and what others made public to everyone. Both players now show only the signed-in account's own. Copies from earlier versions go from the device, with their downloads and anything changed in them, and nothing is sent to the server. Behind a proxy the apps read the account's name from Navidrome's page. Checked with the mock in core tests and a browser check. Untested: the real server behind its proxy, and sign-in with an API key, where the server doesn't tell the name and nothing is left out.

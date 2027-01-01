@@ -239,6 +239,27 @@ import XCTest
     }
 
     /// One that isn't saved is on Home, with the playlists and under the field, and says so where it isn't.
+    func testPlaylistsPage() {
+        launch("-open", "playlists", "-situation", "many"); see("Played lately")
+        // The one in the middle goes to the top when it's put on.
+        let shift = app.buttons["Play Night Shift"].firstMatch
+        if !isPad { XCTAssertGreaterThan(shift.frame.midX, app.frame.width, "the second pair is a swipe away"); XCTAssertLessThan(text("Night Shift").frame.minX, app.frame.width, "and its beginning shows"); app.staticTexts["Played lately"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 2.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.3))) }
+        shift.tap()
+        XCTAssertTrue(app.buttons["Pause Night Shift"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertLessThan(app.buttons["Pause Night Shift"].firstMatch.frame.minY, app.buttons["Play Drive to the Coast"].firstMatch.frame.minY + 1)
+        XCTAssertTrue(app.buttons["Play Favorites"].firstMatch.exists)
+        func tile(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", n + ",")).firstMatch }
+        for _ in 0..<5 where !app.buttons["Sort by"].firstMatch.isHittable { app.swipeUp(velocity: .slow) }
+        app.buttons["Sort by"].firstMatch.tap(); app.buttons["Last changed"].firstMatch.tap()
+        let a = tile("Long Way Home"), b = tile("First Warm Day")
+        XCTAssertTrue(a.waitForExistence(timeout: 5)); XCTAssertTrue(b.exists); picture("playlists-sorted")
+    }
+
+    func testSidebarOpensPlaylists() throws {
+        launch("-open", "home"); if !isPad { throw XCTSkip("a phone has a tab for them") }
+        see("Picked for today"); tap("Playlists"); see("Played lately"); picture("playlists-page")
+    }
+
     func testUnsavedStaysInSight() {
         launch("-open", "describe", "-do", "compose:Something slow;written;field;compose:Something for cooking;written;go")
         see("Not saved, kept in Playlists", 30); picture("unsaved-left")
@@ -246,7 +267,7 @@ import XCTest
         if isPad { app.staticTexts["Home"].firstMatch.tap() } else { app.buttons["Home"].firstMatch.tap(); see("Warm, unhurried songs"); app.buttons["Home"].firstMatch.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["unsaved-card"].firstMatch.waitForExistence(timeout: 5)); see("Not saved yet"); picture("unsaved-home")
         tap("1 more not saved")
-        see("Your playlists"); picture("unsaved-playlists")
+        see("More playlists"); picture("unsaved-playlists")
         let rows = app.buttons.matching(identifier: "unsaved"); XCTAssertEqual(rows.count, 2)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save Slow'")).firstMatch.tap(); see("Saved to your playlists"); picture("unsaved-saved")
         XCTAssertEqual(rows.count, 1)
@@ -344,7 +365,7 @@ import XCTest
     func testNewPlaylist() throws {
         launch("-open", "home")
         if isPad { throw XCTSkip("the iPad names it on a page of its own") }
-        see("Picked for today"); tap("Playlists"); see("Favorites"); see("Sunday Morning"); picture("playlists")
+        see("Picked for today"); tap("Playlists"); see("Played lately"); see("Favorites"); see("Sunday Morning"); picture("playlists")
         // The plus offers both ways to begin one.
         tap("New Playlist"); XCTAssertTrue(app.buttons["Describe a Playlist"].waitForExistence(timeout: 4)); app.collectionViews.buttons["New Playlist"].firstMatch.tap()
         let f = app.textFields["Name this playlist"]; XCTAssertTrue(f.waitForExistence(timeout: 5)); keyboard(); f.typeText("Rainy Trams"); tap("Make Playlist")

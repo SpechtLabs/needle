@@ -39,6 +39,12 @@ enum Staging {
             let coast = m.catalogue.albums.flatMap { a in a.songs.enumerated().filter { $0.offset % 5 == 1 }.map(\.element) }
             let drive = fill(m, "Drive to the Coast", coast)
             for n in ["Winter timetable", "Night Ferry", "Hedgerow", "Paper Boats"] { if let a = m.catalogue.albums.first(where: { $0.name.lowercased().hasPrefix(n.lowercased()) }) { await m.play(a) } }
+            if value("situation") == "many" {
+                for (i, n) in ["Slow Dinner", "Kitchen, Loud", "Night Shift", "Running, Badly", "Rain on the Roof", "First Warm Day", "Long Way Home"].enumerated() {
+                    let p = m.makePlaylist(n, coast.indices.filter { $0 % 7 == i }.map { coast[$0] })
+                    if i < 3 { await m.play(QueueSource(.playlist, id: p.id, title: n), m.songs(p)) }
+                }
+            }
             if let p = m.playlists.first(where: { $0.name.hasPrefix("Sunday") }) { await m.play(QueueSource(.playlist, id: p.id, title: p.name), m.songs(p)) }
             await m.play(QueueSource(.playlist, id: drive.id, title: drive.name), coast, at: coast.firstIndex { $0.title == "Salt Year" } ?? 6)
             await wait { m.now.phase == .playing }

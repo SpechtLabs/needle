@@ -66,6 +66,14 @@ Deleting a whole playlist can't be undone. It goes from the server and from your
 
 The song that plays and the ones you queued can become a playlist. Open **Queue** and choose **Save as Playlist…** on a Mac, or **Save…** on an iPhone or iPad.
 
+## Find a playlist again
+
+**Playlists** starts with the four you played last. Tap one to open it, or press its play button to put it on. On an iPhone, swipe sideways for the third and fourth. Below them is **Favorites**, with every song you gave a heart.
+
+The rest follows by name. The menu beside **More playlists** sorts them by when you played or changed them instead, and needle remembers your choice on that device.
+
+On a Mac or iPad, click **Playlists** in the sidebar to get there. Apple TV has [a list of its own](../devices/apple-tv.md).
+
 ## Playlists needle doesn't show or change
 
 needle shows the playlists of the account you're signed in with. Navidrome also hands out what others share, and everybody's playlists if your account is an admin. needle leaves those out.

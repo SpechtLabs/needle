@@ -35,7 +35,7 @@ struct Sidebar: View {
                     }
                 }
             }
-            Section("Playlists") {
+            Section {
                 ForEach(model.playlists) { p in
                     HStack {
                         Text(p.name).lineLimit(type.isAccessibilitySize ? 2 : 1)
@@ -49,6 +49,10 @@ struct Sidebar: View {
                 }
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
                 if model.composer.isPossible { Label("Describe a Playlist", systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1).foregroundStyle(.secondary).tag(Page.describe) }
+            } header: {
+                // The page with all of them.
+                Button { Self.go(place, .playlists) } label: { HStack(spacing: 4) { Text("Playlists"); Image(systemName: "chevron.right").font(.caption2.weight(.bold)).opacity(0.6); Spacer(minLength: 0) }.contentShape(.rect) }
+                    .buttonStyle(.plain).foregroundStyle(place.page == .playlists ? .primary : .secondary).help("All playlists")
             }
         }
         .tint(.gray).foregroundStyle(.primary)
