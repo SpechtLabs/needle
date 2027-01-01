@@ -1,0 +1,74 @@
+import Foundation
+
+/// What needle's server does with a description, in small and without a model: it takes songs by words and by chance, and
+/// says so at about the speed a model would.
+final class MockCompose: @unchecked Sendable {
+    typealias JSON = [String: Any]
+    /// Seconds before the first word, and between two songs.
+    let wait: Double, pause: Double
+    private let lock = NSLock()
+    private var asked: [JSON] = [], code: String?
+    init(wait: Double, pause: Double) { self.wait = wait; self.pause = pause }
+
+    var trouble: String? { get { lock.withLock { code } } set { lock.withLock { code = newValue } } }
+    var questions: [JSON] { lock.withLock { asked } }
+
+    func answer(_ q: HTTPRequest) -> HTTPResponse {
+        guard let ask = (try? JSONSerialization.jsonObject(with: q.body)) as? JSON, q.headers["x-needle"] != nil else { return HTTPResponse(status: 400) }
+        lock.withLock { asked.append(ask) }
+        let lines = trouble.map { [("error", ["code": $0])] } ?? Self.write(ask), (stream, out) = AsyncStream<Data>.makeStream(), (wait, pause) = (wait, pause)
+        let t = Task {
+            out.yield(Data(": reading\n\n".utf8))
+            try? await Task.sleep(for: .seconds(wait))
+            for (name, v) in lines {
+                if Task.isCancelled { break }
+                out.yield(Data("event: \(name)\ndata: ".utf8) + ((try? JSONSerialization.data(withJSONObject: v)) ?? Data()) + Data("\n\n".utf8))
+                try? await Task.sleep(for: .seconds(pause))
+            }
+            out.finish()
+        }
+        var r = HTTPResponse(type: "text/event-stream"); r.ranges = false; r.stream = stream
+        r.onClose = { t.cancel() }
+        return r
+    }
+
+    private static func write(_ q: JSON) -> [(String, JSON)] {
+        let wish = (q["wish"] as? String ?? "").lowercased(), list = q["list"] as? [String] ?? []
+        struct Known { var id: String, title: String, artist: String, text: String }
+        let all = (q["albums"] as? [JSON] ?? []).flatMap { a in
+            (a["songs"] as? [JSON] ?? []).map { s in
+                let by = s["artist"] as? String ?? "", title = s["title"] as? String ?? ""
+                return Known(id: s["id"] as? String ?? "", title: title, artist: by.isEmpty ? a["artist"] as? String ?? "" : by, text: "\(title) \(a["name"] ?? "") \(a["genre"] ?? "")".lowercased())
+            }
+        }
+        let words = wish.split { !$0.isLetter }.filter { $0.count > 3 }
+        var rest = all.enumerated().filter { !list.contains($0.element.id) }.map { i, s in (s, Double(words.count { s.text.contains($0) }) + Double((i * 7919 + wish.count * 31) % 101) / 101) }.sorted { $0.1 > $1.1 }.map(\.0)
+        // Nobody twice in a row.
+        func take(_ n: Int) -> [Known] { var out: [Known] = []; while out.count < n, !rest.isEmpty { out.append(rest.remove(at: rest.firstIndex { $0.artist != out.last?.artist } ?? 0)) }; return out }
+        if q["mode"] as? String == "suggest" { return take(q["count"] as? Int ?? 10).map { ("add", ["id": $0.id, "why": "the same quiet room"]) } + [("done", [:])] }
+        if wish.contains("nothing at all") { return [("done", [:])] }
+        if list.isEmpty {
+            return [("understood", ["text": "Warm, unhurried songs with real instruments, and nothing that shouts."]), ("name", ["text": "Slow Afternoon"])]
+                + take(18).map { ("add", ["id": $0.id]) } + (wish.contains("harp") ? [("lacks", ["text": "There's hardly any harp in your library, so a few neighbours fill in."])] : []) + [("done", [:])]
+        }
+        let named = rest.filter { wish.contains($0.title.lowercased()) }.prefix(3)
+        if !named.isEmpty { return named.map { ("add", ["id": $0.id, "after": list[min(list.count - 1, 2)]]) } + [("done", [:])] }
+        let out = list.enumerated().filter { $0.offset % 5 == 2 }.prefix(4).map(\.element)
+        return zip(out, take(out.count)).flatMap { old, new in [("add", ["id": new.id, "after": old]), ("remove", ["id": old])] as [(String, JSON)] } + [("done", [:])]
+    }
+}
+
+extension MockNavidrome {
+    /// A server that can ask a model. Without it, it knows nothing about descriptions.
+    public func setModel(_ on: Bool, wait: Double = 0, pause: Double = 0) { state.with { $0.compose = on ? MockCompose(wait: wait, pause: pause) : nil } }
+    /// What goes wrong: "budget", "away" and the like.
+    public func setModelTrouble(_ code: String?) { state.with { $0.compose }?.trouble = code }
+    /// What was asked so far, as it came over the line.
+    public var questions: [Data] { (state.with { $0.compose }?.questions ?? []).compactMap { try? JSONSerialization.data(withJSONObject: $0) } }
+
+    func compose(_ q: HTTPRequest) -> HTTPResponse? {
+        guard let c = state.with({ $0.compose }) else { return nil }
+        if q.path.hasSuffix("/session") { return HTTPResponse(type: "application/json", body: Data(#"{"user":"","compose":true}"#.utf8)) }
+        return q.path.hasSuffix("/compose") && q.method == "POST" ? c.answer(q) : nil
+    }
+}

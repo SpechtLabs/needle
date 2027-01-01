@@ -78,6 +78,22 @@ public struct PlayQueue: Sendable, Equatable {
         if current == nil { self = old }
     }
 
+    /// What was put on has changed meanwhile, as a playlist that's still being written does. The song that plays goes on.
+    mutating func follow(_ s: QueueSource, _ songs: [SongRef]) {
+        source = s
+        func place(_ e: Entry?) -> Int? { e.flatMap { e in e.isAdded ? nil : songs.firstIndex { $0.id == e.songID } } }
+        let here = place(current) ?? played.compactMap(place).max() ?? -1
+        let old = Dictionary(rest.map { ($0.songID, $0) }) { a, _ in a }, done = Set((played + (current.map { [$0] } ?? [])).filter { !$0.isAdded }.map(\.songID))
+        let all = songs.enumerated().filter { isShuffled ? !done.contains($0.element.id) : $0.offset > here }.map { i, s in
+            var e = old[s.id] ?? Entry(item: QueueItem(s), isAdded: false, order: i); e.order = i; return e
+        }
+        guard isShuffled else { rest = all; return }
+        // What was shuffled stays in its order, and what's new comes in anywhere.
+        let now = Dictionary(all.map { ($0.songID, $0) }) { a, _ in a }
+        rest = rest.compactMap { now[$0.songID] }
+        for e in all where old[e.songID] == nil { rest.insert(e, at: Int.random(in: 0...rest.count)) }
+    }
+
     // MARK: Adding by hand
 
 

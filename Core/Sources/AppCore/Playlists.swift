@@ -29,6 +29,11 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
         server = new
     }
 
+    static func moved(_ songs: [String], _ places: IndexSet, to index: Int) -> [String] {
+        let all = Array(songs.enumerated())
+        return (all.filter { $0.offset < index && !places.contains($0.offset) } + all.filter { places.contains($0.offset) } + all.filter { $0.offset >= index && !places.contains($0.offset) }).map(\.element)
+    }
+
     /// Two devices changed the same playlist. The order is ours; songs they added come in behind the song they put them
     /// behind, songs they removed go.
     static func merge(base: [String], mine: [String], theirs: [String]) -> [String] {
@@ -78,8 +83,7 @@ extension AppModel {
     /// Moves songs in front of the one at `index`, counted before the move.
     public func moveSongs(at places: IndexSet, to index: Int, in id: String) {
         changePlaylist(id, "Move") { p in
-            let all = Array(p.songIDs.enumerated())
-            p.songIDs = (all.filter { $0.offset < index && !places.contains($0.offset) } + all.filter { places.contains($0.offset) } + all.filter { $0.offset >= index && !places.contains($0.offset) }).map(\.element)
+            p.songIDs = SavedPlaylist.moved(p.songIDs, places, to: index)
         }
     }
     /// The song that plays and the ones added by hand, in that order.

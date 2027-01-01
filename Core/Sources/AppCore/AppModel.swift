@@ -88,6 +88,8 @@ import Storage
     /// Songs a model suggests for the open playlist, or what became of asking.
     public internal(set) var suggesting: Suggesting?
     @ObservationIgnored var suggestionRun: UUID?
+    /// Playlists from a description, by a model the server asks.
+    public let composer: Composer
     /// What can be taken back, the last change at the end.
     public internal(set) var steps: [Step] = []
     /// All of them, also deleted ones the server hasn't heard of yet.
@@ -179,7 +181,7 @@ import Storage
         source = Source(); shared = Shared(s.quality)
         catalogues = try CatalogueStore(folder: folder); covers = try CoverStore(folder: folder.appending(path: "covers"))
         device = wantsSystem ? OutputDevice() : nil
-        sound = output
+        sound = output; composer = Composer(folder: folder)
         #if os(macOS)
         output.volume = Self.gain(s.volume)
         #endif
@@ -187,6 +189,7 @@ import Storage
         store = music
         let shared = shared
         player = Player(store: music, output: output, policy: .init(quality: { shared.quality }, network: { network.state }))
+        composer.model = self
         link.onNews = { [weak self] in self?.heard($0) }; link.onBeat = { [weak self] in self?.tell() }
         if wantsSystem { system = SystemPlayer(self); report = SystemReport(read: { [weak self] in self?.forSystem }) { [weak self] in self?.system?.show($0) } }
     }
@@ -227,7 +230,7 @@ import Storage
         if isOther {
             // What's on its way still belongs to the old one.
             controlHere(); devices = []; client = nil; syncing?.cancel(); await syncing?.value; syncingMarks?.cancel(); await syncingMarks?.value
-            await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; heard = nil; readAt = nil; await heardFile.save(nil); await picksFile.save(nil); sounds = nil; await soundsFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
+            composer.forget(); await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; heard = nil; readAt = nil; await heardFile.save(nil); await picksFile.save(nil); sounds = nil; await soundsFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
         }
         await connect(secret: secret)
         return nil
@@ -290,6 +293,7 @@ import Storage
             looked = .now
             if isQuiet, wasConnected, connection == .connected {
                 if new != nil || lists != allPlaylists || loved != hearts { await loadByItself() }
+                Task { await composer.look() }
                 await pick()
                 return
             }
@@ -308,6 +312,7 @@ import Storage
             }
         }
         isOffline = network.state.kind == .none
+        Task { await composer.look() }
         await pick()
     }
 
@@ -467,6 +472,8 @@ import Storage
         await player.play(queue.items, at: queue.index, from: seconds, request: mine)
     }
     private func arrange() async { if far != nil { arrangeThere() } else { await arrangeHere() } }
+    /// What was put on is a list that has changed since.
+    func follow(_ songs: [String], as source: QueueSource) async { queue.follow(source, songs.compactMap { catalogue.song($0)?.ref }); await arrange() }
     func arrangeHere() async { if preview == nil { await player.arrange(ownQueue.items) } }
     /// The player's news are on their way. Whoever asked for something gets them with the answer.
     func settle() async { received(await player.snapshot) }
@@ -551,12 +558,15 @@ import Storage
         enum What: Sendable {
             case queue(PlayQueue, position: Double, wasPlaying: Bool, isPlay: Bool)
             case playlist(String, before: Songs, after: Songs)
+            case draft(Draft)
         }
         struct Songs: Sendable, Equatable { var name: String, ids: [String] }
         public let name: String
         let what: What
         var isQueue: Bool { if case .queue = what { true } else { false } }
+        var isDraft: Bool { if case .draft = what { true } else { false } }
     }
+    func step(_ name: String, draft: Draft) { steps.append(Step(name: name, what: .draft(draft))); if steps.count > 50 { steps.removeFirst() } }
     private func step(_ name: String, isPlay: Bool = false, _ old: PlayQueue? = nil) {
         let q = old ?? queue, interrupted = far == nil ? interrupted : nil
         steps.append(Step(name: name, what: .queue(q, position: interrupted?.position ?? position(), wasPlaying: interrupted?.wasPlaying ?? isPlaying, isPlay: isPlay)))
@@ -568,6 +578,7 @@ import Storage
         guard let s = steps.popLast() else { return }
         switch s.what {
         case .playlist(let id, let before, let after): restore(id, before, after)
+        case .draft(let d): composer.bringBack(d)
         case .queue(let old, let position, let wasPlaying, let isPlay):
             guard isPlay || old.isEmpty else { queue.bringBack(old); return await arrange() }
             queue = old
@@ -786,7 +797,7 @@ import Storage
         await sessionFile.save(Session(queue: ownQueue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
         // What just changed may still be on its way to the files.
         await playlistsFile.save(allPlaylists); await recentFile.save(recent); await historyFile.save(history); await heartsFile.save(hearts); await outboxFile.save(outbox)
-        await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await soundsFile.flush(); await heardFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await composer.flush(); await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await soundsFile.flush(); await heardFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }
 

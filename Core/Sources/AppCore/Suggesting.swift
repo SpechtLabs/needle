@@ -5,21 +5,14 @@ import Suggestions
 extension AppModel {
     public enum Suggesting: Equatable, Sendable { case looking, found([Suggestion]), failed(String) }
 
-    public var canSuggest: Bool { settings.suggestions.kind != .off }
-
-    /// The key stays in the keychain; the settings file never sees it.
-    public func setSuggestionKey(_ key: String) { secrets.set(key.isEmpty ? nil : key, for: settings.suggestions.place) }
-    public var hasSuggestionKey: Bool { secrets.secret(for: settings.suggestions.place) != nil }
+    /// The server's model comes first: it sees the whole library.
+    public var canSuggest: Bool { composer.isPossible || settings.suggestions.kind == .apple }
 
     /// Asks for songs that fit a playlist. Adds nothing by itself.
     public func suggest(for playlist: String, wish: String = "") async {
         guard let p = playlists.first(where: { $0.id == playlist }) else { return }
-        let s = settings.suggestions, who: any Suggester
-        switch s.kind {
-        case .off: return
-        case .apple: who = AppleModel()
-        case .address: who = MessagesModel(address: s.address, key: secrets.secret(for: s.place) ?? "", model: s.model)
-        }
+        guard canSuggest else { return }
+        let who = composer.suggester ?? AppleModel()
         let run = UUID()
         suggestionRun = run; suggesting = .looking
         let result: Suggesting?
@@ -31,7 +24,7 @@ extension AppModel {
         if suggestionRun == run { suggesting = result }
     }
     /// The library without what somebody never wants to have suggested.
-    private var suggestible: [Album] {
+    var suggestible: [Album] {
         catalogue.albums.compactMap { a in
             var b = a; b.songs = a.songs.filter { !isNeverSuggested($0) }
             return b.songs.isEmpty ? nil : b

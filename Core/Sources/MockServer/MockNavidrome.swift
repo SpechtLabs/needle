@@ -35,6 +35,7 @@ public final class MockNavidrome: Sendable {
         var overrides: [String: HTTPResponse] = [:]
         var writes = MockWrites()
         var live: MockLive?
+        var compose: MockCompose?
     }
 
     let library: MockLibrary
@@ -101,7 +102,7 @@ public final class MockNavidrome: Sendable {
     // MARK: Routing
 
     private func answer(_ q: HTTPRequest) async -> HTTPResponse {
-        if let r = live(q) { return r }
+        if let r = live(q) ?? compose(q) { return r }
         var endpoint = q.path.split(separator: "/").last.map(String.init) ?? ""
         if endpoint.hasSuffix(".view") { endpoint.removeLast(5) }
         let request = Request(method: q.method, path: q.path, endpoint: endpoint, items: q.items, headers: q.headers)

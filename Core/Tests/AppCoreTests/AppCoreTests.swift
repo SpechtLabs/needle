@@ -435,19 +435,9 @@ private extension AppModel {
     @Test func suggestionsAreOffUntilSomebodyChooses() async throws {
         let b = try await Bench(), m = try await b.signedIn(), p = m.makePlaylist("Late", [m.catalogue.albums[0].songs[0]])
         await m.suggest(for: p.id); #expect(m.suggesting == nil && !m.canSuggest)
-        let server = try HTTPServer { r in
-            r.headers["x-api-key"] == "secret-1" ? HTTPResponse(type: "application/json", body: Data(#"{"content":[{"type":"text","text":"{\"songs\":[{\"song\":20,\"reason\":\"calm\"}]}"}],"stop_reason":"end_turn"}"#.utf8)) : HTTPResponse(status: 401)
-        }
-        let address = try await server.start()
-        m.change { $0.suggestions.kind = .address; $0.suggestions.address = address }
-        await m.suggest(for: p.id); #expect(m.suggesting == .failed("The key wasn't accepted."))
-        m.setSuggestionKey("secret-1")
-        await m.suggest(for: p.id)
-        guard case .found(let f) = m.suggesting else { Issue.record("Nothing found"); return }
-        #expect(f.map(\.reason) == ["calm"] && m.playlists.first { $0.id == p.id }?.songIDs.count == 1)
-        m.endSuggesting(); #expect(m.suggesting == nil)
-        await m.flush()
-        #expect(!(try String(contentsOf: b.folder.appending(path: "settings.json"), encoding: .utf8)).contains("secret-1"))
+        // Settings of a version that could ask an address of its own.
+        let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"volume":0.5,"suggestions":{"kind":"address","address":"http://127.0.0.1","model":"m"}}"#.utf8))
+        #expect(old.suggestions.kind == .off && old.volume == 0.5)
         m.stop()
     }
 

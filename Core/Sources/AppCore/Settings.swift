@@ -59,13 +59,11 @@ public struct Keychain: SecretStore {
     }
 }
 
-/// Who suggests songs for a playlist. Nobody, until somebody chooses: with an address, titles leave the device.
+/// Who suggests songs for a playlist where the server has no model for it. Nobody, until somebody chooses.
 public struct SuggestionSource: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable { case off, apple, address }
-    public var kind = Kind.off, address = MessagesModel.claude, model = "claude-opus-5-6"
+    public enum Kind: String, Codable, Sendable { case off, apple }
+    public var kind = Kind.off
     public init() {}
-    /// Where the key lies in the keychain.
-    var place: Server { Server(address: address, signIn: .apiKey, user: "suggestions") }
 }
 
 public struct Settings: Codable, Sendable, Equatable {
