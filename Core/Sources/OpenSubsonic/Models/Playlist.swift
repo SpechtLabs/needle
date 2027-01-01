@@ -15,6 +15,9 @@ public struct Playlist: Sendable, Codable, Hashable, Identifiable {
     /// Empty in lists; `playlist(id:)` fills it.
     public var songs: [Song]
 
+    /// Navidrome lists what others share, and everybody's playlists to an admin. Without an owner or a user nobody can tell.
+    public func belongs(to user: String) -> Bool { user.isEmpty || owner.map { $0.isEmpty || $0.lowercased() == user.lowercased() } ?? true }
+
     enum CodingKeys: String, CodingKey {
         case id, name, comment, owner, isPublic = "public", isReadOnly = "readonly", songCount, duration, created, changed, coverArt, songs = "entry"
     }

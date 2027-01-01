@@ -97,6 +97,8 @@ public final class MockNavidrome: Sendable {
     public var scrobbles: [Scrobble] { state.with { $0.writes.scrobbles } }
     public var playbackReports: [PlaybackReport] { state.with { $0.writes.reports } }
     public var playlists: [Playlist] { state.with { $0.writes.playlists } }
+    /// Whose playlist it is. Everybody's are listed, as Navidrome does for an admin.
+    public func setOwner(_ owner: String, ofPlaylist name: String) { state.with { s in for i in s.writes.playlists.indices where s.writes.playlists[i].name == name { s.writes.playlists[i].owner = owner } } }
     public var playQueue: PlayQueue? { state.with { $0.writes.queue } }
 
     // MARK: Routing
@@ -115,6 +117,11 @@ public final class MockNavidrome: Sendable {
             response = override
         } else if q.path.contains("/api/") || q.path.hasSuffix("/auth/login") {
             response = own(request, body: q.body, knobs: knobs)
+        } else if q.path.hasSuffix("/app/"), case .proxy = signIn {
+            // Navidrome's page tells its own script who the proxy signed in.
+            let settings = String(decoding: try! JSONSerialization.data(withJSONObject: ["version": "mock", "auth": ["username": "demo", "name": "Demo \"D\"", "isAdmin": true]]), as: UTF8.self)
+            response = HTTPResponse(status: 200, type: "text/html", body: Data("<script>window.__APP_CONFIG__ = \(String(decoding: try! JSONEncoder().encode(settings), as: UTF8.self))</script>".utf8))
+            response.ranges = false
         } else if !q.path.contains("/rest/") {
             response = HTTPResponse(status: 404, type: "text/plain", body: Data("404 page not found\n".utf8))
             response.ranges = false

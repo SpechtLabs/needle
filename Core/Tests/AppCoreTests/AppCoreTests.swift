@@ -478,6 +478,33 @@ private extension AppModel {
         again.stop()
     }
 
+    @Test func playlistsOfOthersStayOut() async throws {
+        let b = try await Bench(), m = try await b.signedIn(), songs = m.catalogue.albums[0].songs
+        let p = m.makePlaylist("Theirs", [songs[0]]), q = m.makePlaylist("Mine", [songs[1]])
+        let theirs = QueueSource(.playlist, id: p.id, title: "")
+        #expect(await soon { m.playlists.allSatisfy { !$0.isWaiting } })
+        m.note(theirs); await m.keep(theirs)
+        // One that an earlier version took in, changed here and not sent yet.
+        b.mock.setReachable(false); await m.refresh()
+        m.add([songs[2]], to: p.id)
+        b.mock.setOwner("other", ofPlaylist: "Theirs"); b.mock.setOwner("Demo", ofPlaylist: "Mine")
+        b.mock.setReachable(true); await m.refresh()
+        #expect(!m.playlists.contains { $0.name == "Theirs" } && m.playlists.contains { $0.id == q.id } && m.kept.isEmpty && !m.recent.contains(theirs))
+        #expect(b.mock.playlists.filter { $0.name == "Theirs" }.map(\.songIDs) == [[songs[0].id]], "it stays on the server as it was")
+        await m.refresh(); #expect(!m.playlists.contains { $0.name == "Theirs" })
+        await m.flush(); m.stop()
+        let again = try await b.open(); #expect(!again.playlists.contains { $0.name == "Theirs" }); again.stop()
+    }
+
+    @Test func playlistsOfOthersStayOutBehindAProxy() async throws {
+        let mock = MockNavidrome(catalogue: .shortSongs, signIn: .proxy), address = try await mock.start(), all = mock.playlists
+        mock.setOwner("other", ofPlaylist: all[0].name)
+        let m = try AppModel(folder: FileManager.default.temporaryDirectory.appending(path: "needle-test-\(UUID().uuidString)"), output: SilentOutput(speed: 20), network: NetworkWatch(monitored: false), secrets: NoSecrets(), system: false, access: .personal)
+        await m.start(); #expect(await m.use(Server(address: address), secret: nil) == nil)
+        #expect(all.count > 1 && Set(m.playlists.map(\.name)) == Set(all.dropFirst().map(\.name)))
+        m.stop()
+    }
+
     @Test func twoDevicesChangeOnePlaylist() async throws {
         let b = try await Bench(), phone = try await b.signedIn(), songs = phone.catalogue.albums[0].songs.map(\.id)
         let id = phone.makePlaylist("Both").id; phone.changePlaylist(id) { $0.songIDs = Array(songs[0..<3]) }

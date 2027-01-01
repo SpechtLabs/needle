@@ -59,6 +59,24 @@ extension Client {
         return !h.isEmpty && !h.contains(".") || [".local", ".lan", ".internal", ".home.arpa", ".ts.net"].contains { h.hasSuffix($0) }
     }
 
+    /// The name of the account. Behind a proxy that signs people in only Navidrome's own page says it. Nil when the server answers
+    /// and doesn't tell; one that can't be reached throws.
+    public func accountName() async throws -> String? {
+        if case .password(let user, _) = credentials, !user.isEmpty { return user }
+        guard case .none = credentials else { return nil }
+        do { return Self.accountName(inPage: String(decoding: try await send(URLRequest(url: server.appending(path: "app/", directoryHint: .isDirectory))), as: UTF8.self)) }
+        catch let e as ClientError where [.notFound, .notSubsonic, .signedOut, .notAllowed].contains(e) { return nil }
+    }
+
+    /// The page carries its settings as JSON inside of a string. There's a token next to the name, and that's left alone.
+    static func accountName(inPage page: String) -> String? {
+        struct Settings: Decodable { struct Auth: Decodable { var username: String? }; var auth: Auth? }
+        guard let m = page.firstMatch(of: /__APP_CONFIG__\s*=\s*("(?:[^"\\]|\\.)*")/),
+              let text = try? JSONDecoder().decode(String.self, from: Data(m.1.utf8)),
+              let name = try? JSONDecoder().decode(Settings.self, from: Data(text.utf8)).auth?.username, !name.isEmpty else { return nil }
+        return name
+    }
+
     private func own<T: Decodable>(_ path: String, _ items: KeyValuePairs<String, String>) async throws -> T {
         guard mayUseOwn, !isOwnClosed else { throw ClientError.notAllowed }
         var parts = URLComponents(url: server.appending(path: "api/\(path)"), resolvingAgainstBaseURL: true)!

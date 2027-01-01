@@ -9,7 +9,7 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     public var name: String, songIDs: [String]
     /// A sentence about it, which the server keeps with it.
     public var comment: String?
-    /// Somebody else's, or one the server fills by rules.
+    /// One the server fills by rules, or doesn't let this account change.
     public internal(set) var isReadOnly = false
     /// What the server had when it was last asked. Nothing for one that isn't there yet.
     var server: Version?
@@ -153,7 +153,11 @@ extension AppModel {
 
     private func exchange(_ client: Client) async throws {
         let writes = client.access != .readOnly
-        let listed = try await client.playlists()
+        // Asked before the playlists: without the name, other people's would come in.
+        if account == nil { account = try await client.accountName() ?? "" }
+        let user = account ?? "", all = try await client.playlists()
+        let listed = all.filter { $0.belongs(to: user) }
+        await leave(Set(all.filter { !$0.belongs(to: user) }.map(\.id)))
         let known = Set(allPlaylists.compactMap(\.server?.id))
         for p in allPlaylists {
             do {
@@ -179,6 +183,15 @@ extension AppModel {
         for l in listed where !taken.contains(l.id) {
             let v = Self.version(try await client.playlist(id: l.id))
             allPlaylists.append(SavedPlaylist(id: l.id, name: v.name, songIDs: v.songIDs, comment: v.comment, isReadOnly: l.isReadOnly, server: v))
+        }
+    }
+
+    /// Other people's playlists, which earlier versions showed. They only go from this device, with whatever was changed here.
+    private func leave(_ others: Set<String>) async {
+        for p in allPlaylists where p.server.map({ others.contains($0.id) }) ?? false {
+            allPlaylists.removeAll { $0.id == p.id }; forget(p.id)
+            steps.removeAll { if case .playlist(p.id, _, _) = $0.what { true } else { false } }
+            await release(QueueSource(.playlist, id: p.id, title: p.name))
         }
     }
 

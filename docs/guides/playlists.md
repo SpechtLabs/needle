@@ -66,9 +66,11 @@ Deleting a whole playlist can't be undone. It goes from the server and from your
 
 The song that plays and the ones you queued can become a playlist. Open **Queue** and choose **Save as Playlist…** on a Mac, or **Save…** on an iPhone or iPad.
 
-## Playlists that belong to somebody else
+## Playlists needle doesn't show or change
 
-You can play a playlist that another user of your server shares, and one that Navidrome fills by rules. needle says **Can't be changed here** on those, and leaves them alone.
+needle shows the playlists of the account you're signed in with. Navidrome also hands out what others share, and everybody's playlists if your account is an admin. needle leaves those out.
+
+Playlists that Navidrome fills by rules are there to play. They say **Can't be changed here**.
 
 ## Describe a playlist
 

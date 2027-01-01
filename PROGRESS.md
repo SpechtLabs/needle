@@ -6,6 +6,11 @@ Since 2027-01-01 what isn't saved is found again on Home, above the playlists, i
 
 Not tried: speaking into the real remote, since the simulator takes typed words only, and whether German is understood while the Apple TV's language is English. The text entry says "Hold to dictate in English" on an English system.
 
+
+## Playlists of other accounts stay out
+
+Navidrome lists everybody's playlists to an admin, and what others made public to everyone. Both players now show only the signed-in account's own. Copies from earlier versions go from the device, with their downloads and anything changed in them, and nothing is sent to the server. Behind a proxy the apps read the account's name from Navidrome's page. Checked with the mock in core tests and a browser check. Untested: the real server behind its proxy, and sign-in with an API key, where the server doesn't tell the name and nothing is left out.
+
 ## Works
 
 Everything below is in `Core/`, a Swift package without third-party code. `mise run test` runs its tests in about 20 seconds; the package also builds for the iOS simulator.

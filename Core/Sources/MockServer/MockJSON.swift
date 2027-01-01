@@ -111,7 +111,7 @@ extension MockNavidrome {
         let found = playlist.songIDs.compactMap(library.song)
         var j: [String: Any] = [
             "id": playlist.id, "name": playlist.name, "songCount": found.count, "duration": Int(found.reduce(0) { $0 + $1.duration }),
-            "owner": "demo", "created": Self.time(playlist.created), "changed": Self.time(playlist.changed),
+            "owner": playlist.owner, "created": Self.time(playlist.created), "changed": Self.time(playlist.changed),
             "coverArt": "pl-\(playlist.id)", "readonly": false,
         ]
         if !playlist.comment.isEmpty { j["comment"] = playlist.comment }

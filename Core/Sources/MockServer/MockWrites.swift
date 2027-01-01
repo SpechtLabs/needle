@@ -24,6 +24,7 @@ extension MockNavidrome {
         public var songIDs: [String]
         public var created: Date
         public var changed: Date
+        public var owner = "demo"
     }
 
     public struct PlayQueue: Sendable, Hashable {

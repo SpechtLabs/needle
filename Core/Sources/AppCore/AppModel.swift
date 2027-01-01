@@ -43,6 +43,8 @@ import Storage
     public internal(set) var notice: Notice?
     @ObservationIgnored var talk = Talk()
     @ObservationIgnored let link: Link
+    /// Who's signed in on the server. Empty when it doesn't say.
+    @ObservationIgnored var account: String?
     @ObservationIgnored var liveHeader: String?
     /// Playlists and albums that were put on, last one first.
     public private(set) var recent: [QueueSource] = []
@@ -242,7 +244,7 @@ import Storage
     public func connect(secret: String? = nil) async {
         guard let s = settings.server else { connection = .noServer; return }
         let c = Client(server: s.address, credentials: s.credentials(secret ?? (s.signIn == .none ? nil : secrets.secret(for: s))), access: access)
-        client = c; source.set(c)
+        client = c; source.set(c); account = nil
         // One token for as long as needle runs. The server remembers that it fits.
         liveHeader = s.credentials(secret ?? (s.signIn == .none ? nil : secrets.secret(for: s))).header
         if talk.wasActive { linkUp(true) }
