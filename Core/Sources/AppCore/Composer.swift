@@ -9,9 +9,11 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     /// One thing somebody asked for, and what came of it. `understood` and `lacks` are the model's words about a change.
     public struct Turn: Codable, Sendable, Equatable {
         public var wish: String, added: [String] = [], gone: [String] = [], isStopped = false, understood = "", lacks = ""
+        /// The songs that stayed stand in another order.
+        public var isMoved: Bool?
         var size: Int { added.count + gone.count }
-        /// "4 added, 6 taken out", and the numbers stay with their words where the line breaks.
-        public var sentence: String { [added.isEmpty ? nil : "\(added.count)\u{A0}added", gone.isEmpty ? nil : "\(gone.count)\u{A0}taken\u{A0}out"].compactMap(\.self).joined(separator: ", ") }
+        /// "4 added, 6 taken out, in another order", and the numbers stay with their words where the line breaks.
+        public var sentence: String { added.isEmpty && gone.isEmpty && isMoved == true ? "The same songs in another order" : [added.isEmpty ? nil : "\(added.count)\u{A0}added", gone.isEmpty ? nil : "\(gone.count)\u{A0}taken\u{A0}out", isMoved == true ? "in another order" : nil].compactMap(\.self).joined(separator: ", ") }
     }
     /// Why the last wish came to nothing, or to less. `did` says whether songs came or went before that: then they're kept.
     public struct Trouble: Codable, Sendable, Equatable { public var kind: ComposeEvent.Trouble, wish: String, lacks = "", did = false }
@@ -210,11 +212,11 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         end()
         if wasLeaving { edit(r.draft) { $0.songIDs = [] } }
         guard let d = draft(r.draft), let t = d.turns.last else { return }
-        let came = t.size != r.began, did = came || (r.goesOn && r.began > 0), lacks = r.isFirst ? d.lacks : t.lacks
+        let isMoved = !r.isFirst && Self.isOther(r.was?.songIDs ?? [], d.songIDs), came = t.size != r.began || isMoved, did = came || (r.goesOn && r.began > 0), lacks = r.isFirst ? d.lacks : t.lacks
         let why = (failed ?? (came || isStopped || r.goesOn ? nil : .nothing)).map { Draft.Trouble(kind: $0, wish: t.wish, lacks: lacks, did: did) }
         if did {
-            edit(r.draft) { $0.isOpen = false; $0.trouble = why; if isStopped { $0.turns[$0.turns.count - 1].isStopped = true } }
-            announcement = isStopped ? "Stopped at \(d.songIDs.count) songs." : why != nil ? "" : r.isFirst ? "Done. \(d.songIDs.count) songs. \(d.lacks)" : [t.understood, t.sentence + ".", t.lacks].filter { !$0.isEmpty }.joined(separator: " ")
+            edit(r.draft) { $0.isOpen = false; $0.trouble = why; if isMoved { $0.turns[$0.turns.count - 1].isMoved = true }; if isStopped { $0.turns[$0.turns.count - 1].isStopped = true } }
+            announcement = isStopped ? "Stopped at \(d.songIDs.count) songs." : why != nil ? "" : r.isFirst ? "Done. \(d.songIDs.count) songs. \(d.lacks)" : [t.understood, (draft(r.draft)?.turns.last?.sentence ?? "") + ".", t.lacks].filter { !$0.isEmpty }.joined(separator: " ")
             if let was = r.was { model?.step(r.goesOn ? "Going On" : "Change", draft: was) }
             if r.isNew { wish = "" }
         } else {
@@ -228,6 +230,9 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         onEnd?(Ending(draft: did || !r.isNew ? draft(r.draft) : nil, isChange: !r.isFirst, isStopped: isStopped, trouble: why))
         if failed == .away { Task { await look() } }
     }
+
+    /// The songs in both stand in another order.
+    private static func isOther(_ a: [String], _ b: [String]) -> Bool { let inA = Set(a), inB = Set(b); return a.filter(inB.contains) != b.filter(inA.contains) }
 
     /// Ends it where it is. What has arrived stays.
     public func stop() { finish(nil, isStopped: true) }

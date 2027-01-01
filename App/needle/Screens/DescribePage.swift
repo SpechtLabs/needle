@@ -11,6 +11,7 @@ import SwiftUI
 struct DescribePage: View {
     var id: String?
     @Environment(AppModel.self) private var model
+    @Environment(Place.self) private var place
     var body: some View {
         let c = model.composer, d = c.draft(id)
         Group {
@@ -21,7 +22,7 @@ struct DescribePage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.page)
         // Coming back from another page, a draft is what somebody wants to see.
-        .onDisappear { if let id { if c.asksAgain == id { c.keepDraft() }; c.leave(id) } }
+        .onDisappear { if let id { if c.asksAgain == id { c.keepDraft() }; place.left(id) } }
         .onChange(of: c.announcement) { _, t in if !t.isEmpty { AccessibilityNotification.Announcement(t).post() } }
     }
 }

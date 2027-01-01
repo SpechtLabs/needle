@@ -179,6 +179,13 @@ enum Verb { case add, next, queue, play }
         c.discard(id); swap(.draft(id), for: nil)
         message = Message(text: "Draft discarded", canUndo: true)
     }
+    /// A page of a draft went out of sight. If nothing was done to it, it goes, and no way back leads to it. On a phone
+    /// it may only lie under another page or in another tab.
+    func left(_ id: String) {
+        guard let c = model?.composer, !(isPhone && paths.values.contains { $0.contains(.draft(id)) }) else { return }
+        c.leave(id)
+        if c.draft(id) == nil { back.removeAll { $0 == .draft(id) } }
+    }
     var draft: Draft? { if case .draft(let id) = page, !isNaming { model?.composer.draft(id) } else { nil } }
     /// The draft's own line says what happened.
     var isOnDraft: Bool { draft.map { model?.composer.asksAgain != $0.id } ?? false }

@@ -98,6 +98,16 @@ import Testing
         let fourth = Composer(folder: b.folder); #expect(fourth.wish == "something else" && fourth.drafts.count == 1 && fourth.trouble?.kind == .cut)
     }
 
+    /// Nothing comes and nothing goes, and it's a change all the same.
+    @Test func anotherOrderIsAChange() async throws {
+        let (b, m, c) = try await begin(); defer { b.mock.stop(); m.stop() }
+        let id = try #require(c.compose("slow")); #expect(await soon { !c.isBusy }); let old = try #require(c.draft(id)).songIDs
+        c.change(id, "mix it up"); #expect(await soon { !c.isBusy })
+        let d = try #require(c.draft(id))
+        #expect(d.songIDs == old.reversed() && d.trouble == nil && d.turns.last?.sentence == "The same songs in another order" && d.brought.isEmpty)
+        await m.undo(); #expect(c.draft(id)?.songIDs == old)
+    }
+
     @Test func draftsStandSideBySide() async throws {
         let (b, m, c) = try await begin(); defer { b.mock.stop(); m.stop() }
         var ends: [Composer.Ending] = []; c.onEnd = { ends.append($0) }
