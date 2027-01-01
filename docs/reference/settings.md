@@ -51,15 +51,9 @@ The same section shows how much your downloads take, and how much of the room is
 
 ## Suggestions for playlists
 
-**Ask** is set to **Nobody**. You can choose Apple's model on the device, or **Claude, or a server of your own**; [Get suggestions](../guides/playlists.md#get-suggestions) says what each one gets to see.
+If your server has a model, this says **Your server's model** and there's nothing to choose. Whoever runs the server sets it up, for all devices at once.
 
-The last choice needs three more things:
-
-| Setting | What goes in |
-| ------- | ------------ |
-| Address | Claude's is filled in. Another one has to speak Claude's Messages API |
-| Model | A Claude model is filled in |
-| Key | One from your own account there. Whoever runs it bills you. needle keeps it in the keychain |
+Without one, **Ask** is set to **Nobody**, and you can choose Apple's model on the device. [Get suggestions](../guides/playlists.md#get-suggestions) says what each one gets to see.
 
 ## Never suggested
 

@@ -43,6 +43,7 @@ struct Shell: View {
         case .playlist(let id): if let p = model.playlists.first(where: { $0.id == id }) { PlaylistPage(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
         case .home, .nowPlaying: Measured { HomePage() }
         case .playlists: Measured { PlaylistsPage() }
+        case .describe: DescribePage()
         case .favorites: FavoritesPage()
         case .songs: SongsPage()
         case .albums: AlbumsPage()
@@ -62,6 +63,7 @@ private struct Aside: View {
         switch place.page {
         case _ where place.isNaming: true
         case .search, .upNext: true
+        case .describe: place.isOnDraft
         case .playlist(let id): model.playlists.first { $0.id == id }?.isReadOnly == false
         default: false
         }

@@ -101,39 +101,18 @@ private struct NeverSuggested: View {
 /// Who's asked for songs that fit a playlist. The text says what leaves the device before anything does.
 private struct SuggestionSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var address = ""
-    @State private var name = ""
-    @State private var key = ""
-    @State private var hasKey = false
-
     var body: some View {
-        let s = model.settings.suggestions
+        let kind = model.settings.suggestions.kind, isServer = model.composer.isPossible
         Section {
-            Picker("Ask", selection: Binding { s.kind } set: { k in model.change { $0.suggestions.kind = k } }) {
-                Text("Nobody").tag(SuggestionSource.Kind.off); Text("Apple's model on this \(Say.device)").tag(SuggestionSource.Kind.apple); Text("Claude, or a server of your own").tag(SuggestionSource.Kind.address)
+            if isServer { LabeledContent("Asks", value: "Your server's model") } else {
+                Picker("Ask", selection: Binding { kind } set: { k in model.change { $0.suggestions.kind = k } }) {
+                    Text("Nobody").tag(SuggestionSource.Kind.off); Text("Apple's model on this \(Say.device)").tag(SuggestionSource.Kind.apple)
+                }
             }
-            if s.kind == .address {
-                TextField("Address", text: $address).onSubmit(save).autocorrectionDisabled()
-                TextField("Model", text: $name).onSubmit(save).autocorrectionDisabled()
-                SecureField("Key", text: $key, prompt: Text(hasKey ? "Saved in the keychain" : "None")).onSubmit(save)
-                Button("Save", action: save).disabled(Server.address(from: address) == nil || name.isEmpty || (key.isEmpty && address == s.address.absoluteString && name == s.model))
-            }
-        } header: { Text("Suggestions for playlists") } footer: { Text(note(s.kind)) }
-        .onAppear { address = s.address.absoluteString; name = s.model; hasKey = model.hasSuggestionKey }
-    }
-
-    private func note(_ k: SuggestionSource.Kind) -> String {
-        switch k {
-        case .off: "needle can look through your library for songs that fit a playlist. A language model does the choosing."
-        case .apple: AppleModel.problem ?? "Nothing leaves this \(Say.device). It sees only some fifty songs near your playlist at a time, so its ideas are plainer."
-        case .address: "Each time you ask, the playlist and the titles, artists, albums, years and genres of your whole library go to this address. No sound, no files, nothing about you. Works with any server that speaks Anthropic's Messages API."
+        } header: { Text("Suggestions for playlists") } footer: {
+            Text(isServer ? "When you ask for songs or describe a playlist, your words, that playlist and the titles, artists, albums, years, genres and lengths in your library go to the model your server is set up with. No sound, no files, nothing about you."
+                : kind == .off ? "needle can look through your library for songs that fit a playlist. A language model does the choosing. If your server has one, needle uses that by itself."
+                : AppleModel.problem ?? "Nothing leaves this \(Say.device). It sees only some fifty songs near your playlist at a time, so its ideas are plainer.")
         }
-    }
-    private func save() {
-        guard let url = Server.address(from: address), !name.isEmpty else { return }
-        model.change { $0.suggestions.address = url; $0.suggestions.model = name }
-        // A key belongs to the address it was typed for.
-        if !key.isEmpty { model.setSuggestionKey(key); key = "" }
-        address = url.absoluteString; hasKey = model.hasSuggestionKey
     }
 }

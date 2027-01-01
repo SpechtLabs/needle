@@ -123,7 +123,7 @@ struct PlaylistList<Header: View>: View {
     }
 }
 
-private struct Pickup: ViewModifier {
+struct Pickup: ViewModifier {
     var isOn: Bool
     var what: () -> Dragged
     func body(content: Content) -> some View { if isOn { content.draggable(what()) } else { content } }

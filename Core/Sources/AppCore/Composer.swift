@@ -101,10 +101,10 @@ public struct Draft: Codable, Sendable, Equatable {
             let waiting = Composing.Waiting()
             var failed: ComposeEvent.Trouble?
             let question = await Task.detached { Composing.Question(.playlist, wish: text, before: wishes, name: before?.name ?? "", list: before?.songIDs ?? [], lists: Array(lists), albums: albums) }.value
-            let watch = Task { [weak self] in
+            let watch = Task {
                 try? await Task.sleep(for: patience)
-                guard !Task.isCancelled, let self, self.current == id, self.phase == .reading else { return }
-                self.finish(id, old, before, .slow)
+                guard !Task.isCancelled, current == id, phase == .reading else { return }
+                finish(id, old, before, .slow)
             }
             defer { watch.cancel() }
             for await e in server.ask(question, waiting: waiting) {

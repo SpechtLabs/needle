@@ -8,7 +8,7 @@ import SwiftUI
 struct MusicCommands: Commands {
     var stage: Stage
     var body: some Commands {
-        CommandGroup(replacing: .newItem) { Button("New Playlist") { stage.place.newPlaylist() }.keyboardShortcut("n") }
+        CommandGroup(replacing: .newItem) { Button("New Playlist") { stage.place.newPlaylist() }.keyboardShortcut("n"); DescribeItems(stage: stage) }
         CommandGroup(replacing: .undoRedo) { UndoItem(stage: stage) }
         CommandGroup(after: .textEditing) { FindItems(stage: stage) }
         CommandMenu("Controls") { ControlItems(stage: stage) }
@@ -21,6 +21,17 @@ extension Items {
     var model: AppModel? { stage.model }
     var place: Place { stage.place }
     func act(_ body: @escaping @MainActor (AppModel) async -> Void) { if let model { run { await body(model) } } }
+}
+
+/// Only where the server has a model to ask.
+private struct DescribeItems: View, Items {
+    var stage: Stage
+    var body: some View {
+        if let c = model?.composer, c.isOffered {
+            Button("Describe a Playlist…") { place.describe() }.keyboardShortcut("n", modifiers: [.command, .shift])
+            if c.draft != nil { Button("Save Draft") { place.saveDraft() }.keyboardShortcut("s") }
+        }
+    }
 }
 
 private struct UndoItem: View, Items {

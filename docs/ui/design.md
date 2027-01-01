@@ -88,16 +88,24 @@ The player has one large cover, large controls in the middle, and one line for w
 
 ## Suggestions
 
-An experiment, and off until somebody chooses who's asked. Command-J gives a handful of songs from the library that could fit the playlist, each with a reason in a few words. What's typed in the line goes along as a wish, such as "slower, no drums". The songs stand where search results stand and take the same keys.
+Command-J gives a handful of songs from the library that could fit the playlist, each with a reason in a few words. What's typed in the line goes along as a wish, such as "slower, no drums". The songs stand where search results stand and take the same keys.
 
 | Who's asked | What it sees | What leaves the device |
 |---|---|---|
 | Apple's model | About fifty songs near the playlist, because it can't hold more | Nothing |
-| Claude, or a server that speaks its Messages API (Ollama, LM Studio, llama.cpp) | The playlist and the whole library | Titles, artists, albums, years and genres. No sound, no files |
+| The server's model, if it has one | The playlist and the whole library | Titles, artists, albums, years, genres and lengths. No sound, no files |
 
-The model gets the library in the request instead of tools to search it with. A library of a few thousand songs fits, one question is answered with one request, and the model can't overlook a song because it searched for the wrong word. An agent with an MCP server would need a second program running somewhere, since an iPhone app can't host one.
+The model gets the library in the request instead of tools to search it with. A library of a few thousand songs fits, one question is answered with one request, and the model can't overlook a song because it searched for the wrong word. The server holds the key and the address, so nobody sets up a model on each device, and nothing shows before the server says that its model answers.
 
 needle checks every answer. A song that isn't in the library, is already in the playlist or comes up twice is dropped.
+
+## Describing a playlist
+
+A page with one field, and after Return that page is the playlist. There's no chat. The songs arrive in the list at an even pace, at most one every 90 milliseconds, because the network brings them in bunches. They play from the first one on.
+
+The line under the songs takes sentences here instead of titles, and says how things stand where they were typed: that it's reading, for how long, how many songs there are, what a change did. A change is one step back, however many songs it moved. A thin bar marks what the last change brought.
+
+It's a draft until somebody saves it, one at a time, kept on the device. Leaving the page asks nothing and stops nothing. On a phone the page goes along with the newest song until somebody scrolls, and then returns to the name.
 
 ## Offline
 

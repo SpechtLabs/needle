@@ -395,5 +395,5 @@ private struct Escape: ViewModifier {
 #endif
 
 extension QueueSource {
-    var page: Page { switch kind { case .playlist: .playlist(id); case .album: .album(id); case .artist: .artist(id); case .songs: id == "favorites" ? .favorites : id == "picks" ? .home : id == "downloaded" ? .downloaded : .songs } }
+    var page: Page { switch kind { case .playlist: .playlist(id); case .album: .album(id); case .artist: .artist(id); case .songs: id == Draft.id ? .describe : id == "favorites" ? .favorites : id == "picks" ? .home : id == "downloaded" ? .downloaded : .songs } }
 }

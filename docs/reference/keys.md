@@ -35,6 +35,8 @@ These work on a Mac and on an iPad with a keyboard. Where it says <Badge type="i
 | <kbd>⌘</kbd> <kbd>L</kbd> | Go to the search line of the open list |
 | <kbd>⌘</kbd> <kbd>J</kbd> | Suggest songs |
 | <kbd>⌘</kbd> <kbd>N</kbd> | New playlist |
+| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>N</kbd> | Describe a playlist |
+| <kbd>⌘</kbd> <kbd>S</kbd> | Save the draft of a described playlist |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
 | <kbd>⌘</kbd> <kbd>0</kbd> | The player |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>F</kbd> | The player on the full screen <Badge type="info" text="Mac" /> |

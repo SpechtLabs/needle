@@ -30,6 +30,7 @@ enum Staging {
         #endif
         guard isOn else { return }
         m.change { $0.loadsRecent = false }
+        if value("model") == "off" { mock.setModel(false); await m.composer.look() }
         func song(_ t: String, _ artist: String? = nil) -> Song? { m.catalogue.songs(matching: t).first { $0.title == t && (artist == nil || $0.artist == artist) } }
         if value("situation") != "first" {
             let sunday = [("Dimanche", nil), ("Glasshouse Weather", "Odile Marrow"), ("The Milking Bell", nil), ("Sem pressa", nil), ("Blue Hour", nil), ("Low Sun", nil), ("the slow one", nil)].compactMap { song($0.0, $0.1) }
@@ -73,6 +74,7 @@ enum Staging {
             case "artists": place.begin(.artists)
             case "downloaded": place.begin(.downloaded)
             case "new": place.newPlaylist()
+            case "describe": place.describe()
             case "player": place.showsPlayer = true
             case "home": place.begin(.home)
             case "favorites": place.begin(.favorites)
@@ -115,9 +117,15 @@ enum Staging {
             case "wide": NSApp.windows.first(where: \.isVisible)?.setContentSize(NSSize(width: 1360, height: 860))
             case "narrow": NSApp.windows.first(where: \.isVisible)?.setContentSize(NSSize(width: 780, height: 700))
             #endif
-            case "suggest": await answer(m, with); place.suggest()
+            case "suggest": await answer(m, mock, with); place.suggest()
             case "listen": if let s = place.rows.first(where: { $0.id == place.selected })?.song { place.listen(s) }
             case "name": place.name(with)
+            case "wish": m.composer.wish = with
+            case "compose": m.composer.compose(with)
+            case "change": m.composer.change = with
+            case "trouble": mock.setModelTrouble(with.isEmpty ? nil : with)
+            case "written": await wait(20) { !m.composer.isBusy }
+            case "save": place.saveDraft()
             case "escape": _ = place.escape()
             default: break
             }
@@ -141,17 +149,11 @@ enum Staging {
         return m.playlists.first { $0.id == p.id } ?? p
     }
 
-    /// The demo has no model to ask, so a prepared answer comes from a server of its own.
-    private static var model: HTTPServer?
-    private static func answer(_ m: AppModel, _ how: String) async {
-        guard how != "off" else { return }
-        let all = m.catalogue.albums.flatMap(\.songs)
-        let picks = [("Kettle", "as quiet as Glasshouse Weather, from her next album"), ("La buée", "the song after Dimanche"), ("Janela azul", "guitar and voice, like Sem pressa"), ("Cow Parsley", "unaccompanied, no drums"), ("Balance Brought Forward", "the slow end of the Blue Hour session"), ("Stearin", "solo piano"), ("Early Potatoes", "home recording, like the slow one")]
-            .compactMap { p in all.firstIndex { $0.title == p.0 }.map { ["song": $0 + 1, "reason": p.1] as [String: Any] } }
-        guard let text = try? JSONSerialization.data(withJSONObject: ["songs": picks]), let body = try? JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": String(decoding: text, as: UTF8.self)]]]),
-              let s = try? HTTPServer(handler: { _ in var r = HTTPResponse(status: how == "fail" ? 401 : 200, type: "application/json", body: body); if how == "wait" { r.delay = .seconds(60) }; return r }), let url = try? await s.start() else { return }
-        model = s
-        m.change { $0.suggestions.kind = .address; $0.suggestions.address = url }
+    /// Prepared suggestions, so that a picture shows reasons that make sense.
+    private static func answer(_ m: AppModel, _ mock: MockNavidrome, _ how: String) async {
+        mock.setModel(how != "off", wait: how == "wait" ? 60 : 0.2); await m.composer.look()
+        if how == "fail" { mock.setModelTrouble("failed") }
+        mock.setPicks([("Kettle", "as quiet as Glasshouse Weather, from her next album"), ("La buée", "the song after Dimanche"), ("Janela azul", "guitar and voice, like Sem pressa"), ("Cow Parsley", "unaccompanied, no drums"), ("Balance Brought Forward", "the slow end of the Blue Hour session"), ("Stearin", "solo piano"), ("Early Potatoes", "home recording, like the slow one")])
     }
 
     private static func wait(_ seconds: Double = 8, _ what: () -> Bool) async {

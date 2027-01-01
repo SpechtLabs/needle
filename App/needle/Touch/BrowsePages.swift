@@ -10,15 +10,19 @@ import SwiftUI
 // MARK: Parts
 
 /// The head of a playlist, an album or an artist: a field in the colour of the sleeve, from the top of the screen to the first song.
-private struct Hero<Under: View>: View {
+struct Hero<Under: View>: View {
     @Environment(\.sides) private var sides
     var albums: [Album]
     var title: String, meta: String
     var ground: Ground
     var hasSongs = true
+    /// Without a name of its own yet, and without a song to play.
+    var isPale = false, isReady = true
     /// How far its download is, under the rest.
     var standing: String?
     var play: () -> Void, shuffle: () -> Void
+    var save: (() -> Void)?
+    var savesInstead = false
     @ViewBuilder var under: () -> Under
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.isBroad) private var isBroad
@@ -50,16 +54,16 @@ private struct Hero<Under: View>: View {
         .padding(.bottom, 42).foregroundStyle(ground.ink).padding(.horizontal, Fit.side).padding(.top, 8).frame(maxWidth: .infinity)
         .background { VStack(spacing: 0) { ground.color; LinearGradient(colors: [ground.color, .page], startPoint: .top, endPoint: .bottom).frame(height: 48) }.padding(.top, -600).padding(.leading, -sides.leading).padding(.trailing, -sides.trailing) }
     }
-    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle) }
+    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle, savesInstead: savesInstead, save: save).disabled(!isReady) }
     @ViewBuilder private func words(_ side: TextAlignment, _ size: Double) -> some View {
-        Text(title).headline(size).multilineTextAlignment(side).lineLimit(3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
-        under().padding(.top, 2)
+        Text(title).headline(size).multilineTextAlignment(side).lineLimit(3).minimumScaleFactor(0.6).opacity(isPale ? 0.45 : 1).accessibilityAddTraits(.isHeader)
+        under().multilineTextAlignment(side).padding(.top, 2)
         Text([meta, standing].compactMap(\.self).joined(separator: " · ")).font(.subheadline).opacity(0.75).monospacedDigit().multilineTextAlignment(side).padding(.top, 4).contentTransition(.numericText()).animation(.easeOut(duration: 0.2), value: standing)
     }
 }
 
 /// The bar above such a page: over the colour it's empty and takes the ink that can be read there; below it says the name.
-private struct HeroBar<Buttons: View>: ViewModifier {
+struct HeroBar<Buttons: View>: ViewModifier {
     var title: String
     var ground: Ground
     var isOn = true
@@ -83,7 +87,7 @@ struct Toast: View {
     @Environment(Place.self) private var place
     var body: some View {
         // The queue's sheet says it itself.
-        if let m = place.message, !(place.isTyping || place.isSplit || place.showsQueue) {
+        if let m = place.message, !(place.isTyping || place.isSplit || place.showsQueue || place.isOnDraft) {
             HStack(spacing: 14) {
                 Text(m.text).font(.subheadline.weight(.medium)).lineLimit(2)
                 if m.canUndo { Button("Undo") { place.undo() }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }

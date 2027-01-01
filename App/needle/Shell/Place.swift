@@ -3,7 +3,7 @@ import OpenSubsonic
 import Suggestions
 import SwiftUI
 
-enum Page: Hashable { case home, favorites, playlists, nowPlaying, search, upNext, songs, albums, artists, downloaded, playlist(String), album(String), artist(String) }
+enum Page: Hashable { case home, favorites, playlists, nowPlaying, search, upNext, songs, albums, artists, downloaded, describe, playlist(String), album(String), artist(String) }
 
 /// What can be done with a found song. In a playlist Return adds it, elsewhere it plays next.
 enum Verb { case add, next, queue, play }
@@ -145,6 +145,38 @@ enum Verb { case add, next, queue, play }
         if isPhone { isTyping = true }
         message = Message(text: songs.isEmpty ? "Now type a song" : "Starts with \(Say.count(songs.count, "song"))"); focus()
     }
+
+    // MARK: Describing a playlist
+
+    /// Words to begin with go into the field, and never over a draft without a way back to it.
+    func describe(_ words: String = "") {
+        if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { model?.composer.begin(words) }
+        isNaming = false; open(.describe)
+    }
+    /// A saved playlist, to be changed in words.
+    func describe(changing p: SavedPlaylist) { model?.composer.change(p); open(.describe) }
+    func saveDraft() {
+        guard let id = model?.composer.saveDraft() else { return }
+        if page == .describe {
+            if isPhone { paths[tab] = (paths[tab] ?? []).filter { $0 != .describe } + [.playlist(id)] } else { back.removeAll { $0 == .describe }; show(.playlist(id)) }
+        }
+        message = Message(text: "Saved to your playlists")
+    }
+    func discardDraft() {
+        let list = model?.composer.draft?.list
+        model?.composer.discard()
+        if page == .describe, let list { if isPhone { goBack() } else { back.removeAll { $0 == .describe }; show(.playlist(list)) } }
+        message = Message(text: "Draft discarded", canUndo: true)
+    }
+    /// The draft's own line says what happened.
+    var isOnDraft: Bool { page == .describe && !isNaming && model?.composer.draft != nil && model?.composer.asksAgain == false }
+    /// Puts the keyboard away.
+    func escapeLine() {
+        #if os(macOS)
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        #endif
+    }
+    var startsWithSongs: Bool { !firstSongs.isEmpty }
 
     var playlist: SavedPlaylist? { if case .playlist(let id) = page, !isNaming, !showsQueue { model?.playlists.first { $0.id == id } } else { nil } }
 

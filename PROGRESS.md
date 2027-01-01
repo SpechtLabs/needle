@@ -12,7 +12,7 @@ Everything below is in `Core/`, a Swift package without third-party code. `mise 
 - `Library`: catalogue on the device, search without a server, covers, listening history, and what to load by itself.
 - `AppCore`: ties it together. The queue (current song, songs added by hand, rest of the playlist or album), playlists, session restore, lock screen, output device, the sound path. No views.
 - Playlists live on the server. Changes show at once, are sent when the server can be reached, and merge when two devices changed the same playlist. The app may write playlists, hearts, ratings and plays, and nothing else; the default, also for live tests, is to write nothing.
-- `Suggestions`: asks a language model for songs that fit a playlist and checks the answer.
+- `Suggestions`: asks the server's model for playlists and for songs that fit one, or Apple's model for the latter, and checks the answer.
 - `MockServer`: a Navidrome with 32 invented albums (`MockNavidrome`), and the HTTP server under it that can be slow or break off.
 - `playback-proof`: the measurements in `docs/understanding/playback.md`.
 
@@ -45,6 +45,12 @@ A play goes to the server once half of the song or four minutes were heard, with
 Songs and artists have a Suggest menu: More Often, Less Often, Never. It's kept as stars on the server. Picks go by what the server knew when the day began, so all devices of an account find the same. `everyDevicePicksTheSame` checks that with two devices that played and skipped different songs, and that a "never" on one reaches the other. The plays and ratings of all devices come from Navidrome's own interface (`Shared.swift`), which wants the password; needle only uses it over HTTPS or in a private network. The web player can't, so its picks are its own.
 
 If Navidrome has a plugin that analyses the music, such as AudioMuse-AI's, needle asks once a day what sounds like the twelve songs somebody likes most, and those go up. Moods and tempo from the files' tags count as well. `whatSoundsLikeALikedSongComesUp`, `moodAndTempoCountWhereTheyAreKnown` and `whatSoundsAlikeIsAskedOnceADay` check it with the invented library. AudioMuse keeps its own moods and tempo to itself, so those come from tags or not at all. No real AudioMuse has answered needle yet.
+
+### Playlists from a description
+
+On Mac, iPhone and iPad, and in the web player since 0.1.4. The server asks the model; `Composing` talks to it, `Composer` holds the draft. Songs rated with one star and artists marked Never don't go along.
+
+`ComposerTests` runs it against a pretend model in `MockServer`: writing, changing, undo, stopping, every kind of error, playing while songs arrive, a restart, and what goes over the line. `testDescribe` does the whole way with real touches on an iPhone and an iPad simulator, and `testNoModelNoDescribing` checks that a server without a model shows none of it. Looked at in light and dark on all three, and with large text on iPhone and iPad. Not tried yet: a real model, a real device, VoiceOver, the iPhone Duo. Apple TV doesn't have it.
 
 ### iPhone Duo
 

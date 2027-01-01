@@ -117,6 +117,7 @@ struct PageView: View {
             case .home: HomePage()
             case .playlists: PlaylistsPage()
             case .favorites: TouchFavorites()
+            case .describe: DescribePage()
             case .search, .nowPlaying: TouchSearch()
             }
         }

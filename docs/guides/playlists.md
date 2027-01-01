@@ -70,13 +70,44 @@ The song that plays and the ones you queued can become a playlist. Open **Queue*
 
 You can play a playlist that another user of your server shares, and one that Navidrome fills by rules. needle says **Can't be changed here** on those, and leaves them alone.
 
+## Describe a playlist
+
+Say in a few sentences what it's for and what it should sound like, and needle writes the playlist from your library. Name a song it should be like, say what to leave out and how long it should be. Any language will do.
+
+::: warning You need the web player's server
+Your server asks the model, so there's nothing to set up on your devices. It takes [needle-web-player](https://github.com/SpechtLabs/needle-web-player#playlists-from-a-description) 0.1.4 or later with a model set up. Without one, needle doesn't show any of this.
+:::
+
+:::: tabs#device
+@tab Mac
+
+Choose **Describe a Playlist** in the sidebar, or press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>N</kbd>. Return sends, and <kbd>⌥</kbd> <kbd>Return</kbd> begins a new line.
+
+@tab iPhone
+
+Tap the line under the first card on **Home**, or **+** in **Playlists**. You can dictate with the microphone on the keyboard.
+
+@tab iPad
+
+Choose **Describe a Playlist** in the sidebar.
+
+::::
+
+The songs come in one by one. You can play them from the first one on, and **Stop** keeps what's there.
+
+What you get is a draft. Change it by hand like any playlist, or type what's off into the line under it: "three more", "less melodic", "make it 3 hours". A bar marks the songs that came in with the last change, and a note names the ones that went out. **Undo** takes the whole change back.
+
+**Save** puts it among your playlists. Until then it's only on this device, and it waits there when you leave the page. There's one draft at a time.
+
+A playlist you have already can be changed the same way. Open its menu and choose **Change in Words**, or **Describe One Like This** for a new one.
+
 ## Get suggestions
 
-needle can ask a language model for songs from your library that fit a playlist. It's off until you choose who's asked, in the settings under **Suggestions for playlists**:
+needle can ask a language model for songs from your library that fit a playlist. If your server has a model, as for descriptions, needle asks that one. Otherwise you can choose Apple's in the settings under **Suggestions for playlists**:
 
 | Who | What leaves your device |
 | --- | ----------------------- |
+| Your server's model | The playlist, and the titles, artists, albums, years, genres and lengths of your library. No sound, no files |
 | Apple's model on the device | Nothing |
-| Claude, or a server of your own that speaks its Messages API | The playlist, and the titles, artists, albums, years and genres of your library. No sound, no files |
 
 Then open a playlist with at least one song and choose **Suggest** under the last one, or press <kbd>⌘</kbd> <kbd>J</kbd>. What you type in the search line goes along as a wish, such as "slower, no drums". needle drops every answer that isn't in your library.

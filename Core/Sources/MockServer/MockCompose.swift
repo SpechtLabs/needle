@@ -7,16 +7,17 @@ final class MockCompose: @unchecked Sendable {
     /// Seconds before the first word, and between two songs.
     let wait: Double, pause: Double
     private let lock = NSLock()
-    private var asked: [JSON] = [], code: String?
+    private var asked: [JSON] = [], code: String?, prepared: [(title: String, reason: String)] = []
     init(wait: Double, pause: Double) { self.wait = wait; self.pause = pause }
 
     var trouble: String? { get { lock.withLock { code } } set { lock.withLock { code = newValue } } }
+    var picks: [(title: String, reason: String)] { get { lock.withLock { prepared } } set { lock.withLock { prepared = newValue } } }
     var questions: [JSON] { lock.withLock { asked } }
 
     func answer(_ q: HTTPRequest) -> HTTPResponse {
         guard let ask = (try? JSONSerialization.jsonObject(with: q.body)) as? JSON, q.headers["x-needle"] != nil else { return HTTPResponse(status: 400) }
         lock.withLock { asked.append(ask) }
-        let lines = trouble.map { [("error", ["code": $0])] } ?? Self.write(ask), (stream, out) = AsyncStream<Data>.makeStream(), (wait, pause) = (wait, pause)
+        let lines = trouble.map { [("error", ["code": $0])] } ?? Self.write(ask, picks), (stream, out) = AsyncStream<Data>.makeStream(), (wait, pause) = (wait, pause)
         let t = Task {
             out.yield(Data(": reading\n\n".utf8))
             try? await Task.sleep(for: .seconds(wait))
@@ -32,7 +33,7 @@ final class MockCompose: @unchecked Sendable {
         return r
     }
 
-    private static func write(_ q: JSON) -> [(String, JSON)] {
+    private static func write(_ q: JSON, _ picks: [(title: String, reason: String)]) -> [(String, JSON)] {
         let wish = (q["wish"] as? String ?? "").lowercased(), list = q["list"] as? [String] ?? []
         struct Known { var id: String, title: String, artist: String, text: String }
         let all = (q["albums"] as? [JSON] ?? []).flatMap { a in
@@ -45,7 +46,11 @@ final class MockCompose: @unchecked Sendable {
         var rest = all.enumerated().filter { !list.contains($0.element.id) }.map { i, s in (s, Double(words.count { s.text.contains($0) }) + Double((i * 7919 + wish.count * 31) % 101) / 101) }.sorted { $0.1 > $1.1 }.map(\.0)
         // Nobody twice in a row.
         func take(_ n: Int) -> [Known] { var out: [Known] = []; while out.count < n, !rest.isEmpty { out.append(rest.remove(at: rest.firstIndex { $0.artist != out.last?.artist } ?? 0)) }; return out }
-        if q["mode"] as? String == "suggest" { return take(q["count"] as? Int ?? 10).map { ("add", ["id": $0.id, "why": "the same quiet room"]) } + [("done", [:])] }
+        if q["mode"] as? String == "suggest" {
+            let known = picks.compactMap { p in all.first { $0.title == p.title }.map { ("add", ["id": $0.id, "why": p.reason] as JSON) } }
+            if !known.isEmpty { return known + [("done", [:])] }
+            return take(q["count"] as? Int ?? 10).map { ("add", ["id": $0.id, "why": "the same quiet room"]) } + [("done", [:])]
+        }
         if wish.contains("nothing at all") { return [("done", [:])] }
         if list.isEmpty {
             return [("understood", ["text": "Warm, unhurried songs with real instruments, and nothing that shouts."]), ("name", ["text": "Slow Afternoon"])]
@@ -63,6 +68,8 @@ extension MockNavidrome {
     public func setModel(_ on: Bool, wait: Double = 0, pause: Double = 0) { state.with { $0.compose = on ? MockCompose(wait: wait, pause: pause) : nil } }
     /// What goes wrong: "budget", "away" and the like.
     public func setModelTrouble(_ code: String?) { state.with { $0.compose }?.trouble = code }
+    /// What it suggests, by title, instead of songs by chance.
+    public func setPicks(_ p: [(title: String, reason: String)]) { state.with { $0.compose }?.picks = p }
     /// What was asked so far, as it came over the line.
     public var questions: [Data] { (state.with { $0.compose }?.questions ?? []).compactMap { try? JSONSerialization.data(withJSONObject: $0) } }
 

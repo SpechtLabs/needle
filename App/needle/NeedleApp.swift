@@ -100,7 +100,7 @@ import SwiftUI
         #endif
         do {
             let server = MockNavidrome(signIn: .proxy), folder = DemoFolder.fresh()
-            server.setLive(true)
+            server.setLive(true); server.setModel(true, wait: 1.5, pause: 0.1)
             let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), system: !Staging.isOn, access: .personal)
             place.model = m; mock = server; isDemo = true; model = m; feedWidgets(m)
             await m.start()

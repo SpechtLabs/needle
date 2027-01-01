@@ -16,12 +16,12 @@ Your password is in the system's keychain. Over HTTPS or in a private network, n
   leftTitle="On your server"
   rightTitle="On your device"
   :left="[{ title: 'Your music' }, { title: 'Playlists' }, { title: 'Hearts and ratings' }, { title: 'Plays', description: 'Which song, and when it began' }]"
-  :right="[{ title: 'Your password', description: 'In the keychain, as is a key for suggestions' }, { title: 'The queue', description: 'Each device has its own' }, { title: 'Downloads and saved music' }, { title: 'What you played and skipped', description: 'For the picks on Home, up to 10,000 entries' }, { title: 'Settings' }]"
+  :right="[{ title: 'Your password', description: 'In the keychain' }, { title: 'The queue', description: 'Each device has its own' }, { title: 'Downloads and saved music' }, { title: 'What you played and skipped', description: 'For the picks on Home, up to 10,000 entries' }, { title: 'Settings' }]"
 />
 
 ## The one exception
 
-If you turn on suggestions and choose Claude or another address, needle sends the playlist and the titles, artists, albums, years and genres of your whole library there, each time you ask for suggestions. The settings say so before you turn it on. With Apple's model nothing leaves the device.
+If your server has a model, describing a playlist or asking for suggestions sends your words, the playlist and the titles, artists, albums, years, genres and lengths in your whole library to your server. It passes them on to the model it's set up with, which may run at a company such as Anthropic. Your name, your plays and your ratings don't go along. Nothing is sent until you ask. With Apple's model nothing leaves the device.
 
 ## Widgets and the Home Screen
 

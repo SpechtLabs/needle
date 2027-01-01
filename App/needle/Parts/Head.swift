@@ -6,6 +6,8 @@ import SwiftUI
 /// Title of a page with what can be done with all of it.
 struct Head<Buttons: View>: View {
     var title: String, meta: String
+    /// It has no name of its own yet.
+    var isPale = false
     @ViewBuilder var buttons: () -> Buttons
     @Environment(Place.self) private var place
     #if os(macOS)
@@ -17,7 +19,7 @@ struct Head<Buttons: View>: View {
     #endif
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).headline(title.count > 40 ? 28 : Self.size).lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            Text(title).headline(title.count > 40 ? 28 : Self.size).lineLimit(2).minimumScaleFactor(0.6).foregroundStyle(isPale ? .tertiary : .primary).accessibilityAddTraits(.isHeader)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { Text(meta).foregroundStyle(.secondary).monospacedDigit().fixedSize(); Spacer(minLength: 8); actions }.frame(minHeight: 26)
                 VStack(alignment: .leading, spacing: 10) { Text(meta).foregroundStyle(.secondary).monospacedDigit(); HStack(spacing: 8) { actions } }

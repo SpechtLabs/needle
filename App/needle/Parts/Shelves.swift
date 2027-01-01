@@ -41,11 +41,14 @@ struct BigButton: ButtonStyle {
 struct PlayButtons: View {
     var ink = Color.primary, ground = Color.page
     var play: () -> Void, shuffle: () -> Void
+    /// A draft is saved rather than shuffled. Without an action it can't be yet.
+    var savesInstead = false, save: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
-            Button("Play", systemImage: "play.fill", action: play).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: true))
-            Button("Shuffle", systemImage: "shuffle", action: shuffle).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false))
+            Button("Play", systemImage: "play.fill", action: play).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: true)).accessibilityIdentifier("play-all")
+            if savesInstead { Button("Save", systemImage: "square.and.arrow.down") { save?() }.labelStyle(.titleOnly).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false)).disabled(save == nil) }
+            else { Button("Shuffle", systemImage: "shuffle", action: shuffle).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false)) }
         }
     }
 }
@@ -171,6 +174,10 @@ struct PlaylistMenu: View {
         Divider()
         DownloadItem(source: source)
         Button("Duplicate", systemImage: "plus.square.on.square") { place.open(.playlist(model.makePlaylist(playlist.name + " copy", songs).id)); place.say("This is the copy") }
+        if model.composer.isPossible, !songs.isEmpty {
+            Button("Describe One Like This", systemImage: "pencil.line") { place.describe("Like \(playlist.name), but ") }
+            if !playlist.isReadOnly { Button("Change in Words", systemImage: "pencil.and.outline") { place.describe(changing: playlist) } }
+        }
         if !playlist.isReadOnly { Button("Rename…", systemImage: "pencil", action: rename); Divider(); Button("Delete…", systemImage: "trash", role: .destructive, action: delete) }
     }
 }

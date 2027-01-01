@@ -204,6 +204,37 @@ import XCTest
         XCTAssertTrue(back.waitForExistence(timeout: 5)); picture("device-back")
     }
 
+    /// Describes a playlist, plays it, changes it in words, takes that back and saves it.
+    func testDescribe() {
+        launch("-open", "describe")
+        let field = app.descendants(matching: .any)["describe"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); keyboard()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() }
+        // Return sends.
+        field.typeText("Slow, with a harp\n"); picture("describe-waiting")
+        see("Slow Afternoon"); see("18 songs", 12); picture("describe-done")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard covers the songs")
+        app.buttons["play-all"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 5))
+        if !isPad { XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'mini' AND label CONTAINS 'Sharpening'")).firstMatch.waitForExistence(timeout: 5), "the draft should play") }
+        let line = app.descendants(matching: .any)["change"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 8)); line.tap(); keyboard()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4)); picture("describe-line")
+        line.typeText("less loud"); tap("Change")
+        see("4 added, 4 taken out", 12); picture("describe-changed")
+        tap("Undo"); see("Undone: change")
+        tap("Save"); see("Saved to your playlists"); see("Slow Afternoon"); picture("describe-saved")
+        XCTAssertFalse(text("Not saved").exists)
+    }
+
+    /// A server without a model offers nothing of it.
+    func testNoModelNoDescribing() {
+        launch("-open", "home", "-model", "off")
+        see("Picked for today")
+        XCTAssertFalse(app.descendants(matching: .any)["describe-line"].exists)
+        if isPad { XCTAssertFalse(text("Describe a Playlist").exists) } else { app.buttons["Playlists"].firstMatch.tap(); app.buttons["New Playlist"].firstMatch.tap(); XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 4)); XCTAssertFalse(app.buttons["Or Describe It"].exists) }
+    }
+
     func testSearchPlaysNext() {
         launch("-open", "search")
         startTyping(); app.textFields["line"].typeText("okafor")

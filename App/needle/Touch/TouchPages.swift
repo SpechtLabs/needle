@@ -69,7 +69,7 @@ struct TouchResults: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     var body: some View {
-        if place.isAskingWithoutModel { note("Suggestions are off. needle can ask Apple's model on this \(Say.device), Claude with your own key, or a model you run yourself.", "Choose in Settings") { place.showsSettings = true } }
+        if place.isAskingWithoutModel { note("Your server has no model to ask. needle can ask Apple's model on this \(Say.device) instead.", "Choose in Settings") { place.showsSettings = true } }
         else if case .looking = model.suggesting { VStack(alignment: .leading, spacing: 14) { Text("Looking through your library for songs that fit.").foregroundStyle(.secondary); ProgressView() }.padding(.top, 18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
         else if case .failed(let why) = model.suggesting { note(why, "Try Again") { place.suggest() } }
         else if place.isSplit, place.rows.isEmpty { note("No song, artist or album matches “\(place.text)”.") }

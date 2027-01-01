@@ -4,6 +4,7 @@ import OpenSubsonic
 import SwiftUI
 
 struct NewPlaylistPage: View {
+    @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @State private var name = ""
     @FocusState private var isFocused: Bool
@@ -23,6 +24,7 @@ struct NewPlaylistPage: View {
             #else
             Text("Return keeps the name. Then you type songs into it.").foregroundStyle(.secondary)
             #endif
+            if model.composer.isPossible, !place.startsWithSongs { Button("Or Describe It") { place.describe(name) }.buttonStyle(.plain).fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }
         }
         .padding(.top, Self.top).padding(.horizontal, Self.side).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { isFocused = true }

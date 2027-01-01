@@ -83,7 +83,7 @@ struct Results: View {
     var body: some View {
         Group {
             if place.isAskingWithoutModel {
-                Note("Suggestions are off. needle can ask Apple's model on this Mac, Claude with your own key, or a model you run yourself.") { SettingsLink { Text("Choose in Settings…") }.buttonStyle(QuietButton()) }
+                Note("Your server has no model to ask. needle can ask Apple's model on this Mac instead.") { SettingsLink { Text("Choose in Settings…") }.buttonStyle(QuietButton()) }
             } else if case .looking = model.suggesting {
                 Note("Looking through your library for songs that fit.") { ProgressView().controlSize(.small) }
             } else if case .failed(let why) = model.suggesting {

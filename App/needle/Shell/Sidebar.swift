@@ -37,6 +37,13 @@ struct Sidebar: View {
                     .contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
                 }
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                if model.composer.isOffered {
+                    HStack {
+                        Label(model.composer.draft?.title ?? "Describe a Playlist", systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1)
+                        if model.composer.draft != nil { Spacer(minLength: 4); Text("Draft").font(.callout).opacity(0.7) }
+                    }
+                    .foregroundStyle(model.composer.draft == nil ? .secondary : .primary).tag(Page.describe)
+                }
             }
         }
         .tint(.gray).foregroundStyle(.primary)

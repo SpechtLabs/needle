@@ -22,6 +22,7 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 heading
                 if let top { Feature(playlist: top, isLast: top.id == last, rename: { renaming = top }, delete: { deleting = top }) } else { First() }
+                DescribeLine()
                 picked
                 heard(top)
                 loved
@@ -138,6 +139,7 @@ struct PlaylistsPage: View {
         ScrollView {
             if model.playlists.isEmpty { First() } else {
                 LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
+                    if let d = model.composer.draft { DraftTile(draft: d) }
                     if place.isPhone { favorites }
                     ForEach(model.playlists) { p in Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) } }
                     Button { place.newPlaylist() } label: {
@@ -154,7 +156,10 @@ struct PlaylistsPage: View {
         }
         .pulls().background(Color.page).renames($renaming).deletes($deleting)
         #if os(iOS)
-        .navigationTitle(place.isPhone ? "Playlists" : "").pageBar(nil) { Button("New Playlist", systemImage: "plus") { place.newPlaylist() }; if place.isPhone { SettingsButton() } }
+        .navigationTitle(place.isPhone ? "Playlists" : "").pageBar(nil) {
+            if model.composer.isPossible { Menu("New Playlist", systemImage: "plus") { Button("New Playlist", systemImage: "plus") { place.newPlaylist() }; Button("Describe a Playlist", systemImage: "pencil.line") { place.describe() } } }
+            else { Button("New Playlist", systemImage: "plus") { place.newPlaylist() } }
+            if place.isPhone { SettingsButton() } }
         #endif
     }
 }
