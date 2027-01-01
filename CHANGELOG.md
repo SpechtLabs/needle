@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.8](https://github.com/SpechtLabs/needle/compare/v0.1.7...v0.1.8) (2027-01-01)
+
+
+### Features
+
+* pause from the large play button of a page ([5f62004](https://github.com/SpechtLabs/needle/commit/5f6200463c0c909d7d0ebe4e1d639931b3715afc))
+* share playlists with others on the same server ([5f62004](https://github.com/SpechtLabs/needle/commit/5f6200463c0c909d7d0ebe4e1d639931b3715afc))
+* start the playlists page with what was played last and favorites ([9ebda3e](https://github.com/SpechtLabs/needle/commit/9ebda3e4cecee6f5e0b01ba880f75feffeb0b0b4))
+
+
+### Bug Fixes
+
+* give the bar with the playing song squarer corners, and its cover the same ([a220624](https://github.com/SpechtLabs/needle/commit/a2206246587912ec9d639a28c7b4c2cbd609f58c))
+* leave out playlists of other accounts ([1da7c1c](https://github.com/SpechtLabs/needle/commit/1da7c1cc5777715c29bca5c64651cb4c5b099f4e))
+* set what plays apart from a dark page with a coloured border ([e4b98eb](https://github.com/SpechtLabs/needle/commit/e4b98ebeff2204935d0e075e5dfa83249e1c65d8))
+
 ## [0.1.7](https://github.com/SpechtLabs/needle/compare/v0.1.6...v0.1.7) (2027-01-01)
 
 
