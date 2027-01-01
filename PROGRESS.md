@@ -12,7 +12,9 @@ Since 2027-01-01 it starts with the four playlists played last, each with a play
 
 ## Sharing playlists
 
-Somebody can share a playlist with another account on the same server, to listen or to add songs as well. needle's server remembers who shares what, and a plugin inside Navidrome changes the playlist in its owner's name; both are in needle-web-player. The apps' part is `Core/Sources/AppCore/Sharing.swift`, `App/needle/Parts/Sharing.swift` and `App/Common/Faces.swift`. `-situation shared` stages it. Checked with the mock in core, touch and TV tests, and on the server's side with a throwaway Navidrome. Looked at on iPhone, iPad and Mac. Untested: the owner's server, and a plugin that acts for an admin.
+Somebody can share a playlist with another account on the same server, to listen or to add songs as well. needle's server remembers who shares what, and a plugin inside Navidrome changes the playlist in its owner's name; both are in needle-web-player. The apps' part is `Core/Sources/AppCore/Sharing.swift`, `App/needle/Parts/Sharing.swift` and `App/Common/Faces.swift`. `-situation shared` stages it. Checked with the mock in core, touch and TV tests, and on the server's side with a throwaway Navidrome. Looked at on iPhone, iPad and Mac. The plugin has run on the owner's server since 2027-01-01. Untested: sharing a real playlist there.
+
+The icon is a woodpecker whose beak is the needle; `App/Support/icon/draw.py` draws every version, the web player's too. Looked at in the iPhone simulator in the default, dark, clear and tinted looks, and as a tab icon at 16 pixels. The Apple TV's builds, but nobody has seen it move on a real one.
 
 The large play button of a page pauses what it put on.
 
