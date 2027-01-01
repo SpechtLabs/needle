@@ -394,6 +394,9 @@ import Storage
     public var currentSong: Song? { now.current.flatMap { catalogue.song($0.song.id) } }
     public var currentAlbum: Album? { now.current.flatMap { catalogue.album(ofSong: $0.song.id) } }
     /// What's on this device, whatever is controlled from it.
+    public var ownSource: QueueSource? { ownQueue.source }
+    /// Nil for a song that was added by hand.
+    public var ownFrom: QueueSource? { ownQueue.current?.isAdded == true ? nil : ownQueue.source }
     public var ownSong: Song? { ownNow.current.flatMap { catalogue.song($0.song.id) } }
     public var ownAlbum: Album? { ownNow.current.flatMap { catalogue.album(ofSong: $0.song.id) } }
 

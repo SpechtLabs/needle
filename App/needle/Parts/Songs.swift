@@ -92,7 +92,7 @@ struct SeekBar: View {
                 }
             }
         }
-        .disabled(model.currentSong == nil || model.preview != nil)
+        .disabled(model.currentSong == nil || model.preview != nil && model.controlled == nil)
         .accessibilityElement().accessibilityLabel("Position").accessibilityValue("\(Say.clock(model.position())) of \(Say.clock(length))")
         .accessibilityAdjustableAction { d in run { await model.seek(to: min(length, max(0, model.position() + (d == .increment ? 15 : -15)))) } }
     }

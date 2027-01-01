@@ -160,7 +160,7 @@ struct PlayerPage: View {
             if queue { Button("Queue", systemImage: "list.bullet") { place.open(.upNext) }.modifier(Switched(isOn: false)) }
             Button("Shuffle", systemImage: "shuffle") { run { await model.setShuffled(!model.queue.isShuffled) } }.modifier(Switched(isOn: model.queue.isShuffled))
             Button("Repeat", systemImage: model.now.repeat == .one ? "repeat.1" : "repeat") { run { await model.setRepeat(model.now.repeat == .off ? .all : model.now.repeat == .all ? .one : .off) } }.modifier(Switched(isOn: model.now.repeat != .off))
-            OutputPicker(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink, side: 44)
+            if model.controlled == nil { DeviceButton(side: 44, size: 17); OutputPicker(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink, side: 44) }
         }
         .frame(minHeight: 44)
     }
@@ -216,7 +216,7 @@ struct PlayerPage: View {
     }
 
     @ViewBuilder private var from: some View {
-        if model.preview != nil { Text("Paused for the preview").foregroundStyle(.secondary) } else if let q = model.queue.source {
+        if model.preview != nil, model.controlled == nil { Text("Paused for the preview").foregroundStyle(.secondary) } else if let q = model.queue.source {
             Button { place.open(q.page) } label: {
                 VStack(alignment: isTall ? .center : .leading, spacing: 1) { Text(model.queue.current?.isAdded == true ? "From your queue, then back to" : "Playing from").opacity(0.8); Text(q.title).fontWeight(.semibold) }.contentShape(.rect)
             }
@@ -241,12 +241,12 @@ struct PlayerPage: View {
             HStack(spacing: 0) {
                 Transport(size: big ? 28 : 24, gap: big ? 40 : 34)
                 Spacer(minLength: 12)
-                SoundControls(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink, width: big ? 110 : 84)
+                SoundControls(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink, width: big ? 110 : 84, isNamedBelow: true)
                 Heart(song: s, size: 18)
                 more(s)
             }
             #if os(iOS) && !targetEnvironment(simulator)
-            DeviceVolume(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink).frame(height: 28)
+            if model.controlled == nil { DeviceVolume(ink: (edge ?? Grounds.of(model.currentAlbum) ?? .plain).fitting(isDark: isDark).ink).frame(height: 28) }
             #endif
             VStack(alignment: .leading, spacing: 5) { next; SoundLine() }.font(.callout)
         }
@@ -340,6 +340,7 @@ struct SoundLine: View {
     @Environment(AppModel.self) private var model
     @State private var isOpen = false
     var body: some View {
+        if model.controlled != nil { DeviceButton(isNamed: true).foregroundStyle(.secondary) }
         if let p = model.soundPath {
             Button { isOpen = true } label: {
                 ViewThatFits(in: .horizontal) { Text(p.line + (p.isCopyChanged ? "" : ", as it is on the server")).lineLimit(1); Text(p.line).lineLimit(1); Text(p.line).lineLimit(3) }.multilineTextAlignment(.leading).contentShape(.rect)

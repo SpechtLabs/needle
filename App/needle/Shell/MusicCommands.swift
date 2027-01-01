@@ -52,6 +52,7 @@ private struct ControlItems: View, Items {
         Button("Quieter") { act { $0.setVolume($0.volume - 0.0625) } }.keyboardShortcut(.downArrow)
         Button(model?.volume == 0 ? "Unmute" : "Mute") { act { $0.toggleMute() } }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
         #endif
+        if let model, !model.devices.isEmpty || model.controlled != nil { Divider(); Menu("Play On") { DeviceItems.items(model) } }
         Divider()
         Toggle("Shuffle", isOn: Binding { model?.queue.isShuffled ?? false } set: { on in act { await $0.setShuffled(on) } })
         Picker("Repeat", selection: Binding { model?.now.repeat ?? .off } set: { m in act { await $0.setRepeat(m) } }) { Text("Off").tag(Player.Repeat.off); Text("Playlist or Album").tag(Player.Repeat.all); Text("One Song").tag(Player.Repeat.one) }

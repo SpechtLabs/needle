@@ -95,7 +95,7 @@ private struct PlayerBar: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil)) { MiniPlayer(space: space, scheme: scheme) } }
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isOn && (model.currentSong != nil || model.preview != nil || model.controlled != nil || model.elsewhere != nil)) { MiniPlayer(space: space, scheme: scheme) } }
         else { content.tabViewBottomAccessory { MiniPlayer(space: space, scheme: scheme) } }
     }
 }
@@ -132,15 +132,46 @@ struct MiniPlayer: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @State private var edge: Ground?
+    /// Put away until that device stops.
+    @State private var ignored: String?
+
     var body: some View {
+        Group { if let d = model.elsewhere, d.id != ignored, model.preview == nil { other(d) } else { own } }
+            .onChange(of: model.elsewhere?.id) { _, id in if id == nil { ignored = nil } }
+    }
+
+    /// It plays somewhere else. One tap and it's controlled from here.
+    private func other(_ d: Device) -> some View {
+        HStack(spacing: 10) {
+            Button { run { await model.control(d) } } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: d.symbol).font(.system(size: 18)).frame(width: 34)
+                    VStack(alignment: .leading, spacing: 0) { Text(d.now?.title ?? "").font(.subheadline.weight(.semibold)); Text("Plays \(d.place)").font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("Control").font(.subheadline.weight(.semibold)).padding(.horizontal, 12).frame(height: 32).background(Color.fill, in: .capsule)
+                }
+                .contentShape(.rect)
+            }
+            .accessibilityLabel("Control \(d.name), which plays \(d.now?.title ?? "")").accessibilityIdentifier("elsewhere")
+            Button("Not Now", systemImage: "xmark") { ignored = d.id }.labelStyle(.iconOnly).font(.system(size: 13, weight: .semibold)).frame(width: 32, height: 40).contentShape(.rect)
+        }
+        .buttonStyle(.plain).padding(.leading, 12).padding(.trailing, 8).frame(maxWidth: .infinity, maxHeight: .infinity).background { Solid(color: .side).clipShape(.capsule) }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private func second(_ s: Song) -> Text {
+        if model.preview != nil { return Text(model.controlled == nil ? "Preview, your music waits" : "Preview") }
+        return model.controlled.map { Text("\(Image(systemName: $0.symbol)) \($0.name)") } ?? Text(s.artist ?? "")
+    }
+    @ViewBuilder private var own: some View {
         let known = edge ?? Grounds.of((model.preview?.song).flatMap(model.album) ?? model.currentAlbum), g = (known ?? .plain).fitting(isDark: scheme == .dark)
         HStack(spacing: 10) {
             Button { place.playerPath = []; place.showsPlayer = true } label: {
                 HStack(spacing: 10) {
                     if let s = model.preview?.song ?? model.currentSong {
                         Cover(album: model.album(of: s)).frame(width: 34, height: 34).clipShape(.rect(cornerRadius: 4)).matchedTransitionSource(id: "sleeve", in: space)
-                        VStack(alignment: .leading, spacing: 0) { Text(s.title).font(.subheadline.weight(.semibold)); Text(model.preview == nil ? s.artist ?? "" : "Preview, your music waits").font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
-                    } else { Text("Nothing is playing").foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: 0) { Text(s.title).font(.subheadline.weight(.semibold)); second(s).font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
+                    } else if let d = model.controlled { Image(systemName: d.symbol).font(.system(size: 18)).frame(width: 34); Text("Nothing is on \(d.place)").font(.subheadline) } else { Text("Nothing is playing").foregroundStyle(.secondary) }
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)
@@ -194,7 +225,7 @@ private struct PadShell: View {
                             // Shelves end at the column; the colour of a sleeve goes on under the status bar.
                             .clipShape(OpenAbove())
                             .overlay(alignment: .bottom) { Toast() }.animation(.easeOut(duration: 0.2), value: place.message)
-                        if !hasColumn, !place.isTyping { Dock(space: space, isLarge: g.size.width > 700 && !type.isAccessibilitySize && !place.isNaming && place.page != .search && place.page != .upNext) }
+                        if !hasColumn, !place.isTyping { ElsewhereNote().padding(.horizontal, 14).padding(.bottom, 8); Dock(space: space, isLarge: g.size.width > 700 && !type.isAccessibilitySize && !place.isNaming && place.page != .search && place.page != .upNext) }
                     }
                     .environment(\.rowInset, Fit.side - 8)
                     if hasColumn {

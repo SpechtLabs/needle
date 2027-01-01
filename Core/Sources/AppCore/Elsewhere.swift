@@ -70,8 +70,10 @@ public extension AppModel {
         talk.missing?.cancel(); talk.missing = nil
         link.say { .init(follow: d.id) }
         if takes { putOnThere() }
-        notice = Notice(text: takes ? "Plays \(d.place) now" : "Controlling \(d.name)")
     }
+
+    /// After the address changed.
+    func findDevices() { devices = []; linkUp(talk.wasActive) }
 
     /// Back to this device. The other one goes on as it is.
     func controlHere() {
@@ -89,7 +91,6 @@ public extension AppModel {
         let q = PlayQueue(f.queue.wire) { catalogue.song($0)?.ref }
         guard !q.isEmpty else { return }
         ownQueue = q; await beginHere(at: at, playing: plays); await player.setRepeat(f.mode)
-        notice = Notice(text: "Plays on this \(link.noun) now")
     }
 }
 

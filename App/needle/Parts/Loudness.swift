@@ -7,17 +7,23 @@ import SwiftUI
 struct SoundControls: View {
     var ink: Color = .primary
     var width: Double = 84
+    /// A line nearby says which device plays and leads to the others.
+    var isNamedBelow = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
         HStack(spacing: 4) {
             #if os(macOS)
+            if model.hasVolume {
             Button(model.volume == 0 ? "Unmute" : "Mute", systemImage: model.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill") { model.toggleMute() }
                 .labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 12)).frame(width: 20, height: 24).help(model.volume == 0 ? "Unmute" : "Mute")
             Slider(value: Binding { model.volume } set: { model.setVolume($0) }, in: 0...1).controlSize(.mini).tint(ink).frame(width: width)
                 .accessibilityLabel("Volume").help("Volume, \(Int((model.volume * 100).rounded())) %")
+            }
             #endif
-            OutputPicker(ink: ink)
+            if model.controlled == nil || !isNamedBelow { DeviceButton() }
+            // Where the sound of another device goes is set over there.
+            if model.controlled == nil { OutputPicker(ink: ink) }
         }
         .foregroundStyle(ink)
     }

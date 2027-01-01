@@ -29,6 +29,7 @@ struct SettingsPage: View {
                 Toggle("Fetch playlists and albums you played lately", isOn: bind(\.loadsRecent)).tint(.green)
                 Button("Remove What Was Saved While Playing…") { isClearing = true }
             } header: { Text("On this \(Say.device)") } footer: { Text("Downloads don't count towards the room, stay until you remove them, and wait for Wi-Fi. Songs with \(Image(systemName: "arrow.down.circle.fill")) play without a connection.") }
+            OtherDevices()
             SuggestionSettings()
             NeverSuggested()
             #if os(macOS)
@@ -52,6 +53,27 @@ struct SettingsPage: View {
     private func bind<T>(_ p: WritableKeyPath<AppCore.Settings, T> & Sendable) -> Binding<T> { Binding { model.settings[keyPath: p] } set: { v in model.change { $0[keyPath: p] = v } } }
     private var state: String {
         switch model.connection { case .noServer: "None"; case .connecting: "Connecting"; case .connected: model.prefersOffline ? "Offline by choice" : "Connected"; case .unreachable: "Can't be reached"; case .refused: "Doesn't let needle in" }
+    }
+}
+
+/// The devices of this account, and where they find each other if that's not where the music is.
+private struct OtherDevices: View {
+    @Environment(AppModel.self) private var model
+    @State private var address = ""
+    var body: some View {
+        Section {
+            LabeledContent("Open now", value: !model.isLinked ? "Not available" : model.devices.isEmpty ? "None" : model.devices.map(\.name).formatted(.list(type: .and)))
+            TextField("Web player's address", text: $address, prompt: Text("Same as the server")).onSubmit(save).onDisappear(perform: save).autocorrectionDisabled()
+                #if os(iOS)
+                .keyboardType(.URL).textInputAutocapitalization(.never)
+                #endif
+        } header: { Text("Other devices") } footer: { Text("needle on your other devices can play what you pick here, and the other way round. They find each other through the server of needle's web player.") }
+        .onAppear { address = model.settings.relay?.absoluteString ?? "" }
+    }
+    private func save() {
+        let u = Server.address(from: address)
+        guard u != nil || address.isEmpty, u != model.settings.relay else { return }
+        model.change { $0.relay = u }; model.findDevices()
     }
 }
 

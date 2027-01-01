@@ -23,13 +23,14 @@ final class WidgetFeed {
 
     private func board() -> Board {
         var b = Board()
-        if let s = model.currentSong, model.preview == nil {
-            b.now = .init(title: s.title, artist: s.artist ?? "", from: model.queue.current?.isAdded == true ? nil : model.queue.source?.title, isPlaying: model.isPlaying, cover: model.currentAlbum?.coverArt)
+        // A widget is about the device it's on.
+        if let s = model.ownSong, model.preview == nil {
+            b.now = .init(title: s.title, artist: s.artist ?? "", from: model.ownFrom?.title, isPlaying: model.ownIsPlaying, cover: model.ownAlbum?.coverArt)
         } else if model.preview != nil { b.now = last?.now }
         let ids = model.recent.filter { $0.kind == .playlist }.map(\.id), all = model.playlists
         let lists = ids.compactMap { i in all.first { $0.id == i } } + all.filter { !ids.contains($0.id) }
         b.lists = lists.prefix(6).map { p in
-            let songs = model.songs(p), isOn = model.isPlaying && model.queue.source?.kind == .playlist && model.queue.source?.id == p.id
+            let songs = model.songs(p), isOn = model.ownIsPlaying && model.ownSource?.kind == .playlist && model.ownSource?.id == p.id
             return .init(id: p.id, name: p.name, songs: p.songIDs.count, cover: songs.first.flatMap { model.catalogue.album(ofSong: $0.id)?.coverArt }, isPlaying: isOn)
         }
         return b
@@ -63,6 +64,7 @@ final class WidgetFeed {
     }
 
     func act(_ w: Remote.Wish) async {
+        model.controlHere()
         switch w {
         case .toggle: await model.toggle()
         case .next: await model.next()

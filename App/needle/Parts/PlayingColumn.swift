@@ -7,7 +7,7 @@ import SwiftUI
 struct PlayingColumn: View {
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
-    var body: some View { VStack(spacing: 0) { playing; if model.queue.isEmpty || place.page == .upNext { Spacer(minLength: 0) } else { queue } } }
+    var body: some View { VStack(spacing: 0) { ElsewhereNote().padding([.horizontal, .top], 12); playing; if model.queue.isEmpty || place.page == .upNext { Spacer(minLength: 0) } else { queue } } }
 
     @ViewBuilder private var queue: some View {
         #if os(macOS)
@@ -36,9 +36,10 @@ struct PlayingColumn: View {
                     Button("Shuffle", systemImage: "shuffle") { run { await model.setShuffled(!model.queue.isShuffled) } }.modifier(Switched(isOn: model.queue.isShuffled))
                     Button("Repeat", systemImage: model.now.repeat == .one ? "repeat.1" : "repeat") { run { await model.setRepeat(model.now.repeat == .off ? .all : model.now.repeat == .all ? .one : .off) } }.modifier(Switched(isOn: model.now.repeat != .off))
                     #endif
-                    SoundControls()
+                    SoundControls(isNamedBelow: true)
                 }
                 .padding(.top, 4)
+                if model.controlled != nil { DeviceButton(isNamed: true).font(.callout).foregroundStyle(.secondary).padding(.top, 8) }
                 if let p = model.soundPath { ViewThatFits(in: .horizontal) { Text(p.line + (p.isCopyChanged ? "" : ", as it is on the server")).lineLimit(1); Text(p.line) }.font(.callout).foregroundStyle(.secondary).padding(.top, 8).help(p.steps.map { "\($0.title): \($0.text)" + ($0.note.map { ". \($0)" } ?? "") }.joined(separator: "\n")) }
                 // Away from the controls, so nobody adds a song when they meant to skip it.
                 HStack { into(s); Spacer(minLength: 8); Heart(song: s, size: 16).foregroundStyle(model.isLoved(s) ? .primary : .secondary).frame(height: 28) }.padding(.top, 14)
@@ -52,7 +53,7 @@ struct PlayingColumn: View {
     }
 
     @ViewBuilder private var from: some View {
-        if model.preview != nil { Text("Paused for the preview") } else if let s = model.queue.source {
+        if model.preview != nil, model.controlled == nil { Text("Paused for the preview") } else if let s = model.queue.source {
             Button(model.queue.current?.isAdded == true ? "then back to \(s.title)" : "from \(s.title)") {
                 place.open(s.page)
             }

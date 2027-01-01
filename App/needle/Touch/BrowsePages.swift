@@ -374,7 +374,7 @@ struct Dock: View {
                         HStack(alignment: .center, spacing: 20) {
                             sleeve(148)
                             VStack(alignment: .leading, spacing: 0) {
-                                names(s, 24); Spacer(minLength: 4)
+                                HStack(alignment: .top, spacing: 4) { names(s, 24); Spacer(minLength: 0); DeviceButton(side: 40, size: 16).padding(.top, -6) }; Spacer(minLength: 4)
                                 SeekBar(height: 5, isStacked: true); Transport(size: 26, gap: 30).frame(maxWidth: .infinity)
                             }
                             .frame(height: 148)
@@ -386,7 +386,7 @@ struct Dock: View {
                     HStack(spacing: 16) {
                         sleeve(84)
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 12) { names(s, 20).frame(maxWidth: .infinity, alignment: .leading); Transport(size: 22, gap: 22); queueButton }
+                            HStack(spacing: 12) { names(s, 20).frame(maxWidth: .infinity, alignment: .leading); Transport(size: 22, gap: 22); DeviceButton(side: 40, size: 16); queueButton }
                             SeekBar(height: 4)
                         }
                     }
@@ -401,7 +401,7 @@ struct Dock: View {
         Button { place.showsPlayer = true } label: { Cover(album: model.currentAlbum, size: .full).frame(width: side, height: side) }.buttonStyle(.plain).matchedTransitionSource(id: "sleeve", in: space).accessibilityLabel("Now Playing")
     }
     private func names(_ s: Song, _ size: Double) -> some View {
-        VStack(alignment: .leading, spacing: 1) { Text(s.title).headline(size).lineLimit(isLarge ? 2 : 1); Text(s.artist ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+        VStack(alignment: .leading, spacing: 1) { Text(s.title).headline(size).lineLimit(isLarge ? 2 : 1); (model.controlled.map { Text("\(s.artist ?? ""), \($0.place)") } ?? Text(s.artist ?? "")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
     }
     private var queueButton: some View { Button("Queue", systemImage: "list.bullet") { place.open(.upNext) }.labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect) }
 

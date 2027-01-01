@@ -186,6 +186,24 @@ import XCTest
         app.buttons[isPad ? "Back" : "BackButton"].firstMatch.tap(); see("Single songs")
     }
 
+    /// An Apple TV plays. It's taken over, told what to play, and left alone again.
+    func testOtherDevice() {
+        launch("-open", "playlist:Sunday", "-elsewhere", "Living Room")
+        see("Control Living Room"); picture("device-elsewhere")
+        text("Control Living Room").tap()
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Control Living Room"].exists)
+        tap("Next Song"); tap("Pause")
+        XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 4))
+        if isPad { app.buttons["Now Playing"].firstMatch.tap() } else { app.buttons["mini"].tap() }
+        XCTAssertEqual(app.staticTexts["title"].firstMatch.label, "Glasshouse Weather")
+        tap("Plays on Living Room"); picture("device-menu")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'This i'")).firstMatch.tap()
+        // What was on here waits where it was.
+        let back = app.staticTexts.matching(NSPredicate(format: "identifier == 'title' AND label == 'Salt Year'")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5)); picture("device-back")
+    }
+
     func testSearchPlaysNext() {
         launch("-open", "search")
         startTyping(); app.textFields["line"].typeText("okafor")

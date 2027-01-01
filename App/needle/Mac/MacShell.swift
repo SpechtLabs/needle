@@ -28,7 +28,7 @@ struct Shell: View {
                 content.frame(maxWidth: .infinity, maxHeight: .infinity).environment(\.isWide, page > 620).onGeometryChange(for: Double.self) { $0.size.width } action: { page = $0 }
                 if width > 900 { Divider().ignoresSafeArea(); PlayingColumn().frame(width: min(360, max(290, width * 0.26))) }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if width <= 900 { PlayingBar() } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if width <= 900 { VStack(spacing: 0) { ElsewhereNote().padding(.horizontal, 20).padding(.bottom, 8); PlayingBar() } } }
             .background(Color.page).ignoresSafeArea(edges: .top)
             .toolbar(removing: .title).toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }

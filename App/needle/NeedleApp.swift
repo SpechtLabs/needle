@@ -100,6 +100,7 @@ import SwiftUI
         #endif
         do {
             let server = MockNavidrome(signIn: .proxy), folder = DemoFolder.fresh()
+            server.setLive(true)
             let m = try AppModel(folder: folder, network: NetworkWatch(monitored: false), secrets: Forgetful(), system: !Staging.isOn, access: .personal)
             place.model = m; mock = server; isDemo = true; model = m; feedWidgets(m)
             await m.start()
@@ -137,6 +138,7 @@ struct Root: View {
                     else { Shell() }
                 }
                 .environment(model).environment(stage.place)
+                .onChange(of: model.notice) { _, n in if let n { stage.place.say(n.text) } }
             } else if let p = stage.problem { ContentUnavailableView("needle can't start", systemImage: "exclamationmark.triangle", description: Text(p)) } else { Color.clear }
         }
         .modifier(Staging.Look())

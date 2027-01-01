@@ -44,6 +44,11 @@ enum Staging {
             await m.pause(); await m.seek(to: 72)
             await m.addToQueue(["赤いポスト", "Canal Lights", "Voicemail From a Tunnel"].compactMap { song($0) })
         }
+        // `-elsewhere "Living Room"`: an Apple TV that plays. The step `control` takes it over.
+        if let name = value("elsewhere"), let p = m.playlists.first(where: { $0.name.hasPrefix("Sunday") }) {
+            mock.addDevice(name: name, source: ("playlist", p.id, p.name), songs: m.songs(p).map { ($0.id, $0.title, $0.artist ?? "") }, at: 41)
+            await wait { !m.devices.isEmpty }
+        }
         if value("situation") == "downloads" {
             for p in m.playlists where p.name.hasPrefix("Sunday") { await m.keep(QueueSource(.playlist, id: p.id, title: p.name)) }
             for a in m.catalogue.albums.prefix(1) { await m.keep(QueueSource(.album, id: a.id, title: a.name)) }
@@ -90,6 +95,7 @@ enum Staging {
             case "player": place.showsPlayer = true
             case "typing": place.isTyping = true
             case "song": if let s = song(with) { await m.play(m.catalogue.album(ofSong: s.id)!, from: s); await m.pause() }
+            case "control": if let d = m.devices.first { await m.control(d); await wait { m.isFarKnown } }
             case "undo": place.undo()
             case "steer": if let s = m.pickedSongs.first { m.steer([s], .never); place.say(Steering.said(.never, 0)) }
             #if os(macOS)
