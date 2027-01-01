@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.6](https://github.com/SpechtLabs/needle/compare/v0.1.5...v0.1.6) (2027-01-01)
+
+
+### Features
+
+* describe a playlist on Mac, iPhone and iPad ([da504dc](https://github.com/SpechtLabs/needle/commit/da504dc855fcec343aff182acfcae8816b05db19))
+* keep several drafts, go on after a break, and say what happened above the line ([2ae68fb](https://github.com/SpechtLabs/needle/commit/2ae68fbd27934a69e5489c421cfbbbbf515461ff))
+* let a description wait its turn, and say more while a playlist is written ([9c0307a](https://github.com/SpechtLabs/needle/commit/9c0307a0cc6b54524814295697bcec42f4e298fa))
+* let the devices of one account control each other ([5032559](https://github.com/SpechtLabs/needle/commit/503255995ec900653e50b66deef16219565b87a0))
+* offer the devices when nothing is on, and write a guide for them ([9acf0e1](https://github.com/SpechtLabs/needle/commit/9acf0e11dbddb4e3dafc2d664f37102b53d6153c))
+* pick songs that sound like the ones you love, and go by mood and tempo ([39bfcb9](https://github.com/SpechtLabs/needle/commit/39bfcb9cd96c7af3cb6fdc3c09afff1fb985f83b))
+* pick the device to play on, on Mac, iPhone and iPad ([2ade6fa](https://github.com/SpechtLabs/needle/commit/2ade6faf7016691b2c623d6e05a45703174fbef2))
+* write playlists from a description through needle's server ([2e2f8b9](https://github.com/SpechtLabs/needle/commit/2e2f8b92fdbbf47e0b4cdbd76eb635524302ae30))
+
+
+### Bug Fixes
+
+* don't lose the first press on Apple TV ([9fff624](https://github.com/SpechtLabs/needle/commit/9fff6245a05187cd7554cb5e9f64714d9771ee5a))
+* keep saying what a list is about after another order ([f5b05c0](https://github.com/SpechtLabs/needle/commit/f5b05c028d19425c509d83fd0c101235ebe00791))
+* let Back leave the resting picture on Apple TV, not needle ([c609854](https://github.com/SpechtLabs/needle/commit/c609854a11bf59420a6da0e4a3eaca3987ec560b))
+* read better on an iPhone Duo and with iOS 27 ([1822731](https://github.com/SpechtLabs/needle/commit/18227313da4af7ee7cf5f5e779370f17a530b15a))
+* treat another order as a change, and keep the way back clean after looking at a list ([81264e9](https://github.com/SpechtLabs/needle/commit/81264e9381f53e0fc1a696cdafeeb2f553db0159))
+
 ## [0.1.5](https://github.com/SpechtLabs/needle/compare/v0.1.4...v0.1.5) (2026-12-31)
 
 
