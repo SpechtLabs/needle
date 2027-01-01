@@ -105,6 +105,7 @@ import Testing
         c.change(id, "mix it up"); #expect(await soon { !c.isBusy })
         let d = try #require(c.draft(id))
         #expect(d.songIDs == old.reversed() && d.trouble == nil && d.turns.last?.sentence == "The same songs in another order" && d.brought.isEmpty)
+        #expect(d.understood.hasPrefix("Warm"), "the head still says what the list is about")
         await m.undo(); #expect(c.draft(id)?.songIDs == old)
     }
 

@@ -103,7 +103,7 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored private var current: Run?
     /// What was there when the request went out.
-    private struct Run { let id = UUID(); var draft: String, was: Draft?, isNew: Bool, isFirst: Bool, goesOn: Bool, began: Int, lacks = "" }
+    private struct Run { let id = UUID(); var draft: String, was: Draft?, isNew: Bool, isFirst: Bool, goesOn: Bool, began: Int, lacks = "", isNewList = false }
     /// How long a song waits for the one before it, how long with many of them, and how long the first word may take.
     @ObservationIgnored var pace = (song: Duration.milliseconds(90), rush: Duration.milliseconds(30), patience: Duration.seconds(120))
 
@@ -211,8 +211,7 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         case .name(let s): if !d.isNamed, !r.goesOn { d.name = s; announcement = "Called \(s)." }
         case .lacks(let s): d.lacks = s; current?.lacks = s
         case .length(let minutes, let songs): d.goal = .init(minutes: minutes, songs: songs)
-        // Something else altogether, so the old sentence doesn't describe it any more.
-        case .clear: isLeaving = true; t.gone = d.songIDs; d.lacks = ""; if !t.understood.isEmpty { d.understood = t.understood }
+        case .clear: isLeaving = true; t.gone = d.songIDs; current?.isNewList = true
         case .remove(let id):
             d.songIDs.removeAll { $0 == id }
             if t.added.contains(id) { t.added.removeAll { $0 == id } } else { t.gone.append(id) }
@@ -234,6 +233,8 @@ public struct Draft: Codable, Sendable, Equatable, Identifiable {
         let isMoved = !r.isFirst && Self.isOther(r.was?.songIDs ?? [], d.songIDs), came = t.size != r.began || isMoved, did = came || (r.goesOn && r.began > 0)
         let why = (failed ?? (came || isStopped || r.goesOn ? nil : .nothing)).map { Draft.Trouble(kind: $0, wish: t.wish, lacks: r.lacks, did: did) }
         if did {
+            // Something else altogether, so the old sentence doesn't describe it any more. Another order of it is still the same list.
+            if r.isNewList, let was = r.was?.songIDs, was.filter(Set(d.songIDs).contains).count * 2 < was.count { edit(r.draft) { if !t.understood.isEmpty { $0.understood = t.understood }; $0.lacks = r.lacks } }
             edit(r.draft) { $0.isOpen = false; $0.trouble = why; if isMoved { $0.turns[$0.turns.count - 1].isMoved = true }; if isStopped { $0.turns[$0.turns.count - 1].isStopped = true } }
             announcement = isStopped ? "Stopped at \(d.songIDs.count) songs." : why != nil ? "" : r.isFirst ? "Done. \(d.songIDs.count) songs. \(d.lacks)" : [t.understood, (draft(r.draft)?.turns.last?.sentence ?? "") + ".", r.lacks].filter { !$0.isEmpty }.joined(separator: " ")
             if r.isNew, !isStopped, why == nil { took = Array(([Int((ContinuousClock.now - since).components.seconds)] + took).prefix(3)) }
