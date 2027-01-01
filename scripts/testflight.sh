@@ -4,6 +4,7 @@
 #   scripts/testflight.sh dev            a build for the developer, from this commit
 #   scripts/testflight.sh release v1.2.3 a release, which the group "Distribution" gets
 #   scripts/testflight.sh build          only the archives, nothing is uploaded
+#   scripts/testflight.sh sign           whether the key may sign, nothing is uploaded
 #
 # "dev" never touches a group: App Store Connect gives new builds to groups with
 # automatic distribution by itself. "Distribution" has that turned off, and only
@@ -20,8 +21,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mode="${1:-}"
 case "$mode" in
   dev | build) ;;
-  release) [ $# -eq 2 ] || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 1; } ;;
-  *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  sign) : "${ASC_KEY_PATH:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" ;;
+  release) [ $# -eq 2 ] || { sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 1; } ;;
+  *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
 team=KY9PJFKQ58
 version="$(sed -n 's/^MARKETING_VERSION *= *\([0-9.]*\).*/\1/p' App/Version.xcconfig)"
@@ -34,10 +36,11 @@ if [ "$mode" = release ]; then
 fi
 # Each commit has a higher number than the one before, whoever builds it.
 build="$(git rev-list --count HEAD)"
-[ -z "$(git status --porcelain)" ] || [ "$mode" = build ] || { echo "There are changes that aren't committed" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || [ "$mode" = build ] || [ "$mode" = sign ] || { echo "There are changes that aren't committed" >&2; exit 1; }
 
 out="$PWD/dist/testflight"
-rm -rf "$out"
+# To try a key, any archive will do.
+[ "$mode" = sign ] && [ -d "$out/ios.xcarchive" ] || rm -rf "$out"
 mkdir -p "$out"
 auth=()
 if [ -n "${ASC_KEY_PATH:-}" ]; then
@@ -70,16 +73,32 @@ upload() { # name
   echo "Uploaded $1 $version ($build)"
 }
 
-archive ios needle iOS
-archive tv needleTV tvOS
+[ -d "$out/ios.xcarchive" ] || archive ios needle iOS
+[ "$mode" = sign ] || archive tv needleTV tvOS
 [ "$mode" != build ] || exit 0
 
+where="upload"
+[ "$mode" != sign ] || where="export"
 plutil -create xml1 "$out/export.plist"
-for pair in method=app-store-connect destination=upload teamID=$team signingStyle=automatic; do
+for pair in method=app-store-connect destination=$where teamID=$team signingStyle=automatic; do
   plutil -insert "${pair%%=*}" -string "${pair#*=}" "$out/export.plist"
 done
 # Otherwise Xcode may choose another number than the one that's looked for below.
 plutil -insert manageAppVersionAndBuildNumber -bool false "$out/export.plist"
+if [ "$mode" = sign ]; then
+  # The same step as in a release, except that the result stays here. The role of
+  # a key can't be asked for, so this is the only way to know.
+  rm -rf "$out/signed"
+  if ! xcodebuild -exportArchive -archivePath "$out/ios.xcarchive" -exportPath "$out/signed" \
+    -exportOptionsPlist "$out/export.plist" -allowProvisioningUpdates "${auth[@]}" > "$out/sign.log" 2>&1; then
+    grep -E "error:" "$out/sign.log" | sort -u | head -5 >&2
+    ! grep -q "Cloud signing permission" "$out/sign.log" || echo 'The key may not sign. It needs the access "Admin", and a key keeps the access it was made with: make a new one' >&2
+    exit 1
+  fi
+  rm -rf "$out/signed"
+  echo "The key may sign for TestFlight"
+  exit 0
+fi
 upload ios
 upload tv
 

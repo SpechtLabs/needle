@@ -59,6 +59,12 @@ def call(path, query=None, body=None):
     except urllib.error.HTTPError as e:
         if e.code >= 500 or e.code == 429:
             raise
+        if e.code == 401:
+            sys.exit("Apple doesn't know this key. Either the Key ID or the Issuer ID isn't the one that belongs to the file, "
+                     "or the key was revoked, or it's another kind of key: it has to come from App Store Connect, "
+                     "Users and Access, Integrations, Team Keys, and not from the developer website")
+        if e.code == 403:
+            sys.exit(f'The key may not do this ({path}). It needs the access "Admin"')
         sys.exit(f"Apple refused {path}: {e.code} {e.read().decode(errors='replace')[:600]}")
 
 
