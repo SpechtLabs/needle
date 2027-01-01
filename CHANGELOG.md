@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9](https://github.com/SpechtLabs/needle/compare/v0.1.8...v0.1.9) (2027-01-01)
+
+
+### Features
+
+* give needle a new icon, a woodpecker whose beak is the needle ([be01654](https://github.com/SpechtLabs/needle/commit/be01654df7d3b1c2dd4fa6455fa049a7e556b62b))
+
 ## [0.1.8](https://github.com/SpechtLabs/needle/compare/v0.1.7...v0.1.8) (2027-01-01)
 
 
