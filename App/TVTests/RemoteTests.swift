@@ -121,12 +121,45 @@ import XCTest
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 8) || app.state == .runningBackgroundSuspended)
     }
 
+    /// The remote can't talk here, so the words come from the keyboard of the same text entry.
+    func testDescribe() {
+        launch(); see("Salt Year")
+        remote.press(.up); XCTAssertTrue(text("Describe a Playlist").waitForExistence(timeout: 8)); sleep(1)
+        for _ in 0..<8 where !text("Describe a Playlist").hasFocus { remote.press(.up); sleep(1) }
+        XCTAssertTrue(text("For instance").waitForExistence(timeout: 3)); picture("describe")
+        remote.press(.select); sleep(2); picture("describe-talk")
+        app.typeText("Slow, with a harp"); sleep(1); picture("describe-said")
+        press("Done"); XCTAssertTrue(text("Slow Afternoon").waitForExistence(timeout: 10)); picture("describe-writing")
+        XCTAssertTrue(text("Not saved yet").waitForExistence(timeout: 15)); sleep(1); picture("describe-done")
+        // Back, and it's the row with the focus above the playlists.
+        remote.press(.menu); XCTAssertTrue(text("Press to open it").waitForExistence(timeout: 5)); sleep(1); picture("describe-kept")
+        remote.press(.select); XCTAssertTrue(text("Save").waitForExistence(timeout: 5)); sleep(1)
+        // Change it in words, then save it.
+        remote.press(.right); remote.press(.right); sleep(1); picture("describe-change"); remote.press(.select); sleep(2)
+        app.typeText("less loud"); sleep(1); press("Done")
+        XCTAssertTrue(text("Not saved yet · 4").waitForExistence(timeout: 15)); picture("describe-changed")
+        sleep(1); remote.press(.right); sleep(1); remote.press(.select)
+        XCTAssertTrue(text("Press to play it").waitForExistence(timeout: 8)); XCTAssertFalse(text("Not saved yet").exists); picture("describe-saved")
+    }
+    /// Walks down to a button of the system's keyboard and presses it.
+    private func press(_ name: String) {
+        let b = app.buttons[name].firstMatch
+        for _ in 0..<8 where !(b.exists && b.hasFocus) { remote.press(.down); usleep(600_000) }
+        remote.press(.select)
+    }
+
+    func testNoModelNoDescribing() {
+        launch("-model", "off"); see("Salt Year")
+        remote.press(.up); XCTAssertTrue(text("Search").waitForExistence(timeout: 8)); sleep(2)
+        XCTAssertFalse(text("Describe a Playlist").exists)
+    }
+
     func testSearch() {
         launch(); see("Salt Year")
         remote.press(.up); XCTAssertTrue(text("Search").waitForExistence(timeout: 5)); sleep(1)
         for _ in 0..<5 { remote.press(.up) }
         // Up at the very top changes nothing.
-        XCTAssertTrue(text("Search").exists); remote.press(.select); sleep(2); picture("search")
+        XCTAssertTrue(text("For instance").exists); remote.press(.down); sleep(1); remote.press(.select); sleep(2); picture("search")
         app.typeText("canal"); sleep(1); picture("search-found")
         XCTAssertTrue(text("Canal Lights").waitForExistence(timeout: 5))
     }

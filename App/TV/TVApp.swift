@@ -31,8 +31,8 @@ import SwiftUI
     @ObservationIgnored private var mock: MockNavidrome?
     @ObservationIgnored private var folder: URL?
 
-    /// The server without its password, which is in the keychain, and the queue with the place in it.
-    private static let precious = ["settings.json", "session.json"]
+    /// The server without its password, which is in the keychain, the queue with the place in it, and what isn't saved yet.
+    private static let precious = ["settings.json", "session.json", "drafts.json"]
     /// The system promises 500 KB in all.
     private static let most = 200_000
 
@@ -83,6 +83,8 @@ import SwiftUI
         do {
             let server = MockNavidrome(signIn: .proxy), f = DemoFolder.fresh()
             server.setLive(true)
+            let how = UserDefaults.standard.string(forKey: "model")
+            server.setModel(how != "off", wait: how == "slow" ? 5 : 1, pause: how == "slow" ? 0.6 : 0.15)
             let m = try AppModel(folder: f, network: NetworkWatch(monitored: false), secrets: Forgetful(), access: .personal)
             m.change { $0.loadsRecent = false }
             await m.start()

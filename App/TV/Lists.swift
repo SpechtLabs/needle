@@ -81,7 +81,7 @@ struct NextScreen: View {
     }
 }
 
-/// Above the player: every playlist, and the search as the first row.
+/// Above the player: every playlist. The ways to describe one and to search come first, with what isn't saved yet between them.
 struct ListsScreen: View {
     /// The playlist to begin at, by its ID on the server.
     var first: String?
@@ -90,7 +90,10 @@ struct ListsScreen: View {
     @FocusState private var focus: String?
     @State private var rest = Rest<String>()
 
+    @State private var talk: Talk.Call?
+
     private struct Item: Identifiable { var source: QueueSource; var songs: [Song]; var id: String { source.kind.rawValue + source.id } }
+    private static func row(_ d: Draft) -> String { "draft" + d.id }
     private var items: [Item] {
         let loved = model.lovedSongs
         return (loved.isEmpty ? [] : [Item(source: QueueSource(.songs, id: "favorites", title: "Favorites"), songs: loved)])
@@ -98,10 +101,11 @@ struct ListsScreen: View {
     }
 
     var body: some View {
-        let all = items, big = all.first { $0.id == focus }
+        let all = items, c = model.composer, unsaved = c.unsaved, big = all.first { $0.id == focus }, draft = unsaved.first { Self.row($0) == focus }
         HStack(alignment: .top, spacing: 100) {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    ways(unsaved)
                     Button { go(.search) } label: { row("Search", "Say it or type it") { Image(systemName: "magnifyingglass").font(.system(size: 54, weight: .medium)) } }
                         .buttonStyle(RowButton(corner: 22)).focused($focus, equals: "search")
                     ForEach(all) { i in
@@ -120,21 +124,15 @@ struct ListsScreen: View {
             }
             .scrollClipDisabled().frame(width: 1120).focusSection()
             // The system would take the first row, which is the search.
-            .task { let first = all.first { $0.source.id == self.first }?.id ?? all.first { $0.source == model.queue.source }?.id ?? all.first?.id ?? "search"; try? await Task.sleep(for: .milliseconds(50)); focus = first }
-            Group {
-                if let big {
-                    VStack(alignment: .leading, spacing: 26) {
-                        Mosaic(albums: model.sleeves(big.songs)).frame(width: 580, height: 580).id(big.id).transition(.opacity)
-                        Text("Press to play it\(big.source == model.queue.source ? " from the start" : ""). Hold for shuffle and more.\nWhat you queued stays in the queue.").font(.system(size: 28)).foregroundStyle(.secondary)
-                    }
-                } else if focus == "search", !all.isEmpty { Text("A song, an artist or an album, said or typed.").font(.system(size: 34)).foregroundStyle(.secondary) } else if all.isEmpty { Text("There are no playlists on the server yet. Make one in needle on an iPhone, iPad or Mac, or search for a song.").font(.system(size: 34)).foregroundStyle(.secondary) }
-            }
+            .task { let first = start(all, unsaved); try? await Task.sleep(for: .milliseconds(50)); focus = first }
+            beside(big, draft, isEmpty: all.isEmpty)
             .frame(width: 580, alignment: .topLeading).padding(.top, 150)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.page).ignoresSafeArea()
+        .background { Talk(call: $talk) { if let id = c.compose($0) { go(.draft(id)) } }.frame(width: 1, height: 1) }
         .animation(.easeOut(duration: 0.2), value: focus)
-        .defaultFocus($focus, all.first { $0.source == model.queue.source }?.id ?? all.first?.id ?? "search")
+        .defaultFocus($focus, start(all, unsaved))
         // With nothing playing this is the top, and Back leaves needle.
         .onExitCommand(perform: model.currentSong == nil ? nil : { go(.player) }).onPlayPauseCommand { run { await model.toggle() } }
         .onChange(of: focus, initial: true) { rest.moved(to: focus) }
@@ -144,6 +142,53 @@ struct ListsScreen: View {
         }
     }
 
+    @ViewBuilder private func ways(_ unsaved: [Draft]) -> some View {
+        let c = model.composer
+        if c.isPossible {
+            Button { talk = .new } label: { row("Describe a Playlist", "Say what it’s for and how it should sound") { Image(systemName: "mic").font(.system(size: 54, weight: .medium)) } }
+                .buttonStyle(RowButton(corner: 22)).focused($focus, equals: "describe")
+        }
+        ForEach(unsaved) { d in
+            let songs = c.songs(d)
+            Button { go(.draft(d.id)) } label: { row(d.label, "Not saved yet · \(c.standing(d))", isOn: d.sourceID == model.queue.source?.id) { Mosaic(albums: model.sleeves(songs)) } }
+                .buttonStyle(RowButton(corner: 22)).focused($focus, equals: Self.row(d))
+                .contextMenu {
+                    if !songs.isEmpty { Button("Play", systemImage: "play") { run { await model.play(d.source, songs); go(.player) } } }
+                    if c.canSave(d) { Button("Save", systemImage: "checkmark") { c.saveDraft(d.id); say("Saved to your playlists") } }
+                    Button("Discard", systemImage: "trash", role: .destructive) { c.discard(d.id); say("Discarded") }
+                }
+        }
+    }
+    /// What the row with the focus is about.
+    @ViewBuilder private func beside(_ big: Item?, _ draft: Draft?, isEmpty: Bool) -> some View {
+        if let big {
+            VStack(alignment: .leading, spacing: 26) {
+                Mosaic(albums: model.sleeves(big.songs)).frame(width: 580, height: 580).id(big.id).transition(.opacity)
+                Text("Press to play it\(big.source == model.queue.source ? " from the start" : ""). Hold for shuffle and more.\nWhat you queued stays in the queue.").font(.system(size: 28)).foregroundStyle(.secondary)
+            }
+        } else if let draft, !draft.songIDs.isEmpty {
+            VStack(alignment: .leading, spacing: 26) {
+                Mosaic(albums: model.sleeves(model.composer.songs(draft))).frame(width: 580, height: 580).id(draft.id).transition(.opacity)
+                Text("Press to open it. Hold to play, save or discard it.").font(.system(size: 28)).foregroundStyle(.secondary)
+            }
+        } else if focus == "describe" {
+            VStack(alignment: .leading, spacing: 34) {
+                Text("For instance").font(.system(size: 30)).foregroundStyle(.secondary)
+                ForEach(examples, id: \.self) { Text($0).font(.system(size: 40)).fixedSize(horizontal: false, vertical: true) }
+            }
+        } else if focus == "search", !isEmpty { Text("A song, an artist or an album, said or typed.").font(.system(size: 34)).foregroundStyle(.secondary) } else if isEmpty { Text("There are no playlists on the server yet. Make one in needle on an iPhone, iPad or Mac, or search for a song.").font(.system(size: 34)).foregroundStyle(.secondary) }
+    }
+    /// Where somebody came from, else what plays, else the first playlist.
+    private func start(_ all: [Item], _ unsaved: [Draft]) -> String {
+        if let d = unsaved.first(where: { $0.id == first }) { return Self.row(d) }
+        if let i = all.first(where: { $0.source.id == first }) { return i.id }
+        let on = model.queue.source
+        if let d = unsaved.first(where: { $0.sourceID == on?.id }) { return Self.row(d) }
+        return (all.first { $0.source == on } ?? all.first)?.id ?? (model.composer.isPossible ? "describe" : "search")
+    }
+    private var examples: [String] {
+        ["“Something for a slow dinner. Warm voices, no ballads, two hours.”"] + (model.playlists.first { !$0.songIDs.isEmpty }.map { ["“Like \($0.name), but louder.”"] } ?? []) + ["„Zum Aufräumen. Laut und schnell, eine Stunde.“"]
+    }
     private func play(_ i: Item) { run { await model.play(i.source, i.songs); go(.player) } }
 
     private func row(_ name: String, _ detail: String, isOn: Bool = false, @ViewBuilder _ picture: () -> some View) -> some View {

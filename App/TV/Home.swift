@@ -2,8 +2,8 @@ import AppCore
 import OpenSubsonic
 import SwiftUI
 
-/// The four places there are.
-enum Spot: Equatable { case player, next, lists, search }
+/// The places there are. `list` is the playlists with one of them chosen, and a draft without an id is one that didn't come about.
+enum Spot: Equatable { case player, next, lists, search, list(String), draft(String?) }
 
 /// The player with a page above and one below it.
 struct Home: View {
@@ -22,7 +22,8 @@ struct Home: View {
             switch model.currentSong == nil && spot == .player ? .lists : spot {
             case .player: PlayerScreen(go: go, say: say).transition(way)
             case .next: NextScreen(go: go, say: say).transition(way)
-            case .lists: ListsScreen(first: visited, go: go, say: say).id(visited).transition(way)
+            case .lists, .list: ListsScreen(first: visited, go: go, say: say).id(visited).transition(way)
+            case .draft(let id): DraftScreen(id: id, go: go, say: say).id(id).transition(way)
             case .search: SearchScreen(go: go, say: say).transition(way)
             }
         }
@@ -33,6 +34,7 @@ struct Home: View {
             }
         }
         .background(Color.page).ignoresSafeArea()
+        .onAppear { model.composer.onEnd = ended }
         .onChange(of: visit, initial: true) { if let visit { visited = visit.list; go(visit.spot) } }
         .task(id: note) { if note != nil { try? await Task.sleep(for: .seconds(2.6)); withAnimation { note = nil } } }
     }
@@ -42,9 +44,19 @@ struct Home: View {
 
     private func go(_ to: Spot) {
         if to == .player, model.currentSong == nil { return }
-        if to != .lists { visited = nil }
-        edge = switch (spot, to) { case (_, .lists): .top; case (.lists, .player): .bottom; case (_, .next): .bottom; default: .top }
+        // Back from a draft, the focus is on its row.
+        if case .list(let id) = to { visited = id } else if case .draft(let id) = spot, to == .lists { visited = id } else if to != .lists { visited = nil }
+        edge = switch (spot, to) { case (.draft, .lists), (.draft, .list): .top; case (_, .draft): .bottom; case (_, .lists): .top; case (.lists, .player): .bottom; case (_, .next): .bottom; default: .top }
         withAnimation(.easeOut(duration: 0.26)) { spot = to }
+    }
+    /// A run is over. Whoever isn't looking hears of it where they are.
+    private func ended(_ e: Composer.Ending) {
+        guard let d = e.draft else {
+            if case .draft(let id) = spot, model.composer.draft(id) == nil { spot = e.isStopped ? .lists : .draft(nil) } else if !e.isStopped { say("The playlist you described didn’t come about") }
+            return
+        }
+        guard spot != .draft(d.id), !e.isStopped else { return }
+        say(e.trouble == nil ? "\(d.title) is ready, above your playlists" : "\(d.title) broke off")
     }
     private func say(_ s: String) { withAnimation { note = s } }
 }
