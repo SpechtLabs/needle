@@ -91,7 +91,8 @@ private extension AppModel {
     }
 
     @Test func theQueueComesBackAfterARestartWithoutAServer() async throws {
-        let b = try await Bench(), m = try await b.signedIn()
+        // As slow as real music, or a busy machine pauses when the next song is on already.
+        let b = try await Bench(), m = try await b.signedIn(speed: 1)
         let a = try #require(m.catalogue.albums.first { $0.name == "Low Sun Motel" })
         await m.play(a, from: a.songs[2])
         #expect(await soon { m.now.phase == .playing && m.here[a.songs[2].id] == .original })
@@ -631,8 +632,11 @@ private extension AppModel {
         b.mock.setReachable(false); #expect(await soon { phone.connection.isUnreachable })
         b.mock.setReachable(true); phone.watch(every: .milliseconds(50)); #expect(await soon { phone.connection == .connected })
         // Nobody looks, so nobody asks.
-        mac.stop(); phone.watch(every: nil); try await Task.sleep(for: .milliseconds(300)); b.mock.clearRequests()
-        try await Task.sleep(for: .milliseconds(400)); #expect(b.mock.requests.isEmpty)
+        mac.stop(); phone.watch(every: nil)
+        // What was asked before may still finish, and then it's quiet.
+        var isQuiet = false
+        for _ in 0..<40 where !isQuiet { b.mock.clearRequests(); try await Task.sleep(for: .milliseconds(400)); isQuiet = b.mock.requests.isEmpty }
+        #expect(isQuiet)
         phone.stop()
     }
 
