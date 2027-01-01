@@ -411,7 +411,7 @@ struct Dock: View {
                     .padding(14)
                 }
             }
-            .foregroundStyle(g.ink, g.ink.opacity(0.75), g.ink.opacity(0.3)).background(g.color, in: .rect(cornerRadius: 24)).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(g.ink.opacity(g.isDark ? 0.12 : 0.06)) }.environment(\.colorScheme, g.isDark ? .dark : .light)
+            .foregroundStyle(g.ink, g.ink.opacity(0.75), g.ink.opacity(0.3)).background(g.color, in: .rect(cornerRadius: 24)).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Color.needle, lineWidth: 1.5).allowsHitTesting(false) }.environment(\.colorScheme, g.isDark ? .dark : .light)
             .padding(.horizontal, 14).padding(.bottom, 10).edge(of: model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         }
     }

@@ -194,6 +194,8 @@ struct MiniPlayer: View {
         .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil && model.controlled == nil && model.devices.isEmpty).padding(.leading, 12).padding(.trailing, 8)
         // In the colour of the sleeve and solid: through glass the list behind would mix with the names.
         .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity).background { Solid(color: known == nil ? Color.side : g.color).clipShape(.capsule) }
+        // The colour of a dark sleeve is hard to tell from the page.
+        .overlay { if model.currentSong != nil || model.preview != nil { Solid(color: .needle).environment(\.colorScheme, scheme).mask { Capsule().strokeBorder(lineWidth: 1.5) }.allowsHitTesting(false) } }
         .edge(of: (model.preview?.song).flatMap(model.album) ?? model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
