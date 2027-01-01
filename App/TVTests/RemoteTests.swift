@@ -76,7 +76,9 @@ import XCTest
         launch("-situation", "shared"); see("Salt Year")
         remote.press(.up); XCTAssertTrue(text("Search").waitForExistence(timeout: 5))
         for _ in 0..<8 where !text("From Ben").exists { remote.press(.down); usleep(400_000) }
-        XCTAssertTrue(text("From Ben").waitForExistence(timeout: 3)); sleep(1); picture("lists-shared")
+        XCTAssertTrue(text("From Ben").waitForExistence(timeout: 3))
+        for _ in 0..<2 { remote.press(.down); usleep(400_000) }
+        sleep(1); picture("lists-shared")
     }
 
     /// Going to the first or last row stays on the page; only another press from there leaves it.

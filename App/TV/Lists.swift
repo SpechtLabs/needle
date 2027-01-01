@@ -110,7 +110,7 @@ struct ListsScreen: View {
                         .buttonStyle(RowButton(corner: 22)).focused($focus, equals: "search")
                     ForEach(all) { i in
                         Button { play(i) } label: {
-                            row(i.source.title, i.given.map(\.given) ?? Text("\(Say.count(i.songs.count, "song")) · \(Say.length(i.songs.reduce(0) { $0 + ($1.duration ?? 0) }))"), isOn: i.source == model.queue.source) { Mosaic(albums: model.sleeves(i.songs)).overlay(alignment: .bottomTrailing) { if let f = i.given?.from { Face(person: f.owner, size: 46).offset(x: 10, y: 10).accessibilityHidden(true) } } }
+                            row(i.source.title, i.given.map { $0.given(news: focus == i.id ? Color(light: 0xA83A00, dark: 0xA83A00) : .needle) } ?? Text("\(Say.count(i.songs.count, "song")) · \(Say.length(i.songs.reduce(0) { $0 + ($1.duration ?? 0) }))"), isOn: i.source == model.queue.source) { Mosaic(albums: model.sleeves(i.songs)).overlay(alignment: .bottomTrailing) { if let f = i.given?.from { Face(person: f.owner, size: 46).offset(x: 10, y: 10).accessibilityHidden(true) } } }
                         }
                         .buttonStyle(RowButton(corner: 22)).focused($focus, equals: i.id)
                         .contextMenu {

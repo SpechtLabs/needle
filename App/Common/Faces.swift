@@ -30,10 +30,11 @@ struct GivenMosaic: View {
 
 extension SavedPlaylist {
     /// "From Ben", and what's worth knowing about it in a list: new songs first.
-    var given: Text {
+    var given: Text { given(news: .needle) }
+    func given(news: Color) -> Text {
         guard let f = from else { return Text("") }
         let who = Text("From \(f.owner.name)")
-        if !f.fresh.isEmpty { return Text("\(who) · \(Text("\(f.fresh.count) new \(f.fresh.count == 1 ? "song" : "songs")").foregroundStyle(Color.needle).fontWeight(.semibold))") }
+        if !f.fresh.isEmpty { return Text("\(who) · \(Text("\(f.fresh.count) new \(f.fresh.count == 1 ? "song" : "songs")").foregroundStyle(news).fontWeight(.semibold))") }
         return f.role == .listen ? Text("\(who) · listen only") : who
     }
 }
