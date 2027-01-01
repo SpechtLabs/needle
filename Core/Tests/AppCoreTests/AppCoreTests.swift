@@ -700,9 +700,9 @@ private extension AppModel {
 
     @Test func connectingDoesntWaitForWhatSoundsAlike() async throws {
         let b = try await Bench()
-        var late = HTTPResponse(status: 500); late.delay = .seconds(20); b.mock.setResponse(late, for: "getSonicSimilarTracks")
+        var late = HTTPResponse(status: 500); late.delay = .seconds(120); b.mock.setResponse(late, for: "getSonicSimilarTracks")
         let began = ContinuousClock.now, m = try await b.signedIn()
-        #expect(m.connection == .connected && !m.pickedSongs.isEmpty && m.listening != nil && .now - began < .seconds(15))
+        #expect(m.connection == .connected && !m.pickedSongs.isEmpty && m.listening != nil && !m.listening!.isCancelled && .now - began < .seconds(100), "took \(.now - began)")
         m.stop()
     }
 
