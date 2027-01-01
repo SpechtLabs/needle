@@ -18,6 +18,8 @@ struct Hero<Under: View>: View {
     var hasSongs = true
     /// Without a name of its own yet, and without a song to play.
     var isPale = false, isReady = true
+    /// A smaller cover, where the songs matter more.
+    var isSmall = false, isPlaying = false
     /// How far its download is, under the rest.
     var standing: String?
     var play: () -> Void, shuffle: () -> Void
@@ -44,7 +46,8 @@ struct Hero<Under: View>: View {
                 .padding(.bottom, 14)
             } else {
                 VStack(spacing: 0) {
-                    Mosaic(albums: albums).frame(width: type.isAccessibilitySize ? 150 : 236, height: type.isAccessibilitySize ? 150 : 236).padding(.bottom, 20)
+                    let size = isSmall ? type.isAccessibilitySize ? 96.0 : 132 : type.isAccessibilitySize ? 150 : 236
+                    Mosaic(albums: albums).frame(width: size, height: size).padding(.bottom, isSmall ? 14 : 20)
                     words(.center, title.count > 26 ? 30 : 38)
                     if hasSongs { buttons.padding(.top, 18) }
                 }
@@ -54,7 +57,7 @@ struct Hero<Under: View>: View {
         .padding(.bottom, 42).foregroundStyle(ground.ink).padding(.horizontal, Fit.side).padding(.top, 8).frame(maxWidth: .infinity)
         .background { VStack(spacing: 0) { ground.color; LinearGradient(colors: [ground.color, .page], startPoint: .top, endPoint: .bottom).frame(height: 48) }.padding(.top, -600).padding(.leading, -sides.leading).padding(.trailing, -sides.trailing) }
     }
-    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle, savesInstead: savesInstead, save: save).disabled(!isReady) }
+    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle, savesInstead: savesInstead, save: save, isPlaying: isPlaying).disabled(!isReady) }
     @ViewBuilder private func words(_ side: TextAlignment, _ size: Double) -> some View {
         Text(title).headline(size).multilineTextAlignment(side).lineLimit(3).minimumScaleFactor(0.6).opacity(isPale ? 0.45 : 1).accessibilityAddTraits(.isHeader)
         under().multilineTextAlignment(side).padding(.top, 2)
@@ -87,10 +90,11 @@ struct Toast: View {
     @Environment(Place.self) private var place
     var body: some View {
         // The queue's sheet says it itself.
-        if let m = place.message, !(place.isTyping || place.isSplit || place.showsQueue || place.isOnDraft) {
+        if let m = place.message, !(place.isTyping || place.isSplit || place.showsQueue || place.isOnDraft && m.open == nil && !place.showsPlayer) {
             HStack(spacing: 14) {
                 Text(m.text).font(.subheadline.weight(.medium)).lineLimit(2)
                 if m.canUndo { Button("Undo") { place.undo() }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
+                if let p = m.open { Button("Open") { place.open(p) }.font(.subheadline.weight(.bold)).buttonStyle(.plain).frame(minHeight: 44).contentShape(.rect) }
             }
             .padding(.horizontal, Fit.side).frame(minHeight: 46).background { Capsule().fill(Color.page).stroke(Color.hair).shadow(color: .black.opacity(0.18), radius: 14, y: 4) }.padding(.horizontal, 24).padding(.bottom, 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -238,7 +242,7 @@ struct TouchPlaylist: View {
                 PlaylistList(playlist: playlist, header: {
                     if hasHead {
                         Hero(albums: albums, title: playlist.name, meta: AppModel.sum(songs) + (playlist.isReadOnly ? " · Can't be changed here" : ""), ground: ground, hasSongs: !songs.isEmpty, standing: model.standing(source),
-                             play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { EmptyView() }.padding(.bottom, 8)
+                             play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { if let about = playlist.sentence { Text(about).font(.subheadline).fixedSize(horizontal: false, vertical: true) } }.padding(.bottom, 8)
                     }
                 }, ending: playlist.isReadOnly || isBusy || edit.isEditing ? nil : AnyView(ending))
                 // Grows with the first songs and then stays, so the field doesn't jump when the keyboard comes or goes.

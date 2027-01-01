@@ -37,12 +37,10 @@ struct Sidebar: View {
                     .contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
                 }
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
-                if model.composer.isOffered {
-                    HStack {
-                        Label(model.composer.draft?.title ?? "Describe a Playlist", systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1)
-                        if model.composer.draft != nil { Spacer(minLength: 4); Text("Draft").font(.callout).opacity(0.7) }
-                    }
-                    .foregroundStyle(model.composer.draft == nil ? .secondary : .primary).tag(Page.describe)
+                if model.composer.isPossible { Label("Describe a Playlist", systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1).foregroundStyle(.secondary).tag(Page.describe) }
+                ForEach(model.composer.drafts) { d in
+                    HStack { Label(d.title, systemImage: "pencil.line").lineLimit(type.isAccessibilitySize ? 2 : 1); Spacer(minLength: 4); Text("Draft").font(.callout).opacity(0.7) }
+                        .tag(Page.draft(d.id)).contextMenu { Button("Discard Draft", role: .destructive) { place.discardDraft(d.id) } }
                 }
             }
         }

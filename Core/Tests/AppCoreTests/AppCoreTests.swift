@@ -553,7 +553,7 @@ private extension AppModel {
         // The server took a change, and the answer got lost.
         let there = try #require(m.allPlaylists.first { $0.id == id }?.server?.id), writer = Client(server: b.server.address, credentials: b.server.credentials("demo"), access: .personal)
         try await writer.replacePlaylist(id: there, songIDs: [songs[2], songs[4]])
-        let i = try #require(m.allPlaylists.firstIndex { $0.id == id }); m.allPlaylists[i].sent = .init(id: there, name: "Tunnel", songIDs: [songs[2], songs[4]], changed: nil)
+        let i = try #require(m.allPlaylists.firstIndex { $0.id == id }); m.allPlaylists[i].sent = .init(id: there, name: "Tunnel", songIDs: [songs[2], songs[4]], comment: nil, changed: nil)
         m.changePlaylist(id) { $0.songIDs = [] }; m.sending?.cancel()
         await m.syncPlaylists()
         #expect(b.mock.playlists.first { $0.id == there }?.songIDs == [])

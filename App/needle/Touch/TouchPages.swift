@@ -49,10 +49,17 @@ struct TouchLine: View {
 }
 
 private struct LineEnd: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            end
+            if !place.isSplit, place.canDescribeChange, let p = place.playlist { Button("Change in Words", systemImage: "pencil.line") { place.describe(changing: p) }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(.rect) }
+        }
+        .layoutPriority(1)
+    }
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.hasColumn) private var hasColumn
     @Environment(Place.self) private var place
-    var body: some View {
+    @ViewBuilder private var end: some View {
         if let m = place.message {
             Text(m.text).small().lineLimit(type.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8).layoutPriority(1)
             if m.canUndo { Button("Undo") { place.undo() }.fontWeight(.semibold).buttonStyle(.plain).frame(minHeight: 44).fixedSize() }

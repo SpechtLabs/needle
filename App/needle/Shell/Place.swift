@@ -3,20 +3,21 @@ import OpenSubsonic
 import Suggestions
 import SwiftUI
 
-enum Page: Hashable { case home, favorites, playlists, nowPlaying, search, upNext, songs, albums, artists, downloaded, describe, playlist(String), album(String), artist(String) }
+enum Page: Hashable { case home, favorites, playlists, nowPlaying, search, upNext, songs, albums, artists, downloaded, describe, draft(String), playlist(String), album(String), artist(String) }
 
 /// What can be done with a found song. In a playlist Return adds it, elsewhere it plays next.
 enum Verb { case add, next, queue, play }
 
 /// Where somebody is in the app, and the line they type songs into.
 @Observable final class Place {
-    struct Message: Equatable { var text: String; var canUndo = false; var again: [Song] = [] }
+    /// `open` is a page with what it's about.
+    struct Message: Equatable { var text: String; var canUndo = false; var again: [Song] = []; var open: Page? }
     struct Row: Identifiable, Equatable { var song: Song; var reason: String?; var id: String { song.id } }
 
     /// The four stacks of pages on a phone. Wider devices have one page and a way back.
     enum Tab: Hashable { case home, playlists, library, search }
 
-    @ObservationIgnored weak var model: AppModel?
+    @ObservationIgnored weak var model: AppModel? { didSet { model?.composer.onEnd = { [weak self] in self?.ended($0) } } }
     private(set) var page = Page.home
     /// The player fills the window or the screen, above every page.
     var showsPlayer = false {
@@ -148,28 +149,53 @@ enum Verb { case add, next, queue, play }
 
     // MARK: Describing a playlist
 
-    /// Words to begin with go into the field, and never over a draft without a way back to it.
+    /// The field for a new one. Words to begin with stand in it, and the ones that were there can be had back.
     func describe(_ words: String = "") {
-        if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { model?.composer.begin(words) }
+        let c = model?.composer, was = words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : c?.begin(words)
+        if c?.asksAgain != nil { c?.keepDraft() }
         isNaming = false; open(.describe)
+        if let was { otherWords = was; message = Message(text: "Your other words made room", canUndo: true) }
     }
+    @ObservationIgnored private var otherWords: String?
     /// A saved playlist, to be changed in words.
-    func describe(changing p: SavedPlaylist) { model?.composer.change(p); open(.describe) }
+    func describe(changing p: SavedPlaylist) { if let id = model?.composer.change(p) { open(.draft(id)); focus() } }
+    func compose(again id: String? = nil) {
+        guard let c = model?.composer, let new = c.compose(c.wish, again: id), id == nil else { return }
+        swap(.describe, for: .draft(new))
+    }
+    /// One page takes the place of another, also on the way back.
+    private func swap(_ old: Page, for new: Page?) {
+        if isPhone { paths = paths.mapValues { $0.compactMap { $0 == old ? new : $0 } }; return }
+        back = back.compactMap { $0 == old ? new : $0 }
+        if page == old { if let new { show(new) } else if !back.isEmpty { goBack() } else { show(.home) } }
+    }
     func saveDraft() {
-        guard let id = model?.composer.saveDraft() else { return }
-        if page == .describe {
-            if isPhone { paths[tab] = (paths[tab] ?? []).filter { $0 != .describe } + [.playlist(id)] } else { back.removeAll { $0 == .describe }; show(.playlist(id)) }
-        }
+        guard case .draft(let d) = page, let id = model?.composer.saveDraft(d) else { return }
+        swap(page, for: .playlist(id))
         message = Message(text: "Saved to your playlists")
     }
-    func discardDraft() {
-        let list = model?.composer.draft?.list
-        model?.composer.discard()
-        if page == .describe, let list { if isPhone { goBack() } else { back.removeAll { $0 == .describe }; show(.playlist(list)) } }
+    func discardDraft(_ id: String) {
+        guard let c = model?.composer else { return }
+        c.discard(id); swap(.draft(id), for: nil)
         message = Message(text: "Draft discarded", canUndo: true)
     }
+    var draft: Draft? { if case .draft(let id) = page, !isNaming { model?.composer.draft(id) } else { nil } }
     /// The draft's own line says what happened.
-    var isOnDraft: Bool { page == .describe && !isNaming && model?.composer.draft != nil && model?.composer.asksAgain == false }
+    var isOnDraft: Bool { draft.map { model?.composer.asksAgain != $0.id } ?? false }
+    /// A run is over. Whoever isn't looking hears of it where they are.
+    private func ended(_ e: Composer.Ending) {
+        let onField = page == .describe && !showsPlayer
+        guard let d = e.draft else {
+            // Back to the field, with the words in it.
+            if case .draft(let id) = page, model?.composer.draft(id) == nil { swap(page, for: .describe) }
+            else { paths = paths.mapValues { $0.filter { if case .draft(let id) = $0 { model?.composer.draft(id) != nil } else { true } } } }
+            if !onField, page != .describe || showsPlayer, !e.isStopped { message = Message(text: "The playlist you described didn't come about", open: .describe) }
+            return
+        }
+        guard page != .draft(d.id) || showsPlayer, !e.isStopped else { return }
+        let did = e.trouble?.did == true
+        message = Message(text: e.trouble == nil ? e.isChange ? "\(d.title) is changed" : "\(d.title) is ready, \(Say.count(d.songIDs.count, "song"))" : did ? "\(d.title) broke off at \(Say.count(d.songIDs.count, "song"))" : "The change to \(d.title) didn't go through", open: .draft(d.id))
+    }
     /// Puts the keyboard away.
     func escapeLine() {
         #if os(macOS)
@@ -246,11 +272,17 @@ enum Verb { case add, next, queue, play }
         model?.add(songs, to: p.id, at: i); fresh = Set(songs.map(\.id)); arrivals += 1
         message = Message(text: "Added \(Say.count(songs.count, "song")) to \(p.name)", canUndo: true)
     }
-    func undo() { guard let model, let s = model.steps.last else { return }; run { await model.undo() }; message = Message(text: "Undone: \(s.name.lowercased())") }
+    func undo() {
+        if let w = otherWords, message?.text == "Your other words made room" { otherWords = nil; model?.composer.wish = w; message = nil; return }
+        undoStep()
+    }
+    private func undoStep() { guard let model, let s = model.steps.last else { return }; run { await model.undo() }; message = Message(text: "Undone: \(s.name.lowercased())") }
     func say(_ t: String, canUndo: Bool = false) { message = Message(text: t, canUndo: canUndo) }
 
     // MARK: Suggestions
 
+    /// The line of a playlist leads to changing it in words.
+    var canDescribeChange: Bool { canSuggest && model?.composer.isPossible == true }
     var canSuggest: Bool { playlist.map { !$0.isReadOnly && !$0.songIDs.isEmpty } ?? false }
     /// What's typed goes along as a wish: "slower, no drums".
     func suggest() {

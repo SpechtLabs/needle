@@ -118,6 +118,7 @@ struct PageView: View {
             case .playlists: PlaylistsPage()
             case .favorites: TouchFavorites()
             case .describe: DescribePage()
+            case .draft(let id): DescribePage(id: id)
             case .search, .nowPlaying: TouchSearch()
             }
         }

@@ -105,7 +105,9 @@ A page with one field, and after Return that page is the playlist. There's no ch
 
 The line under the songs takes sentences here instead of titles, and says how things stand where they were typed: that it's reading, for how long, how many songs there are, what a change did. A change is one step back, however many songs it moved. A thin bar marks what the last change brought.
 
-It's a draft until somebody saves it, one at a time, kept on the device. Leaving the page asks nothing and stops nothing. On a phone the page goes along with the newest song until somebody scrolls, and then returns to the name.
+What came of the last wish stands right above that line, with the way on from it: Undo after a change, Go On after a break, a stop or a list shorter than asked, Try Again with the words still there. Under the list nobody would see it. Somebody who left the page hears of it where they are.
+
+It's a draft until somebody saves it, kept on the device. There can be several, and one is written at a time. Leaving the page asks nothing and stops nothing. On a phone the page goes along with the newest song until somebody scrolls, and then returns to the name.
 
 ## Offline
 

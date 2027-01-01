@@ -44,6 +44,7 @@ struct Shell: View {
         case .home, .nowPlaying: Measured { HomePage() }
         case .playlists: Measured { PlaylistsPage() }
         case .describe: DescribePage()
+        case .draft(let id): DescribePage(id: id).id(id)
         case .favorites: FavoritesPage()
         case .songs: SongsPage()
         case .albums: AlbumsPage()
@@ -63,7 +64,7 @@ private struct Aside: View {
         switch place.page {
         case _ where place.isNaming: true
         case .search, .upNext: true
-        case .describe: place.isOnDraft
+        case .draft: place.isOnDraft && place.message?.open == nil
         case .playlist(let id): model.playlists.first { $0.id == id }?.isReadOnly == false
         default: false
         }
@@ -74,6 +75,7 @@ private struct Aside: View {
                 HStack(spacing: 14) {
                     Text(m.text).lineLimit(1)
                     if m.canUndo { Button { place.undo() } label: { Keyed("Undo", "⌘Z") }.buttonStyle(QuietButton()) }
+                    if let p = m.open { Button("Open") { place.open(p) }.buttonStyle(QuietButton()) }
                 }
                 .padding(.horizontal, 18).frame(minHeight: 36).background { Capsule().fill(Color.page).stroke(Color.hair).shadow(color: .black.opacity(0.18), radius: 14, y: 4) }.padding(.bottom, 72)
                 .transition(.opacity)

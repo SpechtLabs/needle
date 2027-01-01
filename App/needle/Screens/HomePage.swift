@@ -137,9 +137,9 @@ struct PlaylistsPage: View {
     @State private var deleting: SavedPlaylist?
     var body: some View {
         ScrollView {
-            if model.playlists.isEmpty { First() } else {
+            if model.playlists.isEmpty, model.composer.drafts.isEmpty { First() } else {
                 LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) {
-                    if let d = model.composer.draft { DraftTile(draft: d) }
+                    ForEach(model.composer.drafts) { DraftTile(draft: $0) }
                     if place.isPhone { favorites }
                     ForEach(model.playlists) { p in Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) } }
                     Button { place.newPlaylist() } label: {

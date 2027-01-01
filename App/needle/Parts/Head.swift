@@ -41,10 +41,13 @@ struct PlaylistHead: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let there = model.songs(playlist), source = QueueSource(.playlist, id: playlist.id, title: playlist.name)
+        VStack(alignment: .leading, spacing: 0) {
         Head(title: playlist.name, meta: AppModel.sum(there) + (playlist.isReadOnly ? " · Can't be changed here" : "") + model.waits(source)) {
             Button("Play") { run { await model.play(source, there) } }.disabled(there.isEmpty)
             Button("Shuffle") { run { await model.shuffle(source, there) } }.disabled(there.isEmpty)
             if !there.isEmpty { DownloadButton(source: source) }
+        }
+        if let about = playlist.sentence { Text(about).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 680, alignment: .leading).padding(.bottom, 12) }
         }
     }
 }

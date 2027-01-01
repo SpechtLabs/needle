@@ -29,7 +29,7 @@ private struct DescribeItems: View, Items {
     var body: some View {
         if let c = model?.composer, c.isOffered {
             Button("Describe a Playlist…") { place.describe() }.keyboardShortcut("n", modifiers: [.command, .shift])
-            if c.draft != nil { Button("Save Draft") { place.saveDraft() }.keyboardShortcut("s") }
+            if place.draft != nil { Button("Save Draft") { place.saveDraft() }.keyboardShortcut("s") }
         }
     }
 }

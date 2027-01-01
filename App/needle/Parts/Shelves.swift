@@ -43,10 +43,12 @@ struct PlayButtons: View {
     var play: () -> Void, shuffle: () -> Void
     /// A draft is saved rather than shuffled. Without an action it can't be yet.
     var savesInstead = false, save: (() -> Void)?
+    /// It's on, so the button pauses it.
+    var isPlaying = false
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
-            Button("Play", systemImage: "play.fill", action: play).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: true)).accessibilityIdentifier("play-all")
+            Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill", action: play).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: true)).accessibilityIdentifier("play-all")
             if savesInstead { Button("Save", systemImage: "square.and.arrow.down") { save?() }.labelStyle(.titleOnly).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false)).disabled(save == nil) }
             else { Button("Shuffle", systemImage: "shuffle", action: shuffle).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false)) }
         }

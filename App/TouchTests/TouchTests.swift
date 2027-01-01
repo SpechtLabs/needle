@@ -221,10 +221,21 @@ import XCTest
         XCTAssertTrue(line.waitForExistence(timeout: 8)); line.tap(); keyboard()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4)); picture("describe-line")
         line.typeText("less loud"); tap("Change")
-        see("4 added, 4 taken out", 12); picture("describe-changed")
+        see("Swaps the loud ones", 12); picture("describe-changed")
         tap("Undo"); see("Undone: change")
         tap("Save"); see("Saved to your playlists"); see("Slow Afternoon"); picture("describe-saved")
         XCTAssertFalse(text("Not saved").exists)
+        // The sentence about it went along.
+        see("Warm, unhurried songs")
+    }
+
+    /// One that broke off says so, and goes on where it was. Another one can be begun beside it.
+    func testDescribeGoesOn() {
+        launch("-open", "describe", "-do", "break:9;compose:Something slow;written")
+        see("It broke off at", 12); picture("describe-broke"); tap("Go On")
+        see("Done", 12); see("18 songs"); picture("describe-went-on")
+        app.buttons["Back"].firstMatch.exists ? app.buttons["Back"].firstMatch.tap() : app.navigationBars.buttons.firstMatch.tap()
+        see("Slow Afternoon"); picture("describe-home")
     }
 
     /// A server without a model offers nothing of it.
@@ -311,7 +322,8 @@ import XCTest
         launch("-open", "home")
         if isPad { throw XCTSkip("the iPad names it on a page of its own") }
         see("Picked for today"); tap("Playlists"); see("Favorites"); see("Sunday Morning"); picture("playlists")
-        tap("New Playlist")
+        // The plus offers both ways to begin one.
+        tap("New Playlist"); XCTAssertTrue(app.buttons["Describe a Playlist"].waitForExistence(timeout: 4)); app.collectionViews.buttons["New Playlist"].firstMatch.tap()
         let f = app.textFields["Name this playlist"]; XCTAssertTrue(f.waitForExistence(timeout: 5)); keyboard(); f.typeText("Rainy Trams"); tap("Make Playlist")
         XCTAssertTrue(app.textFields["line"].waitForExistence(timeout: 5))
         app.textFields["line"].typeText("dimanche"); tap("Add Dimanche")

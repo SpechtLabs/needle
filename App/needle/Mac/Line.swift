@@ -33,6 +33,7 @@ struct Line: View {
         if let m = place.message {
             Text(m.text).foregroundStyle(.secondary).lineLimit(1)
             if m.canUndo { Button { place.undo() } label: { Keyed("Undo", "⌘Z") }.buttonStyle(QuietButton()) }
+            if let p = m.open { Button("Open") { place.open(p) }.buttonStyle(QuietButton()) }
             if !m.again.isEmpty { Button("Add Again") { place.perform(.add, m.again, evenIfIn: true) }.buttonStyle(QuietButton()) }
         } else if place.isSuggesting {
             if case .found(let s) = model.suggesting { Text("\(Say.count(s.count, "song")) that might fit").foregroundStyle(.secondary).lineLimit(1) }
@@ -41,6 +42,7 @@ struct Line: View {
             if place.isSplit { Text(Say.count(place.found.count, "song")).foregroundStyle(.secondary).monospacedDigit() }
             if place.canSuggest { Button { place.suggest() } label: { Keyed("Suggest", "⌘J") }.buttonStyle(QuietButton()).help("Songs from your library that might fit. Type first to say what you're after.") }
         }
+        if !place.isSplit, place.canDescribeChange, let p = place.playlist { Button("Change in Words", systemImage: "pencil.line") { place.describe(changing: p) }.labelStyle(.iconOnly).buttonStyle(QuietButton()).help("Change this playlist in words") }
     }
 
     /// The field keeps the keyboard while the arrows walk through the results. A text field takes these keys for

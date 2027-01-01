@@ -7,6 +7,8 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     /// Stays the same on this device, also when a playlist made here gets its place on the server.
     public let id: String
     public var name: String, songIDs: [String]
+    /// A sentence about it, which the server keeps with it.
+    public var comment: String?
     /// Somebody else's, or one the server fills by rules.
     public internal(set) var isReadOnly = false
     /// What the server had when it was last asked. Nothing for one that isn't there yet.
@@ -17,13 +19,17 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     /// What was sent last without an answer. If the server has exactly this, it's our own change and nobody else's.
     var sent: Version?
 
-    struct Version: Codable, Sendable, Hashable { var id: String, name: String, songIDs: [String], changed: Date? }
+    struct Version: Codable, Sendable, Hashable { var id: String, name: String, songIDs: [String], comment: String?, changed: Date? }
 
     /// Has changes the server doesn't know yet.
-    public var isWaiting: Bool { server.map { $0.name != name || $0.songIDs != songIDs } ?? true || isDeleted }
+    public var isWaiting: Bool { server.map { $0.name != name || $0.songIDs != songIDs || $0.comment != comment } ?? true || isDeleted }
+
+    /// The comment, unless it only says which file a playlist came from.
+    public var sentence: String? { comment.flatMap { $0.lowercased().hasPrefix("auto-imported") ? nil : $0 } }
 
     /// Takes over what the server has now and keeps what was changed here since `old`.
-    mutating func settle(on new: Version, since old: (name: String, songIDs: [String])) {
+    mutating func settle(on new: Version, since old: (name: String, songIDs: [String], comment: String?)) {
+        comment = comment == old.comment ? new.comment : comment
         name = name == old.name ? new.name : name
         songIDs = Self.merge(base: old.songIDs, mine: songIDs, theirs: new.songIDs)
         server = new
@@ -61,16 +67,16 @@ extension AppModel {
     public var playlists: [SavedPlaylist] { allPlaylists.filter { !$0.isDeleted } }
     public func songs(_ p: SavedPlaylist) -> [Song] { p.songIDs.compactMap { catalogue.song($0) } }
 
-    @discardableResult public func makePlaylist(_ name: String, _ songs: [Song] = []) -> SavedPlaylist {
-        let p = SavedPlaylist(id: "new-" + UUID().uuidString, name: name, songIDs: songs.map(\.id))
+    @discardableResult public func makePlaylist(_ name: String, _ songs: [Song] = [], comment: String? = nil) -> SavedPlaylist {
+        let p = SavedPlaylist(id: "new-" + UUID().uuidString, name: name, songIDs: songs.map(\.id), comment: comment)
         allPlaylists.insert(p, at: 0); playlistsChanged(); return p
     }
     /// Changes the name, the songs or their order. Does nothing to playlists that are read only.
     public func changePlaylist(_ id: String, _ name: String? = "Change", _ body: (inout SavedPlaylist) -> Void) {
         guard let i = allPlaylists.firstIndex(where: { $0.id == id && !$0.isReadOnly && !$0.isDeleted }) else { return }
-        let before = Step.Songs(name: allPlaylists[i].name, ids: allPlaylists[i].songIDs)
+        let before = Step.Songs(name: allPlaylists[i].name, ids: allPlaylists[i].songIDs, comment: allPlaylists[i].comment)
         body(&allPlaylists[i]); playlistsChanged()
-        let after = Step.Songs(name: allPlaylists[i].name, ids: allPlaylists[i].songIDs)
+        let after = Step.Songs(name: allPlaylists[i].name, ids: allPlaylists[i].songIDs, comment: allPlaylists[i].comment)
         if let name, before != after { steps.append(Step(name: name, what: .playlist(id, before: before, after: after))); if steps.count > 50 { steps.removeFirst() } }
         if isKept(QueueSource(.playlist, id: id, title: "")) { Task { await loadByItself() } }
     }
@@ -94,6 +100,7 @@ extension AppModel {
     func restore(_ id: String, _ before: Step.Songs, _ after: Step.Songs) {
         changePlaylist(id, nil) {
             if $0.name == after.name { $0.name = before.name }
+            if $0.comment == after.comment { $0.comment = before.comment }
             $0.songIDs = SavedPlaylist.merge(base: after.ids, mine: before.ids, theirs: $0.songIDs)
         }
     }
@@ -142,7 +149,7 @@ extension AppModel {
     }
 
     private func edit(_ id: String, _ body: (inout SavedPlaylist) -> Void) { if let i = allPlaylists.firstIndex(where: { $0.id == id }) { body(&allPlaylists[i]) } }
-    private static func version(_ p: Playlist) -> SavedPlaylist.Version { .init(id: p.id, name: p.name, songIDs: p.songs.map(\.id), changed: p.changed) }
+    private static func version(_ p: Playlist) -> SavedPlaylist.Version { .init(id: p.id, name: p.name, songIDs: p.songs.map(\.id), comment: p.comment.flatMap { $0.isEmpty ? nil : $0 }, changed: p.changed) }
 
     private func exchange(_ client: Client) async throws {
         let writes = client.access != .readOnly
@@ -155,7 +162,7 @@ extension AppModel {
                     if p.isDeleted {
                         guard writes else { continue }
                         try await client.deletePlaylist(id: s.id); allPlaylists.removeAll { $0.id == p.id }
-                    } else if p.isWaiting || there.changed != s.changed || there.name != s.name || there.songCount != s.songIDs.count || there.isReadOnly != p.isReadOnly {
+                    } else if p.isWaiting || there.changed != s.changed || there.name != s.name || (there.comment ?? "") != (s.comment ?? "") || there.songCount != s.songIDs.count || there.isReadOnly != p.isReadOnly {
                         edit(p.id) { $0.isReadOnly = there.isReadOnly }
                         try await update(p.id, s, client, writes: writes && !there.isReadOnly)
                     }
@@ -165,13 +172,13 @@ extension AppModel {
             } catch ClientError.notFound { gone(p.id) }
             catch ClientError.notAllowed {
                 // Not ours to change, whatever the list said. Back to what the server has.
-                edit(p.id) { if let s = $0.server { $0.name = s.name; $0.songIDs = s.songIDs; $0.isDeleted = false }; $0.isReadOnly = true }
+                edit(p.id) { if let s = $0.server { $0.name = s.name; $0.songIDs = s.songIDs; $0.comment = s.comment; $0.isDeleted = false }; $0.isReadOnly = true }
             }
         }
         let taken = known.union(allPlaylists.compactMap(\.server?.id))
         for l in listed where !taken.contains(l.id) {
             let v = Self.version(try await client.playlist(id: l.id))
-            allPlaylists.append(SavedPlaylist(id: l.id, name: v.name, songIDs: v.songIDs, isReadOnly: l.isReadOnly, server: v))
+            allPlaylists.append(SavedPlaylist(id: l.id, name: v.name, songIDs: v.songIDs, comment: v.comment, isReadOnly: l.isReadOnly, server: v))
         }
     }
 
@@ -179,18 +186,18 @@ extension AppModel {
         let there = Self.version(try await client.playlist(id: old.id))
         edit(id) {
             let ours = $0.sent
-            $0.settle(on: there, since: (ours?.name == there.name ? there.name : old.name, ours?.songIDs == there.songIDs ? there.songIDs : old.songIDs)); $0.sent = nil
+            $0.settle(on: there, since: (ours?.name == there.name ? there.name : old.name, ours?.songIDs == there.songIDs ? there.songIDs : old.songIDs, ours?.comment == there.comment ? there.comment : old.comment)); $0.sent = nil
         }
         guard writes, let sent = allPlaylists.first(where: { $0.id == id }), sent.isWaiting, !sent.isDeleted else { return }
-        edit(id) { $0.sent = .init(id: old.id, name: sent.name, songIDs: sent.songIDs, changed: nil) }
+        edit(id) { $0.sent = .init(id: old.id, name: sent.name, songIDs: sent.songIDs, comment: sent.comment, changed: nil) }
         let isLonger = sent.songIDs.starts(with: there.songIDs)
-        if sent.name != there.name || isLonger || sent.songIDs.isEmpty {
-            try await client.updatePlaylist(id: old.id, name: sent.name == there.name ? nil : sent.name, add: isLonger ? Array(sent.songIDs.dropFirst(there.songIDs.count)) : [],
+        if sent.name != there.name || sent.comment != there.comment || isLonger || sent.songIDs.isEmpty {
+            try await client.updatePlaylist(id: old.id, name: sent.name == there.name ? nil : sent.name, comment: sent.comment == there.comment ? nil : sent.comment ?? "", add: isLonger ? Array(sent.songIDs.dropFirst(there.songIDs.count)) : [],
                                             removeIndexes: sent.songIDs.isEmpty ? Array(there.songIDs.indices) : [])
         }
         if !isLonger, !sent.songIDs.isEmpty { try await client.replacePlaylist(id: old.id, songIDs: sent.songIDs) }
         let now = Self.version(try await client.playlist(id: old.id))
-        edit(id) { $0.settle(on: now, since: (sent.name, sent.songIDs)); $0.sent = nil }
+        edit(id) { $0.settle(on: now, since: (sent.name, sent.songIDs, sent.comment)); $0.sent = nil }
     }
 
     private func create(_ p: SavedPlaylist, _ client: Client, _ unknown: [Playlist]) async throws {
@@ -201,7 +208,7 @@ extension AppModel {
         edit(p.id) { $0.wasSent = true }
         let v: SavedPlaylist.Version
         if let found { v = Self.version(found) } else { v = Self.version(try await client.playlist(id: try await client.createPlaylist(name: p.name, songIDs: p.songIDs).id)) }
-        edit(p.id) { $0.settle(on: v, since: found == nil ? (p.name, p.songIDs) : (v.name, v.songIDs)) }
+        edit(p.id) { $0.settle(on: v, since: found == nil ? (p.name, p.songIDs, v.comment) : (v.name, v.songIDs, v.comment)) }
         if allPlaylists.first(where: { $0.id == p.id })?.isWaiting == true { syncsAgain = true }
     }
 

@@ -4,12 +4,13 @@ import Synchronization
 
 /// What needle's own server says while a model writes a playlist.
 public enum ComposeEvent: Sendable, Equatable {
-    case understood(String), name(String), lacks(String)
+    /// `choosing` once the model has read the library, and `length` is what somebody asked for.
+    case choosing, understood(String), name(String), lacks(String), length(minutes: Int?, songs: Int?)
     /// `after` is the song it comes behind, "" the top of the list, and nil its end.
     case add(String, after: String?, why: String), remove(String), clear, done, trouble(Trouble)
 
-    /// Why there's no playlist. The first ones are the server's words.
-    public enum Trouble: String, Sendable { case away, budget, busy, refused, large, failed, offline, slow, nothing }
+    /// Why there's no playlist. The first ones are the server's words, and `cut` is an app that was closed in the middle.
+    public enum Trouble: String, Codable, Sendable { case away, budget, busy, refused, large, failed, offline, slow, nothing, cut }
 }
 
 /// Asks needle's server, which asks a model. The model and its key are the server's business: a device only knows whether
@@ -95,9 +96,11 @@ public struct Composing: Sendable {
         switch status { case 429: .busy; case 503: .away; case 413: .large; case 502, 504: .offline; default: .failed }
     }
     static func event(_ name: String, _ data: Data) -> ComposeEvent? {
-        struct Said: Decodable { var text: String?, id: String?, after: String?, why: String?, code: String? }
+        struct Said: Decodable { var text: String?, id: String?, after: String?, why: String?, code: String?, minutes: Int?, songs: Int? }
         guard let s = try? JSONDecoder().decode(Said.self, from: data) else { return nil }
         return switch name {
+        case "choosing": .choosing
+        case "length": .length(minutes: s.minutes, songs: s.songs)
         case "understood": s.text.map { .understood($0) }
         case "name": s.text.map { .name($0) }
         case "lacks": s.text.map { .lacks($0) }
@@ -140,7 +143,7 @@ extension Composing: Suggester {
         case .refused: "The model wouldn't take this one. Try other words."
         case .large: "The library is too large for the model."
         case .offline: "The server can't be reached."
-        case .slow, .failed: "The model couldn't answer."
+        case .slow, .failed, .cut: "The model couldn't answer."
         case .nothing: "Nothing in the library seems to fit."
         }
     }

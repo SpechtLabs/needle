@@ -121,8 +121,12 @@ enum Staging {
             case "listen": if let s = place.rows.first(where: { $0.id == place.selected })?.song { place.listen(s) }
             case "name": place.name(with)
             case "wish": m.composer.wish = with
-            case "compose": m.composer.compose(with)
-            case "change": m.composer.change = with
+            case "compose": m.composer.wish = with; place.compose()
+            case "again": if let d = m.composer.drafts.first { m.composer.goOn(d.id) }
+            case "break": mock.breakModel(after: Int(with) ?? 8)
+            case "change": if let d = m.composer.drafts.first { m.composer.type(with, in: d.id) }
+            case "send": if let d = m.composer.drafts.first { m.composer.change(d.id, d.typed) }
+            case "draft": if let d = m.composer.drafts.first { place.open(.draft(d.id)) }
             case "trouble": mock.setModelTrouble(with.isEmpty ? nil : with)
             case "written": await wait(20) { !m.composer.isBusy }
             case "save": place.saveDraft()

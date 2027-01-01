@@ -560,11 +560,11 @@ import Storage
             case playlist(String, before: Songs, after: Songs)
             case draft(Draft)
         }
-        struct Songs: Sendable, Equatable { var name: String, ids: [String] }
+        struct Songs: Sendable, Equatable { var name: String, ids: [String], comment: String? }
         public let name: String
         let what: What
         var isQueue: Bool { if case .queue = what { true } else { false } }
-        var isDraft: Bool { if case .draft = what { true } else { false } }
+        var draft: Draft? { if case .draft(let d) = what { d } else { nil } }
     }
     func step(_ name: String, draft: Draft) { steps.append(Step(name: name, what: .draft(draft))); if steps.count > 50 { steps.removeFirst() } }
     private func step(_ name: String, isPlay: Bool = false, _ old: PlayQueue? = nil) {

@@ -48,9 +48,9 @@ If Navidrome has a plugin that analyses the music, such as AudioMuse-AI's, needl
 
 ### Playlists from a description
 
-On Mac, iPhone and iPad, and in the web player since 0.1.4. The server asks the model; `Composing` talks to it, `Composer` holds the draft. Songs rated with one star and artists marked Never don't go along.
+On Mac, iPhone and iPad, and in the web player since 0.1.4. The server asks the model; `Composing` talks to it, `Composer` holds the drafts. Songs rated with one star and artists marked Never don't go along.
 
-`ComposerTests` runs it against a pretend model in `MockServer`: writing, changing, undo, stopping, every kind of error, playing while songs arrive, a restart, and what goes over the line. `testDescribe` does the whole way with real touches on an iPhone and an iPad simulator, and `testNoModelNoDescribing` checks that a server without a model shows none of it. Looked at in light and dark on all three, and with large text on iPhone and iPad. Not tried yet: a real model, a real device, VoiceOver, the iPhone Duo. Apple TV doesn't have it.
+`ComposerTests` runs it against a pretend model in `MockServer`: writing, changing, undo, stopping, every kind of error, playing while songs arrive, going on after a break, an app closed in the middle, several drafts, the comment on the server, and what goes over the line. `testDescribe` and `testDescribeGoesOn` do the whole way with real touches on an iPhone and an iPad simulator, and `testNoModelNoDescribing` checks that a server without a model shows none of it. Looked at in light and dark on all three, and with large text on iPhone and iPad. Not tried yet: a real model, a real device, VoiceOver, the iPhone Duo. Apple TV doesn't have it.
 
 ### iPhone Duo
 
