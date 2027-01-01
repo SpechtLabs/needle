@@ -12,14 +12,14 @@ struct PlaylistPage: View {
 
     var body: some View {
         GeometryReader { g in
-            let room = max(0, g.size.height - head - (playlist.isReadOnly ? 0 : Line.height)), all = Double(max(1, playlist.songIDs.count)) * Fit.row + 8
+            let room = max(0, g.size.height - head - (playlist.takesSongs ? Line.height : 0)), all = Double(max(1, playlist.songIDs.count)) * Fit.row + 8
             VStack(alignment: .leading, spacing: 0) {
                 PlaylistHead(playlist: playlist).onGeometryChange(for: Double.self) { $0.size.height } action: { head = $0 }
                 Group {
                     if playlist.songIDs.isEmpty { EmptyNote() } else { PlaylistList(playlist: playlist) { EmptyView() } }
                 }
                 .frame(height: min(all, place.isSplit ? (room * 2 / 3).rounded() : room))
-                if !playlist.isReadOnly { Line(prompt: "Add a song") }
+                if playlist.takesSongs { Line(prompt: playlist.from.map { "Add a song, and \($0.owner.name) gets it too" } ?? "Add a song") }
                 if place.isSplit { Results() }
             }
             .animation(.easeOut(duration: 0.2), value: place.isSplit)

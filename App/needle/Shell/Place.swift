@@ -33,6 +33,9 @@ enum Verb { case add, next, queue, play }
     /// The queue as a sheet, where there's no column for it.
     var showsQueue = false { didSet { if showsQueue != oldValue { clear() } } }
     var showsSettings = false
+    /// The sheet about sharing a playlist, and about letting go of one that somebody shared.
+    enum Sharing: Equatable { case share(String), leave(String); var id: String { switch self { case .share(let id), .leave(let id): id } } }
+    var sharing: Sharing?
     var showsSidebar = true
     /// The player took the whole screen by itself, so it gives it back.
     var filledScreen = false
@@ -121,7 +124,7 @@ enum Verb { case add, next, queue, play }
     /// The line of the open list. On an iPad it only comes when somebody wants to type.
     func typeHere() {
         #if os(iOS)
-        if playlist.map({ !$0.isReadOnly }) ?? (page == .upNext) { isTyping = true }
+        if playlist?.takesSongs ?? (page == .upNext) { isTyping = true }
         #endif
         focus()
     }
@@ -175,6 +178,8 @@ enum Verb { case add, next, queue, play }
         back = back.compactMap { $0 == old ? new : $0 }
         if page == old { if let new { show(new) } else if !back.isEmpty { goBack() } else { show(.home) } }
     }
+    /// A playlist that isn't here any longer. Its page closes, or becomes another one.
+    func left(_ p: Page, for new: Page?) { swap(p, for: new) }
     func saveDraft() { if case .draft(let d) = page { saveDraft(d) } }
     /// From wherever it's offered. Its page becomes the playlist's.
     func saveDraft(_ d: String) {
@@ -231,11 +236,11 @@ enum Verb { case add, next, queue, play }
     }
     var startsWithSongs: Bool { !firstSongs.isEmpty }
 
-    var playlist: SavedPlaylist? { if case .playlist(let id) = page, !isNaming, !showsQueue { model?.playlists.first { $0.id == id } } else { nil } }
+    var playlist: SavedPlaylist? { if case .playlist(let id) = page, !isNaming, !showsQueue { model?.list(id) } else { nil } }
 
     // MARK: The line
 
-    var primary: Verb { playlist.map { $0.isReadOnly ? .next : .add } ?? (page == .upNext || showsQueue || picksQueue ? .queue : .next) }
+    var primary: Verb { playlist.map { $0.takesSongs ? .add : .next } ?? (page == .upNext || showsQueue || picksQueue ? .queue : .next) }
     var isSuggesting: Bool { model?.suggesting != nil || isAskingWithoutModel }
     /// Something stands below the line: results or suggestions.
     var isSplit: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty || isSuggesting }
@@ -309,8 +314,8 @@ enum Verb { case add, next, queue, play }
     // MARK: Suggestions
 
     /// The line of a playlist leads to changing it in words.
-    var canDescribeChange: Bool { canSuggest && model?.composer.isPossible == true }
-    var canSuggest: Bool { playlist.map { !$0.isReadOnly && !$0.songIDs.isEmpty } ?? false }
+    var canDescribeChange: Bool { canSuggest && playlist?.isReadOnly == false && model?.composer.isPossible == true }
+    var canSuggest: Bool { playlist.map { $0.takesSongs && !$0.songIDs.isEmpty } ?? false }
     /// What's typed goes along as a wish: "slower, no drums".
     func suggest() {
         guard let model, let p = playlist, canSuggest else { return }

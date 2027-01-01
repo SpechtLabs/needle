@@ -36,15 +36,16 @@ struct Sidebar: View {
                 }
             }
             Section {
-                ForEach(model.playlists) { p in
+                ForEach(model.playlists + model.theirs) { p in
                     HStack {
                         Text(p.name).lineLimit(type.isAccessibilitySize ? 2 : 1)
                         Spacer(minLength: 4)
+                        if let f = p.from { Image(systemName: "person.2").font(.caption).foregroundStyle(.secondary).accessibilityLabel("From \(f.owner.name)").help("From \(f.owner.name)") }
                         if model.queue.source == QueueSource(.playlist, id: p.id, title: p.name), !model.queue.isEmpty { Bars().foregroundStyle(.secondary) }
                         DownloadMark(state: model.mark(.init(.playlist, id: p.id, title: "")))
                     }
                     .tag(Page.playlist(p.id))
-                    .dropDestination(for: Dragged.self) { (d: [Dragged], _: CGPoint) -> Bool in !p.isReadOnly && d.first?.playlist != p.id && drop(d) { place.add($0, to: p) } }
+                    .dropDestination(for: Dragged.self) { (d: [Dragged], _: CGPoint) -> Bool in p.takesSongs && d.first?.playlist != p.id && drop(d) { place.add($0, to: p) } }
                     .contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
                 }
                 Button { place.newPlaylist() } label: { Label("New Playlist", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)

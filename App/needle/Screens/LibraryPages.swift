@@ -48,7 +48,7 @@ struct FavoritesPage: View {
         let songs = model.lovedSongs
         VStack(alignment: .leading, spacing: 0) {
             Head(title: "Favorites", meta: AppModel.sum(songs) + model.waits(HomePage.favorites)) {
-                Button("Play") { run { await model.play(HomePage.favorites, songs) } }.disabled(songs.isEmpty)
+                PlayButton(source: HomePage.favorites, songs: songs)
                 Button("Shuffle") { run { await model.shuffle(HomePage.favorites, songs) } }.disabled(songs.isEmpty)
                 if !songs.isEmpty { DownloadButton(source: HomePage.favorites) }
             }
@@ -113,7 +113,7 @@ struct ArtistPage: View {
         let albums = model.catalogue.albums(by: artist), songs = albums.flatMap(\.songs), source = QueueSource(.artist, id: artist.id, title: artist.name)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Head(title: artist.name, meta: "\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))") { Button("Play") { run { await model.play(source, songs) } }; Button("Shuffle") { run { await model.shuffle(source, songs) } }; SteerMenu(artist: (artist.id, artist.name)) { place.say($0) }.labelStyle(.titleOnly).menuStyle(.button).menuIndicator(.hidden).fixedSize() }
+                Head(title: artist.name, meta: "\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))") { PlayButton(source: source, songs: songs); Button("Shuffle") { run { await model.shuffle(source, songs) } }; SteerMenu(artist: (artist.id, artist.name)) { place.say($0) }.labelStyle(.titleOnly).menuStyle(.button).menuIndicator(.hidden).fixedSize() }
                 AlbumGrid(albums: albums).padding(.top, 8)
             }
             .padding(.horizontal, Fit.margin).padding(.bottom, Fit.margin)
@@ -132,8 +132,8 @@ struct AlbumPage: View {
                 Cover(album: album, size: .full).frame(width: 150, height: 150).clipShape(.rect(cornerRadius: 5)).padding(.top, 40).padding(.bottom, 12)
                 VStack(alignment: .leading, spacing: 0) {
                     Head(title: album.name, meta: "\(album.year.map { "\($0) · " } ?? "")\(AppModel.sum(album.songs))\(model.waits(source))") {
-                        Button("Play") { run { await model.play(album) } }
-                        Menu("Add…") { Button("Play Next") { place.perform(.next, album.songs) }; Button("Add to Queue") { place.perform(.queue, album.songs) }; Divider(); ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add(album.songs, to: p) } } }.menuStyle(.button).menuIndicator(.hidden).fixedSize()
+                        PlayButton(source: source, songs: album.songs)
+                        Menu("Add…") { Button("Play Next") { place.perform(.next, album.songs) }; Button("Add to Queue") { place.perform(.queue, album.songs) }; Divider(); PlaylistItems { place.add(album.songs, to: $0) } }.menuStyle(.button).menuIndicator(.hidden).fixedSize()
                         DownloadButton(source: source)
                     }
                     Button(album.artist ?? "") { if let s = album.songs.first, let id = model.artistID(s) { place.open(.artist(id)) } }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.bottom, 14)

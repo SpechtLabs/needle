@@ -18,6 +18,7 @@ struct Shell: View {
             if place.showsPlayer { PlayerPage(isDark: scheme == .dark).transition(.opacity).zIndex(1) }
         }
         .overlay(alignment: .bottom) { Aside() }
+        .sharingSheet()
         .animation(.easeOut(duration: 0.25), value: place.showsPlayer)
         .toolbarVisibility(place.showsPlayer ? .hidden : .automatic, for: .windowToolbar)
     }
@@ -40,7 +41,7 @@ struct Shell: View {
         case _ where place.isNaming: NewPlaylistPage()
         case .search: SearchPage()
         case .upNext: UpNextPage()
-        case .playlist(let id): if let p = model.playlists.first(where: { $0.id == id }) { PlaylistPage(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
+        case .playlist(let id): if let p = model.list(id) { PlaylistPage(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
         case .home, .nowPlaying: Measured { HomePage() }
         case .playlists: Measured { PlaylistsPage() }
         case .describe: DescribePage()
@@ -65,7 +66,7 @@ private struct Aside: View {
         case _ where place.isNaming: true
         case .search, .upNext: true
         case .draft: place.isOnDraft && place.message?.open == nil
-        case .playlist(let id): model.playlists.first { $0.id == id }?.isReadOnly == false
+        case .playlist(let id): model.list(id)?.takesSongs == true
         default: false
         }
     }

@@ -61,7 +61,7 @@ import SwiftUI
         case "play":
             if let id {
                 if id == "favorites" { await model.play(QueueSource(.songs, id: id, title: "Favorites"), model.lovedSongs) }
-                else if let p = model.playlists.first(where: { $0.id == id }) { await model.play(QueueSource(.playlist, id: p.id, title: p.name), model.songs(p)) }
+                else if let p = model.list(id) { await model.play(QueueSource(.playlist, id: p.id, title: p.name), model.songs(p)) }
             } else if !model.isPlaying { await model.toggle() }
             visit = Visit(spot: .player)
         case "player": visit = Visit(spot: .player)
@@ -96,6 +96,13 @@ import SwiftUI
             problem = await m.use(Server(address: address), secret: nil)
             folder = nil; mock = server; isDemo = true
             if UserDefaults.standard.string(forKey: "situation") != "first" { await Self.fill(m) }
+            if UserDefaults.standard.string(forKey: "situation") == "shared" {
+                server.setSharing(with: ["Ben", "Anna"])
+                let all = m.catalogue.albums.flatMap { a in a.songs.enumerated().filter { $0.offset % 4 == 2 }.map(\.element.id) }
+                let id = server.share("Kitchen, Loud", from: "Ben", songs: Array(all.prefix(9)))
+                server.add(Array(all.dropFirst(9).prefix(2)), to: id, as: "Ben")
+                await m.refresh(force: true)
+            }
             model = m
         } catch { problem = error.localizedDescription }
     }

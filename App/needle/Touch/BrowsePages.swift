@@ -25,6 +25,10 @@ struct Hero<Under: View>: View {
     var play: () -> Void, shuffle: () -> Void
     var save: (() -> Void)?
     var savesInstead = false
+    /// Whose it is, or who else has it.
+    var company: String?
+    /// The button about that, with its name.
+    var share: (name: String, act: () -> Void)?
     @ViewBuilder var under: () -> Under
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.isBroad) private var isBroad
@@ -57,11 +61,12 @@ struct Hero<Under: View>: View {
         .padding(.bottom, 42).foregroundStyle(ground.ink).padding(.horizontal, Fit.side).padding(.top, 8).frame(maxWidth: .infinity)
         .background { VStack(spacing: 0) { ground.color; LinearGradient(colors: [ground.color, .page], startPoint: .top, endPoint: .bottom).frame(height: 48) }.padding(.top, -600).padding(.leading, -sides.leading).padding(.trailing, -sides.trailing) }
     }
-    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle, savesInstead: savesInstead, save: save, isPlaying: isPlaying).disabled(!isReady) }
+    private var buttons: some View { PlayButtons(ink: ground.ink, ground: ground.isDark ? .black : .white, play: play, shuffle: shuffle, savesInstead: savesInstead, save: save, isPlaying: isPlaying, share: share).disabled(!isReady) }
     @ViewBuilder private func words(_ side: TextAlignment, _ size: Double) -> some View {
         Text(title).headline(size).multilineTextAlignment(side).lineLimit(3).minimumScaleFactor(0.6).opacity(isPale ? 0.45 : 1).accessibilityAddTraits(.isHeader)
         under().multilineTextAlignment(side).padding(.top, 2)
         Text([meta, standing].compactMap(\.self).joined(separator: " · ")).font(.subheadline).opacity(0.75).monospacedDigit().multilineTextAlignment(side).padding(.top, 4).contentTransition(.numericText()).animation(.easeOut(duration: 0.2), value: standing)
+        if let company { Text(company).font(.subheadline).opacity(0.75).multilineTextAlignment(side).padding(.top, 1) }
     }
 }
 
@@ -246,10 +251,10 @@ struct TouchPlaylist: View {
             VStack(spacing: 0) {
                 PlaylistList(playlist: playlist, header: {
                     if hasHead {
-                        Hero(albums: albums, title: playlist.name, meta: AppModel.sum(songs) + (playlist.isReadOnly ? " · Can't be changed here" : ""), ground: ground, hasSongs: !songs.isEmpty, standing: model.standing(source),
-                             play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { if let about = playlist.sentence { Text(about).font(.subheadline).fixedSize(horizontal: false, vertical: true) } }.padding(.bottom, 8)
+                        Hero(albums: albums, title: playlist.name, meta: AppModel.sum(songs) + (playlist.isReadOnly && playlist.from == nil ? " · Can't be changed here" : ""), ground: ground, hasSongs: !songs.isEmpty, isPlaying: model.plays(source), standing: model.standing(source),
+                             play: { run { await model.playOrPause(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }, company: model.company(playlist), share: model.shareLabel(playlist).map { ($0, { place.sharing = .share(playlist.id) }) }) { if let about = playlist.sentence { Text(about).font(.subheadline).fixedSize(horizontal: false, vertical: true) } }.padding(.bottom, 8)
                     }
-                }, ending: playlist.isReadOnly || isBusy || edit.isEditing ? nil : AnyView(ending))
+                }, ending: !playlist.takesSongs || isBusy || edit.isEditing ? nil : AnyView(ending))
                 // Grows with the first songs and then stays, so the field doesn't jump when the keyboard comes or goes.
                 .frame(height: isBusy ? min(Double(songs.count) * row, (place.isPhone ? 3.0 : 5.0) * row, (g.size.height - 54) * 0.45) : nil)
                 if isBusy { Group { TouchLine(prompt: songs.isEmpty ? "Type the first song" : "Add a song", startsFocused: true).padding(.horizontal, Fit.side - 8); TouchResults() } }
@@ -265,7 +270,7 @@ struct TouchPlaylist: View {
                 Button("Done") { edit = .inactive }
             } else {
                 if !songs.isEmpty { DownloadButton(source: source) }
-                if !playlist.isReadOnly { Button("Add Songs", systemImage: "plus") { type() } }
+                if playlist.takesSongs { Button("Add Songs", systemImage: "plus") { type() } }
                 Menu("More", systemImage: "ellipsis") {
                     if !playlist.isReadOnly { Button("Edit Songs", systemImage: "line.3.horizontal") { edit = .active }; Divider() }
                     PlaylistMenu(playlist: playlist, rename: { renaming = playlist }, delete: { deleting = playlist })
@@ -278,7 +283,7 @@ struct TouchPlaylist: View {
     private var ending: some View {
         HStack(spacing: 12) {
             Button { type() } label: {
-                HStack(spacing: 12) { Image(systemName: "plus").font(.body.weight(.medium)).frame(width: Fit.cover, height: Fit.cover).background(Color.fill); Text("Add a song").fontWeight(.medium); Spacer(minLength: 0) }.padding(.leading, 36).contentShape(.rect)
+                HStack(spacing: 12) { Image(systemName: "plus").font(.body.weight(.medium)).frame(width: Fit.cover, height: Fit.cover).background(Color.fill); Text(playlist.from.map { "Add a song, and \($0.owner.name) gets it too" } ?? "Add a song").fontWeight(.medium).multilineTextAlignment(.leading); Spacer(minLength: 0) }.padding(.leading, 36).contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityLabel("Add a song")
             if place.canSuggest { Button("Suggest") { place.isTyping = true; place.suggest() }.buttonStyle(CapsuleButton()) }
@@ -296,7 +301,7 @@ struct TouchAlbum: View {
     var body: some View {
         let source = QueueSource(.album, id: album.id, title: album.name), ground = (edge ?? .plain).fitting(isDark: scheme == .dark)
         List {
-            Hero(albums: [album], title: album.name, meta: "\(album.year.map { "\($0) · " } ?? "")\(AppModel.sum(album.songs))", ground: ground, standing: model.standing(source), play: { run { await model.play(album) } }, shuffle: { run { await model.shuffle(source, album.songs) } }) {
+            Hero(albums: [album], title: album.name, meta: "\(album.year.map { "\($0) · " } ?? "")\(AppModel.sum(album.songs))", ground: ground, isPlaying: model.plays(source), standing: model.standing(source), play: { run { await model.playOrPause(source, album.songs) } }, shuffle: { run { await model.shuffle(source, album.songs) } }) {
                 Button(album.artist ?? "") { if let s = album.songs.first, let id = model.artistID(s) { place.open(.artist(id)) } }.font(.title3.weight(.medium)).buttonStyle(.plain)
             }
             .edgeRow()
@@ -322,7 +327,7 @@ struct TouchFavorites: View {
     var body: some View {
         let songs = model.lovedSongs, albums = model.sleeves(songs), ground = (edge ?? .plain).fitting(isDark: scheme == .dark)
         List {
-            Hero(albums: albums, title: "Favorites", meta: songs.isEmpty ? "Tap a heart in the player to keep a song here" : AppModel.sum(songs), ground: ground, hasSongs: !songs.isEmpty, standing: model.standing(HomePage.favorites), play: { run { await model.play(HomePage.favorites, songs) } }, shuffle: { run { await model.shuffle(HomePage.favorites, songs) } }) { EmptyView() }.edgeRow()
+            Hero(albums: albums, title: "Favorites", meta: songs.isEmpty ? "Tap a heart in the player to keep a song here" : AppModel.sum(songs), ground: ground, hasSongs: !songs.isEmpty, isPlaying: model.plays(HomePage.favorites), standing: model.standing(HomePage.favorites), play: { run { await model.playOrPause(HomePage.favorites, songs) } }, shuffle: { run { await model.shuffle(HomePage.favorites, songs) } }) { EmptyView() }.edgeRow()
             ForEach(Array(songs.enumerated()), id: \.element.id) { i, s in
                 Button { run { await model.play(HomePage.favorites, songs, at: i) } } label: { SongLine(song: s, isNow: model.isNow(s)) }.buttonStyle(.plain).plainRow()
                     .swipeActions(edge: .leading) { SwipeCommands(songs: [s]) }
@@ -345,7 +350,7 @@ struct TouchArtist: View {
         let ground = (edge ?? .plain).fitting(isDark: scheme == .dark)
         List {
             Hero(albums: albums, title: artist.name, meta: "\(Say.count(albums.count, "album")) · \(AppModel.sum(songs))", ground: ground, hasSongs: !songs.isEmpty,
-                 play: { run { await model.play(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { EmptyView() }.edgeRow()
+                 isPlaying: model.plays(source), play: { run { await model.playOrPause(source, songs) } }, shuffle: { run { await model.shuffle(source, songs) } }) { EmptyView() }.edgeRow()
             // One album is on the page already, as its songs.
             if albums.count > 1 {
                 VStack(alignment: .leading, spacing: 0) {

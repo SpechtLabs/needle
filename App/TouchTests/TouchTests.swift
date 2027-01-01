@@ -255,6 +255,40 @@ import XCTest
         XCTAssertTrue(a.waitForExistence(timeout: 5)); XCTAssertTrue(b.exists); picture("playlists-sorted")
     }
 
+    /// Gives a playlist to Ben, changes what Ben can do, and ends it.
+    func testShare() {
+        launch("-open", "playlist:Drive", "-situation", "shared")
+        tap("Share"); see("Share “Drive to the Coast”"); tap("Ben"); see("What Ben can do"); picture("share"); tap("Share with Ben")
+        see("Shared with Ben"); tap("Sharing"); see("Can add songs"); tap("Change what Ben can do"); picture("share-change")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Listen,'")).firstMatch.tap(); see("Listens")
+        tap("Stop Sharing with Ben"); see("No longer shared with Ben"); XCTAssertTrue(app.buttons["Share"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// Opens what Ben shares, adds a song to it, and lets go of it with a copy.
+    func testGiven() {
+        launch("-open", "playlists", "-situation", "shared")
+        see("Shared with you"); XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '2 new songs'")).firstMatch.waitForExistence(timeout: 5)); picture("given-page")
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kitchen, Loud'")).firstMatch
+        for _ in 0..<3 where !card.isHittable { app.swipeUp(velocity: .slow) }
+        card.tap(); see("11 songs"); picture("given")
+        startTyping(); app.textFields["line"].typeText("canal lights")
+        let found = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Canal Lights'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 5)); found.tap(); see("Added"); tap("Done"); picture("given-added")
+        for _ in 0..<5 where !app.buttons["Shared by Ben"].firstMatch.isHittable { app.swipeDown() }
+        see("12 songs")
+        tap("Shared by Ben"); see("“Kitchen, Loud” is Ben's"); tap("Remove from My Playlists"); see("Remove “Kitchen, Loud”?"); picture("given-leave")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Keep a Copy of My Own'")).firstMatch.tap(); see("This one is yours"); see("12 songs")
+        XCTAssertFalse(app.buttons["Shared by Ben"].exists); picture("given-copy")
+    }
+
+    /// The large button that put a playlist on pauses it, and goes on.
+    func testLargeButtonPauses() {
+        launch("-open", "playlist:Sunday"); let b = app.buttons[isPad ? "Play" : "play-all"].firstMatch
+        let all = app.buttons["play-all"].firstMatch, button = all.waitForExistence(timeout: 4) ? all : b
+        button.tap(); wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Pause'"), object: button)], timeout: 6); picture("large-pause")
+        button.tap(); wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Play'"), object: button)], timeout: 6)
+    }
+
     func testSidebarOpensPlaylists() throws {
         launch("-open", "home"); if !isPad { throw XCTSkip("a phone has a tab for them") }
         see("Picked for today"); tap("Playlists"); see("Played lately"); picture("playlists-page")

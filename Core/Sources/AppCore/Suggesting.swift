@@ -10,7 +10,7 @@ extension AppModel {
 
     /// Asks for songs that fit a playlist. Adds nothing by itself.
     public func suggest(for playlist: String, wish: String = "") async {
-        guard let p = playlists.first(where: { $0.id == playlist }) else { return }
+        guard let p = list(playlist) else { return }
         guard canSuggest else { return }
         let who = composer.suggester ?? AppleModel()
         let run = UUID()

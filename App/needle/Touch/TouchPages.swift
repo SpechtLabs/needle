@@ -108,7 +108,7 @@ private struct TouchResult: View {
     @Environment(Place.self) private var place
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        let s = row.song, isHeard = model.preview?.song == s, list = place.playlist.flatMap { $0.isReadOnly ? nil : $0 }
+        let s = row.song, isHeard = model.preview?.song == s, list = place.playlist.flatMap { $0.takesSongs ? $0 : nil }
         HStack(spacing: 12) {
             Button { if list == nil, !isHeard { place.perform(.play, [s]) } else { place.listen(s) } } label: {
                 Thumb(album: model.album(of: s))

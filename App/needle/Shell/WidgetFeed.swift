@@ -68,7 +68,7 @@ final class WidgetFeed {
         switch w {
         case .toggle: await model.toggle()
         case .next: await model.next()
-        case .play(let id): if let p = model.playlists.first(where: { $0.id == id }) { await model.play(QueueSource(.playlist, id: p.id, title: p.name), model.songs(p)) }
+        case .play(let id): if let p = model.list(id) { await model.play(QueueSource(.playlist, id: p.id, title: p.name), model.songs(p)) }
         }
         await write()
     }

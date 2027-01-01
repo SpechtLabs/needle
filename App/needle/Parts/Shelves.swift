@@ -45,12 +45,17 @@ struct PlayButtons: View {
     var savesInstead = false, save: (() -> Void)?
     /// It's on, so the button pauses it.
     var isPlaying = false
+    var share: (name: String, act: () -> Void)?
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
             Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill", action: play).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: true)).accessibilityIdentifier("play-all")
             if savesInstead { Button("Save", systemImage: "square.and.arrow.down") { save?() }.labelStyle(.titleOnly).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false)).disabled(save == nil) }
             else { Button("Shuffle", systemImage: "shuffle", action: shuffle).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false)) }
+            if let share {
+                if type.isAccessibilitySize { Button(share.name, systemImage: "person.2", action: share.act).buttonStyle(BigButton(ink: ink, ground: ground, isPrimary: false)) }
+                else { Button(share.name, systemImage: "person.2", action: share.act).labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 50, height: 50).foregroundStyle(ink).background(ink.opacity(0.12), in: .circle).contentShape(.circle).buttonStyle(.plain) }
+            }
         }
     }
 }
@@ -61,6 +66,7 @@ struct ShelfTitle: View {
     /// The page with all of it.
     var more: (() -> Void)?
     var play: (() -> Void)?
+    var isPlaying = false
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -68,7 +74,7 @@ struct ShelfTitle: View {
                 if let under { Text(under).font(.footnote).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
-            if let play { Button("Play \(text)", systemImage: "play.fill", action: play).labelStyle(.iconOnly).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.page).frame(width: 40, height: 40).background(.primary, in: .circle).contentShape(.circle).buttonStyle(.plain).help("Play all of them") }
+            if let play { Button(isPlaying ? "Pause" : "Play \(text)", systemImage: isPlaying ? "pause.fill" : "play.fill", action: play).labelStyle(.iconOnly).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.page).frame(width: 40, height: 40).background(.primary, in: .circle).contentShape(.circle).buttonStyle(.plain).help(isPlaying ? "Pause" : "Play all of them") }
         }
         .padding(.horizontal, Fit.side).padding(.top, 34).padding(.bottom, 12)
     }
@@ -180,6 +186,8 @@ struct PlaylistMenu: View {
             Button("Describe One Like This", systemImage: "pencil.line") { place.describe("Like \(playlist.name), but ") }
             if !playlist.isReadOnly { Button("Change in Words", systemImage: "pencil.and.outline") { place.describe(changing: playlist) } }
         }
+        if let name = model.shareLabel(playlist), playlist.from == nil { Divider(); Button("\(name)…", systemImage: "person.2") { place.sharing = .share(playlist.id) } }
+        if playlist.from != nil { Divider(); Button("Remove from My Playlists…", systemImage: "minus.circle", role: .destructive) { place.sharing = .leave(playlist.id) } }
         if !playlist.isReadOnly { Button("Rename…", systemImage: "pencil", action: rename); Divider(); Button("Delete…", systemImage: "trash", role: .destructive, action: delete) }
     }
 }
@@ -205,7 +213,10 @@ private struct Deletes: ViewModifier {
         content.alert("Delete “\(playlist?.name ?? "")”?", isPresented: Binding { playlist != nil } set: { if !$0 { playlist = nil } }) {
             Button("Delete Playlist", role: .destructive) { if let p = playlist { run { await model.deletePlaylist(p.id); if place.page == .playlist(p.id) { place.begin(.home) } } } }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("It goes from the server and from your other devices as well. The songs stay in your library.") }
+        } message: {
+            let with = playlist.map(model.sharedWith) ?? []
+            Text("It goes from the server and from your other devices as well\(with.isEmpty ? "" : ", and from \(Say.and(with.map(\.name)))"). The songs stay in your library.")
+        }
     }
 }
 extension View {

@@ -72,7 +72,7 @@ private struct AskPage: View {
     /// On a phone the keyboard would cover them.
     private var hasUnsaved: Bool { draft == nil && !model.composer.unsaved.isEmpty }
     private var examples: [String] {
-        let last = model.history.plays.last.flatMap { model.catalogue.song($0.songID) }, list = model.recentSources.first { $0.kind == .playlist }.flatMap { s in model.playlists.first { $0.id == s.id } }
+        let last = model.history.plays.last.flatMap { model.catalogue.song($0.songID) }, list = model.recentSources.first { $0.kind == .playlist }.flatMap { s in model.list(s.id) }
         return ["Something for cooking on a Sunday. Warm, not too fast, about an hour."]
             + (last.map { ["Like \($0.title) by \($0.artist ?? ""), but heavier and less melodic. No ballads."] } ?? [])
             + (list.map { ["Similar vibe to \($0.name), for a long drive. Like 3 hours."] } ?? [])

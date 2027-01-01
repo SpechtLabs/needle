@@ -55,6 +55,7 @@ struct PlayerPage: View {
         #if os(iOS)
         .preferredColorScheme((place.playerPath.isEmpty ? ground.isDark : isDark) ? .dark : .light)
         .sheet(isPresented: Binding { place.showsQueue } set: { place.showsQueue = $0 }) { QueueSheet().preferredColorScheme(isDark ? .dark : .light) }
+        .sharingSheet(isOn: place.showsPlayer)
         #else
         .ignoresSafeArea()
         .onContinuousHover { _ in pointer += 1; isIdle = false }

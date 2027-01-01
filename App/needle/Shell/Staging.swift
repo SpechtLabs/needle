@@ -24,6 +24,15 @@ enum Staging {
     }
     #endif
 
+    private static func share(_ m: AppModel, _ mock: MockNavidrome) async {
+        mock.setSharing(with: ["Ben", "Anna"])
+        let all = m.catalogue.albums.flatMap { a in a.songs.enumerated().filter { $0.offset % 4 == 2 }.map(\.element.id) }
+        let id = mock.share("Kitchen, Loud", from: "Ben", songs: Array(all.prefix(9)))
+        mock.add(Array(all.dropFirst(9).prefix(2)), to: id, as: "Ben")
+        mock.share("Night Shift", from: "Anna", role: "listen", songs: Array(all.dropFirst(12).prefix(14)))
+        await m.refresh(force: true)
+    }
+
     static func prepare(_ m: AppModel, _ place: Place, _ mock: MockNavidrome) async {
         #if os(iOS)
         if let d = value("duo") { duo(d) }
@@ -51,6 +60,11 @@ enum Staging {
             await m.pause(); await m.seek(to: 72)
             await m.addToQueue(["赤いポスト", "Canal Lights", "Voicemail From a Tunnel"].compactMap { song($0) })
         }
+        // Ben shares one and has added to it since, Anna has one of ours and added two songs. The TV stages the same.
+        if value("situation") == "shared" {
+            await Self.share(m, mock)
+            if let p = m.playlists.first(where: { $0.name.hasPrefix("Sunday") }) { await m.share(p, with: m.people.first { $0.name == "Anna" } ?? .init(user: "anna", name: "Anna"), role: .add); mock.add(["Canal Lights", "Brine"].compactMap { song($0)?.id }, to: p.id, as: "Anna"); await m.refresh(force: true) }
+        }
         // `-elsewhere "Living Room"`: an Apple TV that plays. The step `control` takes it over.
         if let name = value("elsewhere"), let p = m.playlists.first(where: { $0.name.hasPrefix("Sunday") }) {
             mock.addDevice(name: name, source: ("playlist", p.id, p.name), songs: m.songs(p).map { ($0.id, $0.title, $0.artist ?? "") }, at: 41)
@@ -70,6 +84,9 @@ enum Staging {
             let kind = String(o.prefix { $0 != ":" }), name = String(o.drop { $0 != ":" }.dropFirst())
             switch kind {
             case "playlist": if let p = m.playlists.first(where: { $0.name.hasPrefix(name) }) { place.begin(.playlist(p.id)) }
+            case "share": if let p = m.playlists.first(where: { $0.name.hasPrefix(name) }) ?? m.theirs.first(where: { $0.name.hasPrefix(name) }) { place.begin(.playlist(p.id)); place.sharing = .share(p.id) }
+            case "leave": if let p = m.theirs.first(where: { $0.name.hasPrefix(name) }) { place.begin(.playlist(p.id)); place.sharing = .leave(p.id) }
+            case "given": if let p = m.theirs.first(where: { $0.name.hasPrefix(name) }) { place.begin(.playlist(p.id)) }
             case "album": if let a = m.catalogue.albums.first(where: { $0.name.hasPrefix(name) }) { place.open(.album(a.id)) }
             case "artist": if let a = m.catalogue.artists.first(where: { $0.name == name }) { place.open(.artist(a.id)) }
             case "queue": place.begin(.upNext)

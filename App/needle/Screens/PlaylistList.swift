@@ -14,6 +14,8 @@ struct PlaylistList<Header: View>: View {
     @Environment(Place.self) private var place
     @State private var selection: Set<Int> = []
     @State private var redraws = 0
+    /// What others added since somebody looked. It stays marked as long as this page is open, though the server knows it was seen.
+    @State private var news: Set<String> = []
     #if os(iOS)
     @Environment(\.editMode) private var editMode
     #endif
@@ -29,7 +31,9 @@ struct PlaylistList<Header: View>: View {
     private var source: QueueSource { QueueSource(.playlist, id: playlist.id, title: playlist.name) }
 
     var body: some View {
-        let rows = rows
+        let rows = rows, who = model.adders(playlist)
+        // The same face in every row says nothing.
+        let adders = Set(who?.map(\.user) ?? []).count > 1 ? who : nil
         ScrollViewReader { reader in
             List(selection: $selection) {
                 header().listRowSeparator(.hidden).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).selectionDisabled()
@@ -37,14 +41,14 @@ struct PlaylistList<Header: View>: View {
                     let i = row.i, s = row.song
                     Group {
                         if let s {
-                            SongLine(song: s, number: i + 1, isNow: isNow(s, i, source), isFresh: place.fresh.contains(s.id), hasMenu: !isMoving, remove: playlist.isReadOnly ? nil : { remove(i) })
+                            SongLine(song: s, number: i + 1, isNow: isNow(s, i, source), isFresh: place.fresh.contains(s.id), hasMenu: !isMoving, remove: model.canRemove(at: i, from: playlist) ? { remove(i) } : nil, by: adders?[i], isNew: news.contains("\(i) \(s.id)"))
                                 .modifier(Pickup(isOn: !isMoving) { drag(i) })
                         } else { Text("A song that's no longer on the server").foregroundStyle(.secondary).padding(.leading, 36).frame(height: Fit.row) }
                     }
                     .plainRow().tag(i)
                     #if os(iOS)
                     .swipeActions(edge: .leading) { if let s { SwipeCommands(songs: [s]) } }
-                    .swipeActions(edge: .trailing) { if !playlist.isReadOnly { Button("Remove", systemImage: "minus", role: .destructive) { remove(i) }.labelStyle(.iconOnly).tint(.red) } }
+                    .swipeActions(edge: .trailing) { if model.canRemove(at: i, from: playlist) { Button("Remove", systemImage: "minus", role: .destructive) { remove(i) }.labelStyle(.iconOnly).tint(.red) } }
                     #endif
                 }
                 #if os(iOS)
@@ -54,6 +58,7 @@ struct PlaylistList<Header: View>: View {
                 if let ending { ending.plainRow().selectionDisabled() }
             }
             .songList().pulls()
+            .onChange(of: playlist.from?.fresh, initial: true) { _, new in for i in new ?? [] where playlist.songIDs.indices.contains(i) { news.insert("\(i) \(playlist.songIDs[i])") }; model.saw(playlist) }
             // The selection counts rows, and another device just moved them.
             .onChange(of: playlist.songIDs) { if !playlist.isWaiting { selection = [] } }
             .contextMenu(forSelectionType: Int.self) { menu($0, source) } primaryAction: { play($0, source) }
@@ -65,7 +70,7 @@ struct PlaylistList<Header: View>: View {
             #endif
             .onChange(of: place.arrivals) {
                 let f = place.fresh
-                if let i = model.playlists.first(where: { $0.id == playlist.id })?.songIDs.lastIndex(where: f.contains) { go(to: i, reader) }
+                if let i = model.list(playlist.id)?.songIDs.lastIndex(where: f.contains) { go(to: i, reader) }
             }
             .onChange(of: place.isSplit || place.isTyping) { _, on in if on, !playlist.songIDs.isEmpty { go(to: playlist.songIDs.count - 1, reader) } }
         }
@@ -82,8 +87,7 @@ struct PlaylistList<Header: View>: View {
     }
 
     private func removeSelected() {
-        guard !selection.isEmpty else { return }
-        model.removeSongs(at: IndexSet(selection), from: playlist.id); place.say("Removed \(Say.count(selection.count, "song"))", canUndo: true); selection = []
+        if !selection.isEmpty { take(out: selection.sorted()) }
     }
     /// A moment later: the list needs its new row and its new height before it can go there.
     private func go(to i: Int, _ reader: ScrollViewProxy) { Task { try? await Task.sleep(for: .milliseconds(250)); let r = rows; if r.indices.contains(i) { reader.scrollTo(r[i].at, anchor: .bottom) } } }
@@ -94,9 +98,17 @@ struct PlaylistList<Header: View>: View {
     private func chosen(_ i: Int) -> [Int] { selection.count > 1 && selection.contains(i) ? selection.sorted() : [i] }
     private func songs(_ places: [Int]) -> [Song] { places.compactMap { playlist.songIDs.indices.contains($0) ? model.catalogue.song(playlist.songIDs[$0]) : nil } }
     private func drag(_ i: Int) -> Dragged { let p = chosen(i); return Dragged(songs: p.map { playlist.songIDs[$0] }, playlist: playlist.id, places: p) }
-    private func remove(_ i: Int) { let p = chosen(i); model.removeSongs(at: IndexSet(p), from: playlist.id); selection = []; place.say("Removed \(Say.count(p.count, "song"))", canUndo: true) }
+    private func remove(_ i: Int) { take(out: chosen(i)) }
+    /// In somebody else's playlist only what was put in from here.
+    private func take(out places: [Int]) {
+        let p = places.filter { model.canRemove(at: $0, from: playlist) }, owner = playlist.from?.owner.name ?? ""
+        selection = []
+        guard !p.isEmpty else { if playlist.from != nil { place.say("Only \(owner) can take that out") }; return }
+        model.removeSongs(at: IndexSet(p), from: playlist.id)
+        place.say("Removed \(Say.count(p.count, "song"))" + (p.count < places.count ? ". The others are \(owner)'s" : ""), canUndo: true)
+    }
     private func drop(_ d: Dragged, at i: Int) {
-        guard !playlist.isReadOnly else { return }
+        guard playlist.takesSongs, !playlist.isReadOnly || d.playlist != playlist.id else { return }
         if d.playlist == playlist.id { model.moveSongs(at: IndexSet(d.places), to: i, in: playlist.id); selection = []; place.say("Moved \(Say.count(d.places.count, "song"))", canUndo: true) }
         else { place.add(model.songs(d), to: playlist, at: i) }
     }
@@ -111,7 +123,8 @@ struct PlaylistList<Header: View>: View {
         let p = ids.sorted(), s = songs(p)
         if !p.isEmpty {
             if p.count == 1 { Button("Play from Here") { play(ids, source) } }
-            if !playlist.isReadOnly { Button(p.count == 1 ? "Remove from Playlist" : "Remove \(p.count) Songs from Playlist") { model.removeSongs(at: IndexSet(p), from: playlist.id); selection = []; place.say("Removed \(Say.count(p.count, "song"))", canUndo: true) } }
+            let own = p.filter { model.canRemove(at: $0, from: playlist) }
+            if !own.isEmpty { Button(own.count == 1 ? "Remove from Playlist" : "Remove \(own.count) Songs from Playlist") { take(out: own) } }
             Divider()
             SongMenu(songs: s)
             if !playlist.isReadOnly {

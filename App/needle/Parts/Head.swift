@@ -36,15 +36,30 @@ private extension Head {
 }
 extension Head where Buttons == EmptyView { init(title: String, meta: String) { self.init(title: title, meta: meta) { EmptyView() } } }
 
+/// Puts on what the page shows, and pauses it once it's on.
+struct PlayButton: View {
+    var source: QueueSource, songs: [Song]
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let plays = model.plays(source)
+        Button { run { await model.playOrPause(source, songs) } } label: {
+            // As wide as the longer word, so nothing beside it moves.
+            Text("Pause").hidden().overlay { Text(plays ? "Pause" : "Play") }
+        }
+        .disabled(songs.isEmpty).accessibilityLabel(plays ? "Pause" : "Play")
+    }
+}
+
 struct PlaylistHead: View {
     var playlist: SavedPlaylist
     @Environment(AppModel.self) private var model
     var body: some View {
         let there = model.songs(playlist), source = QueueSource(.playlist, id: playlist.id, title: playlist.name)
         VStack(alignment: .leading, spacing: 0) {
-        Head(title: playlist.name, meta: AppModel.sum(there) + (playlist.isReadOnly ? " · Can't be changed here" : "") + model.waits(source)) {
-            Button("Play") { run { await model.play(source, there) } }.disabled(there.isEmpty)
+        Head(title: playlist.name, meta: AppModel.sum(there) + (playlist.isReadOnly && playlist.from == nil ? " · Can't be changed here" : "") + (model.company(playlist).map { " · \($0)" } ?? "") + model.waits(source)) {
+            PlayButton(source: source, songs: there)
             Button("Shuffle") { run { await model.shuffle(source, there) } }.disabled(there.isEmpty)
+            ShareButton(playlist: playlist).labelStyle(.iconOnly)
             if !there.isEmpty { DownloadButton(source: source) }
         }
         if let about = playlist.sentence { Text(about).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 680, alignment: .leading).padding(.bottom, 12) }

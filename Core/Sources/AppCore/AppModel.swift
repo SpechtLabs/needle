@@ -96,6 +96,15 @@ import Storage
     public internal(set) var steps: [Step] = []
     /// All of them, also deleted ones the server hasn't heard of yet.
     var allPlaylists: [SavedPlaylist] = [] { didSet { findKept() } }
+    /// Who shares what with whom.
+    public internal(set) var shares = Shares() { didSet { if shares != oldValue { theirs = shares.theirs.map { SavedPlaylist($0) }; findKept() } } }
+    /// Playlists other people share with this account. They're changed through needle's server and never only here.
+    public private(set) var theirs: [SavedPlaylist] = []
+    @ObservationIgnored let sharesFile: Keeper<Shares>
+    @ObservationIgnored var sharing: Task<Bool, Never>?
+    @ObservationIgnored var sharesAsked = 0
+    /// Without what was changed here since.
+    @ObservationIgnored var sharesSaid: Shares?
 
     public let covers: CoverStore
     public let network: NetworkWatch
@@ -166,6 +175,7 @@ import Storage
         settingsFile = Keeper(folder.appending(path: "settings.json")); historyFile = Keeper(folder.appending(path: "history.json"))
         keptFile = Keeper(folder.appending(path: "kept.json")); sessionFile = Keeper(folder.appending(path: "session.json"))
         playlistsFile = Keeper(folder.appending(path: "playlists.json")); allPlaylists = playlistsFile.load() ?? []
+        sharesFile = Keeper(folder.appending(path: "shares.json")); let known = sharesFile.load() ?? Shares(); shares = known; sharesSaid = known; theirs = known.theirs.map { SavedPlaylist($0) }
         recentFile = Keeper(folder.appending(path: "recent.json")); recent = recentFile.load() ?? []
         heartsFile = Keeper(folder.appending(path: "hearts.json")); hearts = heartsFile.load() ?? Hearts()
         outboxFile = Keeper(folder.appending(path: "outbox.json")); outbox = outboxFile.load() ?? Outbox()
@@ -232,7 +242,7 @@ import Storage
         if isOther {
             // What's on its way still belongs to the old one.
             controlHere(); devices = []; client = nil; syncing?.cancel(); await syncing?.value; syncingMarks?.cancel(); await syncingMarks?.value
-            composer.forget(); await clearQueue(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; heard = nil; readAt = nil; await heardFile.save(nil); await picksFile.save(nil); sounds = nil; await soundsFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
+            composer.forget(); await clearQueue(); await forgetShares(); allPlaylists = []; steps = []; await playlistsFile.save([]); recent = []; kept = []; hearts = Hearts(); outbox = Outbox(); await outboxFile.save(outbox); picks = .init(); picked = nil; heard = nil; readAt = nil; await heardFile.save(nil); await picksFile.save(nil); sounds = nil; await soundsFile.save(nil); await heartsFile.save(hearts); await recentFile.save([]); await saveKept(); catalogue = Catalogue(); await store.bring([])
         }
         await connect(secret: secret)
         return nil
@@ -279,7 +289,7 @@ import Storage
     public func refresh(force: Bool = false, isQuiet: Bool = false) async {
         guard let client, !prefersOffline else { return }
         refreshes += 1; defer { refreshes -= 1 }
-        let wasConnected = connection == .connected, lists = allPlaylists, loved = hearts
+        let wasConnected = connection == .connected, lists = allPlaylists, loved = hearts, had = theirs
         if !wasConnected, !isQuiet { connection = .connecting }
         let rated = outbox.rated
         do {
@@ -290,11 +300,13 @@ import Storage
             guard client === self.client else { return }
             // It has every rating that was on the server before it was read.
             if let new { catalogue = new; if outbox.served == nil { for (id, stars) in rated where outbox.rated[id] == stars { outbox.rated[id] = nil } } }
+            let given = Task { await syncShares() }
             await syncPlaylists(); await syncMarks(); if force { readAt = nil }; await readShared()
             guard client === self.client else { return }
             looked = .now
             if isQuiet, wasConnected, connection == .connected {
-                if new != nil || lists != allPlaylists || loved != hearts { await loadByItself() }
+                await given.value
+                if new != nil || lists != allPlaylists || had != theirs || loved != hearts { await loadByItself() }
                 Task { await composer.look() }
                 await pick()
                 return
@@ -490,6 +502,11 @@ import Storage
     }
 
     // While somebody listens into a song, every control first goes back to the music.
+    /// Whether this is what was put on, playing or not. Titles may have changed since.
+    public func isOn(_ s: QueueSource) -> Bool { queue.current != nil && queue.source?.kind == s.kind && queue.source?.id == s.id }
+    public func plays(_ s: QueueSource) -> Bool { isOn(s) && isPlaying }
+    /// What the large button of a page does: puts it on, and once it's on, pauses it and goes on where it was.
+    public func playOrPause(_ s: QueueSource, _ songs: [Song]) async { if isOn(s) { await toggle() } else { await play(s, songs) } }
     public func toggle() async { if far != nil { return isPlaying ? await pause() : await resume() }; system?.activate(); if preview != nil { await stopListening(playing: true) } else { await player.toggle() } }
     public func resume() async {
         guard far != nil else { return await resumeHere() }
@@ -560,6 +577,7 @@ import Storage
         enum What: Sendable {
             case queue(PlayQueue, position: Double, wasPlaying: Bool, isPlay: Bool)
             case playlist(String, before: Songs, after: Songs)
+            case theirs(String, added: [String], removed: [String])
             case draft(Draft)
         }
         struct Songs: Sendable, Equatable { var name: String, ids: [String], comment: String? }
@@ -580,6 +598,7 @@ import Storage
         guard let s = steps.popLast() else { return }
         switch s.what {
         case .playlist(let id, let before, let after): restore(id, before, after)
+        case .theirs(let id, let added, let removed): undoTheirs(id, added: added, removed: removed)
         case .draft(let d): composer.bringBack(d)
         case .queue(let old, let position, let wasPlaying, let isPlay):
             guard isPlay || old.isEmpty else { queue.bringBack(old); return await arrange() }
@@ -604,7 +623,7 @@ import Storage
     /// The songs behind a playlist or an album, as they are now.
     public func songs(_ s: QueueSource) -> [Song] {
         switch s.kind {
-        case .playlist: playlists.first { $0.id == s.id }.map(songs) ?? []
+        case .playlist: list(s.id).map(songs) ?? []
         case .album: catalogue.album(s.id)?.songs ?? []
         case .artist: catalogue.artists.first { $0.id == s.id }.map { catalogue.albums(by: $0).flatMap(\.songs) } ?? []
         case .songs: s.id == "favorites" ? lovedSongs : s.id == "downloaded" ? keptWholes.flatMap(songs).once() + keptSingles : catalogue.song(s.id).map { [$0] } ?? []
@@ -719,7 +738,7 @@ import Storage
     public func isKeptByItself(_ s: Song) -> Bool { isKept(.init(.songs, id: s.id, title: "")) }
     /// The playlists and albums somebody downloaded, and Favorites, each with its name.
     public var keptWholes: [QueueSource] {
-        let lists = playlists.map { QueueSource(.playlist, id: $0.id, title: $0.name) }.filter(isKept)
+        let lists = (playlists + theirs).map { QueueSource(.playlist, id: $0.id, title: $0.name) }.filter(isKept)
         let albums = kept.compactMap(source).filter { $0.kind == .album }.compactMap { catalogue.album($0.id) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let loved = QueueSource(.songs, id: "favorites", title: "Favorites")
         return (isKept(loved) ? [loved] : []) + lists + albums.map { QueueSource(.album, id: $0.id, title: $0.name) }
@@ -733,7 +752,7 @@ import Storage
     public func keeper(of s: Song) -> QueueSource? {
         for k in kept.sorted() {
             guard var q = source(k), q.kind != .songs || q.id == "favorites", songs(q).contains(where: { $0.id == s.id }) else { continue }
-            q.title = switch q.kind { case .playlist: playlists.first { $0.id == q.id }?.name ?? ""; case .album: catalogue.album(q.id)?.name ?? ""; default: "Favorites" }
+            q.title = switch q.kind { case .playlist: list(q.id)?.name ?? ""; case .album: catalogue.album(q.id)?.name ?? ""; default: "Favorites" }
             return q
         }
         return nil
@@ -799,7 +818,7 @@ import Storage
         await sessionFile.save(Session(queue: ownQueue.saved, position: interrupted?.position ?? s.position, mode: interrupted?.mode ?? s.repeat))
         // What just changed may still be on its way to the files.
         await playlistsFile.save(allPlaylists); await recentFile.save(recent); await historyFile.save(history); await heartsFile.save(hearts); await outboxFile.save(outbox)
-        await composer.flush(); await playlistsFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await soundsFile.flush(); await heardFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
+        await composer.flush(); await playlistsFile.flush(); await sharesFile.flush(); await recentFile.flush(); await sessionFile.flush(); await historyFile.flush(); await heartsFile.flush(); await outboxFile.flush(); await picksFile.flush(); await soundsFile.flush(); await heardFile.flush(); await keptFile.flush(); await settingsFile.flush(); await store.flush()
     }
 }
 

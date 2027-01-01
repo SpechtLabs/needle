@@ -19,6 +19,9 @@ public struct SavedPlaylist: Codable, Sendable, Identifiable, Hashable {
     /// What was sent last without an answer. If the server has exactly this, it's our own change and nobody else's.
     var sent: Version?
 
+    /// Whose it is, for one that somebody shares with this account.
+    public internal(set) var from: From?
+
     struct Version: Codable, Sendable, Hashable { var id: String, name: String, songIDs: [String], comment: String?, changed: Date? }
 
     /// Has changes the server doesn't know yet.
@@ -85,10 +88,21 @@ extension AppModel {
     }
     /// At the end, or in front of the song at `index`.
     public func add(_ songs: [Song], to id: String, at index: Int? = nil) {
+        if theirs.contains(where: { $0.id == id && $0.takesSongs }) {
+            guard !songs.isEmpty else { return }
+            add(songs.map(\.id), toTheirs: id); return step("Add", .theirs(id, added: songs.map(\.id), removed: []))
+        }
         changePlaylist(id, "Add") { $0.songIDs.insert(contentsOf: songs.map(\.id), at: min(index ?? $0.songIDs.count, $0.songIDs.count)) }
     }
     /// By place, because a song can be in a playlist twice.
-    public func removeSongs(at places: IndexSet, from id: String) { changePlaylist(id, "Remove") { p in p.songIDs = p.songIDs.enumerated().filter { !places.contains($0.offset) }.map(\.element) } }
+    public func removeSongs(at places: IndexSet, from id: String) {
+        if let p = theirs.first(where: { $0.id == id }) {
+            let gone = remove(places, fromTheirs: p)
+            return gone.isEmpty ? () : step("Remove", .theirs(id, added: [], removed: gone))
+        }
+        changePlaylist(id, "Remove") { p in p.songIDs = p.songIDs.enumerated().filter { !places.contains($0.offset) }.map(\.element) }
+    }
+    private func step(_ name: String, _ what: Step.What) { steps.append(Step(name: name, what: what)); if steps.count > 50 { steps.removeFirst() } }
     /// Moves songs in front of the one at `index`, counted before the move.
     public func moveSongs(at places: IndexSet, to index: Int, in id: String) {
         changePlaylist(id, "Move") { p in

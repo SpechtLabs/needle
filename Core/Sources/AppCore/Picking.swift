@@ -301,6 +301,6 @@ extension AppModel {
 
     /// Playlists and albums that were put on, as long as they exist.
     public var recentSources: [QueueSource] {
-        recent.filter { r in r.kind == .playlist ? playlists.contains { $0.id == r.id } : catalogue.album(r.id) != nil }
+        recent.filter { r in r.kind == .playlist ? list(r.id) != nil : catalogue.album(r.id) != nil }
     }
 }

@@ -92,12 +92,12 @@ struct ListsScreen: View {
 
     @State private var talk: Talk.Call?
 
-    private struct Item: Identifiable { var source: QueueSource; var songs: [Song]; var id: String { source.kind.rawValue + source.id } }
+    private struct Item: Identifiable { var source: QueueSource; var songs: [Song]; var given: SavedPlaylist?; var id: String { source.kind.rawValue + source.id } }
     private static func row(_ d: Draft) -> String { "draft" + d.id }
     private var items: [Item] {
         let loved = model.lovedSongs
         return (loved.isEmpty ? [] : [Item(source: QueueSource(.songs, id: "favorites", title: "Favorites"), songs: loved)])
-            + model.playlists.map { Item(source: QueueSource(.playlist, id: $0.id, title: $0.name), songs: model.songs($0)) }.filter { !$0.songs.isEmpty }
+            + (model.playlists + model.theirs).map { Item(source: QueueSource(.playlist, id: $0.id, title: $0.name), songs: model.songs($0), given: $0.from == nil ? nil : $0) }.filter { !$0.songs.isEmpty }
     }
 
     var body: some View {
@@ -110,7 +110,7 @@ struct ListsScreen: View {
                         .buttonStyle(RowButton(corner: 22)).focused($focus, equals: "search")
                     ForEach(all) { i in
                         Button { play(i) } label: {
-                            row(i.source.title, "\(Say.count(i.songs.count, "song")) · \(Say.length(i.songs.reduce(0) { $0 + ($1.duration ?? 0) }))", isOn: i.source == model.queue.source) { Mosaic(albums: model.sleeves(i.songs)) }
+                            row(i.source.title, i.given.map(\.given) ?? Text("\(Say.count(i.songs.count, "song")) · \(Say.length(i.songs.reduce(0) { $0 + ($1.duration ?? 0) }))"), isOn: i.source == model.queue.source) { Mosaic(albums: model.sleeves(i.songs)).overlay(alignment: .bottomTrailing) { if let f = i.given?.from { Face(person: f.owner, size: 46).offset(x: 10, y: 10).accessibilityHidden(true) } } }
                         }
                         .buttonStyle(RowButton(corner: 22)).focused($focus, equals: i.id)
                         .contextMenu {
@@ -189,14 +189,15 @@ struct ListsScreen: View {
     private var examples: [String] {
         ["“Something for a slow dinner. Warm voices, no ballads, two hours.”"] + (model.playlists.first { !$0.songIDs.isEmpty }.map { ["“Like \($0.name), but louder.”"] } ?? []) + ["„Zum Aufräumen. Laut und schnell, eine Stunde.“"]
     }
-    private func play(_ i: Item) { run { await model.play(i.source, i.songs); go(.player) } }
+    private func play(_ i: Item) { if let p = i.given { model.saw(p) }; run { await model.play(i.source, i.songs); go(.player) } }
 
-    private func row(_ name: String, _ detail: String, isOn: Bool = false, @ViewBuilder _ picture: () -> some View) -> some View {
+    private func row(_ name: String, _ detail: String, isOn: Bool = false, @ViewBuilder _ picture: () -> some View) -> some View { row(name, Text(detail), isOn: isOn, picture) }
+    private func row(_ name: String, _ detail: Text, isOn: Bool = false, @ViewBuilder _ picture: () -> some View) -> some View {
         HStack(spacing: 34) {
             picture().frame(width: 104, height: 104)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 20) { Text(name).headline(66).lineLimit(1).minimumScaleFactor(0.6); if isOn { Image(systemName: "speaker.wave.2.fill").font(.system(size: 30)).accessibilityLabel("On now") } }
-                Text(detail).font(.system(size: 28)).lineLimit(1).quiet()
+                detail.font(.system(size: 28)).lineLimit(1).quiet()
             }
             Spacer(minLength: 0)
         }

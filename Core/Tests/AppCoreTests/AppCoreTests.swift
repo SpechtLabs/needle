@@ -496,6 +496,89 @@ private extension AppModel {
         let again = try await b.open(); #expect(!again.playlists.contains { $0.name == "Theirs" }); again.stop()
     }
 
+    @Test func playlistsOthersShareStayInStep() async throws {
+        let b = try await Bench(); b.mock.setSharing(with: ["Ben", "Anna"])
+        let songs = b.mock.songs(8), id = b.mock.share("Loud", from: "Ben", songs: Array(songs.prefix(3))), m = try await b.signedIn()
+        func there() -> [String] { b.mock.playlists.first { $0.id == id }?.songIDs ?? [] }
+        func here() -> SavedPlaylist { m.list(id) ?? SavedPlaylist(id: "gone", name: "", songIDs: []) }
+        #expect(!m.playlists.contains { $0.id == id } && m.theirs.map(\.id) == [id] && m.addable.contains { $0.id == id })
+        #expect(here().from?.owner.name == "Ben" && here().from?.fresh == [] && !here().isWaiting)
+        #expect(m.adders(here())?.map(\.name) == ["Ben", "Ben", "Ben"])
+
+        // What Ben adds comes by itself and is new until somebody looks.
+        b.mock.add([songs[3]], to: id, as: "ben"); await m.refresh()
+        #expect(here().songIDs == Array(songs.prefix(4)) && here().from?.fresh == [3])
+        m.saw(here()); #expect(await soon { m.list(id)?.from?.fresh == [] })
+
+        // What's added here shows at once, in order, and arrives.
+        for s in songs[4...6] { m.add([m.catalogue.song(s)!], to: id) }
+        #expect(here().songIDs == Array(songs.prefix(7)) && m.canRemove(at: 5, from: here()) && !m.canRemove(at: 0, from: here()))
+        #expect(await soon { there() == Array(songs.prefix(7)) })
+        #expect(m.adders(here())?.map(\.name) == ["Ben", "Ben", "Ben", "Ben", "", "", ""])
+        // Only one's own go.
+        m.removeSongs(at: [0, 5], from: id)
+        #expect(await soon { there() == Array(songs[0...4]) + [songs[6]] }); #expect(here().songIDs == there())
+        await m.undo(); #expect(await soon { there() == Array(songs[0...4]) + [songs[6], songs[5]] })
+        await m.undo(); #expect(await soon { there() == Array(songs[0...5]).filter { $0 != songs[6] } })
+        #expect(await soon { here().songIDs == there() })
+
+        // A plugin that's away takes nothing away, and what couldn't be added goes again.
+        b.mock.setSharingAway(true); await m.refresh(); #expect(m.theirs.count == 1)
+        let before = there(); m.add([m.catalogue.song(songs[7])!], to: id)
+        #expect(here().songIDs.last == songs[7]); #expect(await soon { m.notice != nil && m.list(id)?.songIDs == before })
+        b.mock.setSharingAway(false); await m.refresh(); #expect(there() == before)
+
+        // It's there without a connection as well, and a download ends with the sharing.
+        let source = QueueSource(.playlist, id: id, title: ""); m.note(source); await m.keep(source)
+        #expect(m.keptWholes.map(\.id) == [id] && m.recentSources.contains(source))
+        await m.flush(); m.stop()
+        b.mock.setReachable(false); let again = try await b.open()
+        #expect(again.theirs.map(\.id) == [id] && !again.songs(source).isEmpty)
+        b.mock.setReachable(true); await again.refresh()
+        b.mock.stopSharing(id); await again.refresh()
+        #expect(again.theirs.isEmpty && again.kept.isEmpty && !again.recentSources.contains(source) && there() == before)
+        again.stop()
+    }
+
+    @Test func theButtonOfAPageAlsoPauses() async throws {
+        let b = try await Bench(), m = try await b.signedIn(speed: 1), a = m.catalogue.albums[0], other = m.catalogue.albums[1]
+        let one = QueueSource(.album, id: a.id, title: a.name), two = QueueSource(.album, id: other.id, title: other.name)
+        await m.playOrPause(one, a.songs); #expect(await soon { m.plays(one) }); #expect(!m.isOn(two))
+        await m.playOrPause(QueueSource(.album, id: a.id, title: "Renamed since"), a.songs)
+        #expect(await soon { m.now.phase == .paused }); #expect(m.isOn(one) && !m.plays(one))
+        let song = m.queue.current?.id
+        await m.playOrPause(one, a.songs); #expect(await soon { m.plays(one) }); #expect(m.queue.current?.id == song, "it goes on and doesn't begin again")
+        await m.playOrPause(two, other.songs); #expect(await soon { m.plays(two) }); #expect(!m.isOn(one))
+        m.stop()
+    }
+
+    @Test func sharingOnesOwnPlaylist() async throws {
+        let b = try await Bench(); b.mock.setSharing(with: ["Ben", "Anna"])
+        let m = try await b.signedIn(), songs = b.mock.songs(4), p = m.makePlaylist("Mine", songs.prefix(2).compactMap(m.catalogue.song))
+        #expect(!m.canShare(p), "it isn't on the server yet")
+        #expect(await soon { m.playlists.first { $0.id == p.id }.map(m.canShare) == true })
+        func here() -> SavedPlaylist { m.list(p.id) ?? SavedPlaylist(id: "gone", name: "", songIDs: []) }
+        let id = try #require(here().server?.id), ben = try #require(m.people.first { $0.name == "Ben" })
+        #expect(m.adders(here()) == nil)
+        #expect(await m.share(here(), with: ben, role: .listen)); #expect(b.mock.sharing(id) == ["ben listen"])
+        #expect(await m.share(here(), with: ben, role: .add)); #expect(b.mock.sharing(id) == ["ben add"])
+        b.mock.add([songs[2]], to: id, as: "ben"); await m.refresh()
+        #expect(here().songIDs == Array(songs.prefix(3)) && m.adders(here())?.map(\.name) == ["", "", "Ben"] && m.sharedWith(here()).map(\.added) == [1])
+        // The owner takes out anything.
+        #expect(m.canRemove(at: 2, from: here()))
+        #expect(await m.stopSharing(here(), with: ben)); #expect(b.mock.sharing(id) == [] && m.sharedWith(here()).isEmpty)
+        #expect(here().songIDs.count == 3, "what Ben added stays")
+
+        // Leaving changes nothing for the owner.
+        let other = b.mock.share("Quiet", from: "Anna", role: "listen", songs: songs); await m.refresh()
+        let q = try #require(m.list(other)); #expect(!q.takesSongs && !m.addable.contains(q))
+        m.add([m.catalogue.song(songs[0])!], to: other); #expect(m.list(other)?.songIDs == songs)
+        #expect(await m.leave(q)); #expect(m.list(other) == nil && b.mock.playlists.contains { $0.id == other })
+        // A server without it shows nothing of it.
+        b.mock.setSharing(with: nil); await m.refresh(); #expect(!m.canShare(here()) && m.people.isEmpty)
+        m.stop()
+    }
+
     @Test func playlistsOfOthersStayOutBehindAProxy() async throws {
         let mock = MockNavidrome(catalogue: .shortSongs, signIn: .proxy), address = try await mock.start(), all = mock.playlists
         mock.setOwner("other", ofPlaylist: all[0].name)

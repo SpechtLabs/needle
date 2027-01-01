@@ -62,10 +62,10 @@ struct PlayingColumn: View {
     }
     /// The song that's heard into the open playlist, or into any.
     @ViewBuilder private func into(_ s: Song) -> some View {
-        if let p = place.playlist, !p.isReadOnly {
+        if let p = place.playlist, p.takesSongs {
             if let n = p.songIDs.firstIndex(of: s.id) { Text("Number \(n + 1) in this list").small() } else { Button("Add to \(p.name)") { place.perform(.add, [s]) }.buttonStyle(QuietButton()) }
         } else {
-            Menu("Add to Playlist") { ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add([s], to: p) } } }.menuStyle(.button).buttonStyle(QuietButton()).menuIndicator(.hidden).fixedSize().disabled(model.playlists.isEmpty)
+            Menu("Add to Playlist") { PlaylistItems { place.add([s], to: $0) } }.menuStyle(.button).buttonStyle(QuietButton()).menuIndicator(.hidden).fixedSize().disabled(model.addable.isEmpty)
         }
     }
 }

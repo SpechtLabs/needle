@@ -31,6 +31,8 @@ struct Names: View {
     var song: Song
     var second: String?
     var isNow = false
+    /// Somebody else put it into the playlist since this account looked.
+    var isNew = false
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -38,7 +40,7 @@ struct Names: View {
                 if isNow { Bars().foregroundStyle(Color.needle) }
                 Text(song.title).fontWeight(.medium).foregroundStyle(isNow ? AnyShapeStyle(Color.needle) : AnyShapeStyle(.primary)).lineLimit(type.isAccessibilitySize ? 2 : 1).minimumScaleFactor(type.isAccessibilitySize ? 0.8 : 1)
             }
-            if second != "" { Text(second ?? song.artist ?? "").small().lineLimit(type.isAccessibilitySize ? 2 : 1) }
+            if second != "" || isNew { (isNew ? Text("\(second ?? song.artist ?? "") · \(Text("new").foregroundStyle(Color.needle).fontWeight(.semibold))") : Text(second ?? song.artist ?? "")).small().lineLimit(type.isAccessibilitySize ? 2 : 1) }
         }.truncationMode(.tail)
     }
 }
@@ -153,8 +155,8 @@ struct SongMenu: View {
         SongDownloadItem(songs: songs)
         Divider()
         Menu("Add to Playlist") {
-            ForEach(model.playlists.filter { !$0.isReadOnly }) { p in Button(p.name) { place.add(songs, to: p) } }
-            if !model.playlists.isEmpty { Divider() }
+            PlaylistItems { place.add(songs, to: $0) }
+            if !model.addable.isEmpty { Divider() }
             Button("New Playlist") { place.newPlaylist(with: songs) }
         }
         if songs.count == 1, let a = model.album(of: songs[0]) {

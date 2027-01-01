@@ -17,7 +17,7 @@ struct HomePage: View {
 
     var body: some View {
         let last = model.recentSources.first { $0.kind == .playlist }?.id
-        let top = model.playlists.first { $0.id == last } ?? model.playlists.first { !$0.songIDs.isEmpty }
+        let top = last.flatMap(model.list) ?? model.playlists.first { !$0.songIDs.isEmpty }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 heading
@@ -56,7 +56,7 @@ struct HomePage: View {
         let e = model.picks.songs.compactMap { p in model.catalogue.song(p.id).map { SongShelf.Entry(song: $0, note: note(p.reason)) } }
         if !e.isEmpty {
             let songs = e.map(\.song)
-            ShelfTitle(text: "Picked for today", under: knows ? "From what you play, love and collect" : "Play a few songs, and these will fit you better", play: { run { await model.play(Self.mix, songs) } })
+            ShelfTitle(text: "Picked for today", under: knows ? "From what you play, love and collect" : "Play a few songs, and these will fit you better", play: { run { await model.playOrPause(Self.mix, songs) } }, isPlaying: model.plays(Self.mix))
             SongShelf(entries: e) { i in run { await model.play(Self.mix, songs, at: i) } }
         }
     }
@@ -82,7 +82,7 @@ struct HomePage: View {
             ShelfTitle(text: "Played lately")
             Shelf {
                 ForEach(all, id: \.id) { s in
-                    if s.kind == .playlist, let p = model.playlists.first(where: { $0.id == s.id }) {
+                    if s.kind == .playlist, let p = model.list(s.id) {
                         Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p, says: "Playlist").onShelf(isBroad) }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
                     } else if let a = model.catalogue.album(s.id) { album(a) }
                 }
@@ -93,7 +93,7 @@ struct HomePage: View {
     @ViewBuilder private var loved: some View {
         let songs = model.lovedSongs
         if !songs.isEmpty {
-            ShelfTitle(text: "Favorites", more: { place.open(.favorites) }, play: { run { await model.play(Self.favorites, songs) } })
+            ShelfTitle(text: "Favorites", more: { place.open(.favorites) }, play: { run { await model.playOrPause(Self.favorites, songs) } }, isPlaying: model.plays(Self.favorites))
             SongShelf(entries: songs.prefix(12).map { .init(song: $0) }) { i in run { await model.play(Self.favorites, songs, at: i) } }
         }
     }
@@ -144,7 +144,7 @@ struct Feature<Items: View>: View {
     @State private var edge: Ground?
     var body: some View {
         let albums = model.sleeves(songs)
-        let g = (edge ?? .plain).fitting(isDark: scheme == .dark), plays = model.queue.source == source && model.isPlaying
+        let g = (edge ?? .plain).fitting(isDark: scheme == .dark), plays = model.plays(source)
         // A phone on its side is wide and low.
         let side = tall == .compact ? 150.0 : isWide ? 250 : 200
         Button(action: open) {
@@ -162,7 +162,7 @@ struct Feature<Items: View>: View {
         }
         .buttonStyle(.plain).contextMenu(menuItems: menu)
         .overlay(alignment: .bottomTrailing) {
-            Button(plays ? "Pause \(source.title)" : "Play \(source.title)", systemImage: plays ? "pause.fill" : "play.fill") { run { if model.queue.source == source { await model.toggle() } else { await model.play(source, songs) } } }
+            Button(plays ? "Pause \(source.title)" : "Play \(source.title)", systemImage: plays ? "pause.fill" : "play.fill") { run { await model.playOrPause(source, songs) } }
                 .labelStyle(.iconOnly).font(.system(size: 22, weight: .semibold)).foregroundStyle(g.color).frame(width: 58, height: 58).background(g.ink, in: .circle).contentShape(.circle)
                 .buttonStyle(.plain).disabled(songs.isEmpty).padding(18)
         }

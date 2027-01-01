@@ -39,7 +39,7 @@ struct Talk {
 }
 
 public extension AppModel {
-    struct Notice: Equatable, Sendable { public var text: String; var id = UUID() }
+    struct Notice: Equatable, Sendable { public var text: String; public let at = Date.now; var id = UUID() }
 
     /// The device that's controlled from here. Nil means this one.
     var controlled: Device? { far.map { f in devices.first { $0.id == f.device.id } ?? f.device } }

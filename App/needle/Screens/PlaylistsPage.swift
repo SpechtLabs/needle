@@ -19,7 +19,8 @@ struct PlaylistsPage: View {
     #endif
 
     var body: some View {
-        let played = model.recentSources.filter { $0.kind == .playlist }.compactMap { r in model.playlists.first { $0.id == r.id } }, last = Array(played.prefix(4))
+        let played = model.recentSources.filter { $0.kind == .playlist }.compactMap { r in model.list(r.id) }, last = Array(played.prefix(4))
+        let isBare = model.playlists.isEmpty && model.theirs.isEmpty && model.composer.unsaved.isEmpty
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !place.isPhone {
@@ -27,9 +28,10 @@ struct PlaylistsPage: View {
                 }
                 if !model.composer.unsaved.isEmpty { Unsaved(title: "Not saved yet", saves: true).padding(.horizontal, Fit.side).padding(.top, 6) }
                 if !last.isEmpty { lately(last) }
-                if model.playlists.isEmpty, model.composer.unsaved.isEmpty { First().padding(.bottom, 24) }
-                favorites.padding(.top, last.isEmpty && model.playlists.isEmpty && model.composer.unsaved.isEmpty ? 0 : 18)
-                if !model.playlists.isEmpty || !model.composer.unsaved.isEmpty { rest(played, without: last) }
+                if isBare { First().padding(.bottom, 24) }
+                favorites.padding(.top, isBare ? 0 : 18)
+                if !model.theirs.isEmpty { given }
+                if !isBare { rest(played, without: last) }
             }
             .padding(.bottom, 24)
         }
@@ -69,6 +71,17 @@ struct PlaylistsPage: View {
                 }
                 .padding(.horizontal, Fit.side)
             }
+        }
+    }
+
+    /// What other people share with this account.
+    private var given: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ShelfTitle(text: "Shared with you").padding(.top, -6)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: isBroad && !type.isAccessibilitySize ? 2 : 1), spacing: 0) {
+                ForEach(model.theirs) { p in PlayedRow(playlist: p, isGiven: true).contextMenu { menu(p) } }
+            }
+            .padding(.horizontal, Fit.side)
         }
     }
 
@@ -137,19 +150,21 @@ struct PlaylistsPage: View {
 /// Opens the playlist. The button at its end plays it.
 private struct PlayedRow: View {
     var playlist: SavedPlaylist
+    /// Says whose it is and what's new, rather than how long.
+    var isGiven = false
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .body) private var grown = 56.0
     var body: some View {
-        let songs = model.songs(playlist), source = QueueSource(.playlist, id: playlist.id, title: playlist.name), isOn = model.queue.source?.kind == .playlist && model.queue.source?.id == playlist.id, plays = isOn && model.isPlaying, side = min(grown, 84)
+        let songs = model.songs(playlist), source = QueueSource(.playlist, id: playlist.id, title: playlist.name), isOn = model.isOn(source), plays = model.plays(source), side = min(grown, 84)
         HStack(spacing: 8) {
             Button { place.open(.playlist(playlist.id)) } label: {
                 HStack(spacing: 14) {
-                    Mosaic(albums: model.sleeves(songs)).frame(width: side, height: side).clipShape(.rect(cornerRadius: 4))
+                    GivenMosaic(playlist: playlist, side: side)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) { if isOn { Bars().foregroundStyle(Color.needle) }; Text(playlist.name).fontWeight(.semibold).foregroundStyle(isOn ? Color.needle : .primary).lineLimit(type.isAccessibilitySize ? 2 : 1) }
-                        HStack(spacing: 4) { DownloadMark(state: model.mark(source)); Text(AppModel.sum(songs)).font(.footnote).foregroundStyle(.secondary).monospacedDigit().lineLimit(type.isAccessibilitySize ? 2 : 1) }
+                        HStack(spacing: 4) { DownloadMark(state: model.mark(source)); (isGiven ? playlist.given : Text(AppModel.sum(songs))).font(.footnote).foregroundStyle(.secondary).monospacedDigit().lineLimit(type.isAccessibilitySize ? 2 : 1) }
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
@@ -157,7 +172,7 @@ private struct PlayedRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityElement(children: .combine)
-            Button(plays ? "Pause \(playlist.name)" : "Play \(playlist.name)", systemImage: plays ? "pause.fill" : "play.fill") { run { if isOn { await model.toggle() } else { await model.play(source, songs) } } }
+            Button(plays ? "Pause \(playlist.name)" : "Play \(playlist.name)", systemImage: plays ? "pause.fill" : "play.fill") { run { await model.playOrPause(source, songs) } }
                 .labelStyle(.iconOnly).font(.system(size: 15, weight: .semibold)).frame(width: 40, height: 40).background(Color.fill, in: .circle).frame(width: 44, height: 44).contentShape(.rect).buttonStyle(.plain).disabled(songs.isEmpty)
         }
         .padding(.vertical, 6)

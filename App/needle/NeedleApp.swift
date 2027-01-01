@@ -69,7 +69,7 @@ import SwiftUI
         guard u.scheme == "needle", let model else { return }
         if u.host() == "player" { place.open(.nowPlaying); return }
         let id = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
-        if u.host() == "playlist", let id, model.playlists.contains(where: { $0.id == id }) { place.open(.playlist(id)) }
+        if u.host() == "playlist", let id, model.list(id) != nil { place.open(.playlist(id)) }
     }
 
     /// The demo's invented songs stay out of real widgets; only the simulator shows them.

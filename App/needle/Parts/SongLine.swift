@@ -13,6 +13,9 @@ struct SongLine: View {
     var showsCover = true
     var hasMenu = true
     var remove: (() -> Void)?
+    /// Who put it into the playlist, where that could be several people.
+    var by: Person?
+    var isNew = false
     @ScaledMetric(relativeTo: .body) private var height = Fit.row
     @ScaledMetric(relativeTo: .body) private var numbers = 24.0
     @ScaledMetric(relativeTo: .body) private var times = 44.0
@@ -28,10 +31,11 @@ struct SongLine: View {
             if let number, !type.isAccessibilitySize { Text("\(number)").font(.callout).monospacedDigit().foregroundStyle(.tertiary).lineLimit(1).frame(width: numbers, alignment: .trailing) }
             if showsCover { Thumb(album: model.album(of: song)) }
             // An album says once whose it is; only guests are named again.
-            Names(song: song, second: !showsCover && song.artist == model.album(of: song)?.artist ? "" : nil, isNow: isNow).frame(maxWidth: .infinity, alignment: .leading)
+            Names(song: song, second: !showsCover && song.artist == model.album(of: song)?.artist ? "" : nil, isNow: isNow, isNew: isNew).frame(maxWidth: .infinity, alignment: .leading)
             if showsAlbum, isWide { Text(song.album ?? "").foregroundStyle(.secondary).lineLimit(1).frame(width: 200, alignment: .leading) }
             // Where there are columns it has one too, or they'd jump from row to row.
             DownloadMark(state: model.presence(song)).frame(minWidth: place.isPhone ? 0 : 15)
+            if let by { Face(person: by, size: 24).help(by.name.isEmpty ? "Added by you" : "Added by \(by.name)") }
             #if os(iOS)
             // On a phone the commands are worth more than the length.
             if !place.isPhone { length }

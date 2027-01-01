@@ -32,6 +32,7 @@ struct Shell: View {
             .onChange(of: isPhone, initial: true) { place.isPhone = isPhone }
             .fullScreenCover(isPresented: $place.showsPlayer) { PlayerStack(isDark: scheme == .dark).navigationTransition(.zoom(sourceID: "sleeve", in: space)) }
             .sheet(isPresented: Binding { place.showsQueue && !place.showsPlayer } set: { place.showsQueue = $0 }) { QueueSheet() }
+            .sharingSheet(isOn: !place.showsPlayer)
             .sheet(isPresented: $place.showsSettings) { NavigationStack { SettingsPage() }.presentationSizing(.form) }
     }
 }
@@ -113,7 +114,7 @@ struct PageView: View {
     var body: some View {
         Group {
             switch page {
-            case .playlist(let id): if let p = model.playlists.first(where: { $0.id == id }) { TouchPlaylist(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
+            case .playlist(let id): if let p = model.list(id) { TouchPlaylist(playlist: p).id(id) } else { ContentUnavailableView("This playlist is gone", systemImage: "music.note.list") }
             case .album(let id): if let a = model.catalogue.album(id) { TouchAlbum(album: a).id(id) }
             case .artist(let id): if let a = model.catalogue.artists.first(where: { $0.id == id }) { TouchArtist(artist: a).id(id) }
             case .songs, .albums, .artists: LibraryPage(shelf: page)

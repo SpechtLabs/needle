@@ -19,7 +19,7 @@ struct DownloadedPage: View {
                 if !place.isPhone { Text("Downloaded").headline(42).padding(.horizontal, Fit.side).padding(.top, top).padding(.bottom, 4).accessibilityAddTraits(.isHeader) }
                 if all.isEmpty && wholes.isEmpty { empty } else {
                     Text(standing(all)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText()).padding(.horizontal, Fit.side)
-                    PlayButtons(play: { run { await model.play(Self.source, all) } }, shuffle: { run { await model.shuffle(Self.source, all) } })
+                    PlayButtons(play: { run { await model.playOrPause(Self.source, all) } }, shuffle: { run { await model.shuffle(Self.source, all) } }, isPlaying: model.plays(Self.source))
                         .disabled(!all.contains(where: model.canPlay)).frame(maxWidth: isBroad ? 340 : .infinity).padding(.horizontal, Fit.side).padding(.top, 16).padding(.bottom, 24)
                     LazyVGrid(columns: tiles(150, isBroad ? 20 : 14), alignment: .leading, spacing: isBroad ? 28 : 22) { ForEach(wholes, id: \.self) { tile($0) } }.padding(.horizontal, Fit.side)
                     if !singles.isEmpty {
@@ -51,7 +51,7 @@ struct DownloadedPage: View {
     }
 
     @ViewBuilder private func tile(_ s: QueueSource) -> some View {
-        if s.kind == .playlist, let p = model.playlists.first(where: { $0.id == s.id }) {
+        if s.kind == .playlist, let p = model.list(s.id) {
             Button { place.open(.playlist(p.id)) } label: { PlaylistTile(playlist: p, says: progress(s) ?? "Playlist") }.buttonStyle(.plain).contextMenu { PlaylistMenu(playlist: p, rename: { renaming = p }, delete: { deleting = p }) }
         } else if s.kind == .album, let a = model.catalogue.album(s.id) {
             Button { place.open(.album(a.id)) } label: { Tile(a.name, progress(s) ?? a.artist ?? "", plays: model.queue.source?.kind == .album && model.queue.source?.id == a.id, mark: model.mark(s)) { Cover(album: a, size: .full) } }.buttonStyle(.plain).contextMenu { Button("Play") { run { await model.play(a) } }; SongMenu(songs: a.songs) }

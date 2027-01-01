@@ -236,7 +236,7 @@ private struct NowMenu: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(picksList ? "Add to a playlist" : steers ? "Suggest" : "\(song.title) · \(song.artist ?? "")").font(.system(size: 26, weight: .medium)).lineLimit(1).opacity(0.6).padding(.horizontal, 20).padding(.bottom, 10)
                 if picksList {
-                    ScrollView { VStack(spacing: 4) { ForEach(model.playlists.filter { !$0.isReadOnly }) { p in item(p.name) { model.add([song], to: p.id); say("Added to \(p.name)"); close() } } } }.frame(maxHeight: 560).fixedSize(horizontal: false, vertical: true)
+                    ScrollView { VStack(spacing: 4) { ForEach(model.addable) { p in item(p.name) { model.add([song], to: p.id); say("Added to \(p.name)"); close() } } } }.frame(maxHeight: 560).fixedSize(horizontal: false, vertical: true)
                 } else if steers {
                     steer("This song", model.rating(song), nil) { model.steer([song], $0) }
                     if let a = song.mainArtist { steer(a.name, model.rating(artist: a.id), a.name) { model.steer(artist: a.id, $0) } }
