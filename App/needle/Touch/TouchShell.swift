@@ -10,6 +10,7 @@ struct Shell: View {
     @Environment(\.colorScheme) private var scheme
     @Namespace private var space
     @State private var size = CGSize.zero
+    @Environment(AppModel.self) private var model
 
     /// The names of the pages in the bars are in the same narrow cut as everywhere else.
     init() {
@@ -30,6 +31,8 @@ struct Shell: View {
             // The whole window, also while the keyboard covers a part of it.
             .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 } }
             .onChange(of: isPhone, initial: true) { place.isPhone = isPhone }
+            // Whatever starts it, here or on the lock screen, brings the bar back.
+            .onChange(of: model.isPlaying) { _, plays in if plays { withAnimation(.snappy) { place.isAway = false } } }
             .fullScreenCover(isPresented: $place.showsPlayer) { PlayerStack(isDark: scheme == .dark).navigationTransition(.zoom(sourceID: "sleeve", in: space)) }
             .sheet(isPresented: Binding { place.showsQueue && !place.showsPlayer } set: { place.showsQueue = $0 }) { QueueSheet() }
             .sharingSheet(isOn: !place.showsPlayer)
@@ -45,6 +48,9 @@ private struct PhoneShell: View {
     var isOpen: Bool
     @Environment(AppModel.self) private var model
     @Environment(Place.self) private var place
+    @State private var row = TabRow()
+    /// iOS 27 doesn't tell VoiceOver about folded tabs.
+    @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
     var body: some View {
         Gatefold(space: space, isOpen: isOpen) { tabs }
     }
@@ -56,12 +62,21 @@ private struct PhoneShell: View {
             Tab("Library", systemImage: "square.stack", value: Place.Tab.library) { stack(.library) { LibraryFront() } }
             Tab("Search", systemImage: "magnifyingglass", value: Place.Tab.search, role: .search) { stack(.search) { PhoneSearch() } }
         }
-        .environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(.never).environment(\.rowInset, 8).environment(\.isCovered, place.showsPlayer)
+        .environment(\.horizontalSizeClass, .compact).tabBarMinimizeBehavior(showsBar && !isSpoken ? .onScrollDown : .never).environment(\.rowInset, 8).environment(\.isCovered, place.showsPlayer)
+        .background { TabWatch(row: row).ignoresSafeArea() }
+        .overlay { PlayerBar(space: space, row: row, isShown: showsBar).environment(\.isCovered, place.showsPlayer) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in row.hasKeyboard = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in row.hasKeyboard = false }
         .sheet(isPresented: Binding { place.isNaming } set: { if !$0, place.isNaming { place.name("") } }) { NewPlaylistPage().padding(.top, 32).presentationDetents([.height(300), .medium]).presentationBackground(Color.page).presentationDragIndicator(.visible) }
     }
+    /// The keyboard would carry it up into the page.
+    private var showsBar: Bool { !isOpen && !row.hasKeyboard && place.hasBar }
     private func stack(_ t: Place.Tab, @ViewBuilder _ root: @escaping () -> some View) -> some View {
-        NavigationStack(path: Binding { place.paths[t] ?? [] } set: { place.paths[t] = $0 }) { Measured { root() }.navigationDestination(for: Page.self) { p in Measured { PageView(page: p) } } }
-            .modifier(PlayerBar(space: space, isOn: !isOpen)).animation(.easeOut(duration: 0.2), value: place.message)
+        NavigationStack(path: Binding { place.paths[t] ?? [] } set: { place.paths[t] = $0 }) {
+            // Every page for itself: what a stack sets aside doesn't get through to a list on some of them.
+            Measured { root() }.modifier(RoomForBar(row: row, isShown: showsBar)).navigationDestination(for: Page.self) { p in Measured { PageView(page: p) }.modifier(RoomForBar(row: row, isShown: showsBar)) }
+        }
+        .animation(.easeOut(duration: 0.2), value: place.message)
     }
 }
 
@@ -94,22 +109,6 @@ extension EnvironmentValues {
     @Entry var isCovered = false
 }
 
-/// The song that plays, above the tabs. It isn't in the system's own place for that, which makes a capsule of everything.
-private struct PlayerBar: ViewModifier {
-    var space: Namespace.ID
-    var isOn: Bool
-    @Environment(AppModel.self) private var model
-    /// The keyboard would carry it up into the page.
-    @State private var hasKeyboard = false
-    private var isShown: Bool { isOn && !hasKeyboard && (model.currentSong != nil || model.preview != nil || model.controlled != nil || !model.devices.isEmpty) }
-    func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { Toast(); if isShown { MiniPlayer(space: space).padding(.horizontal, 21).padding(.bottom, 8) } } }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in hasKeyboard = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in hasKeyboard = false }
-    }
-}
-
 /// The page behind a name. The same ones on both devices.
 struct PageView: View {
     var page: Page
@@ -133,77 +132,6 @@ struct PageView: View {
             }
         }
         .background(Color.page)
-    }
-}
-
-/// What plays, above the tabs. A tap opens the player.
-struct MiniPlayer: View {
-    var space: Namespace.ID
-    @Environment(\.colorScheme) private var scheme
-    @Environment(AppModel.self) private var model
-    @Environment(Place.self) private var place
-    @State private var edge: Ground?
-    /// Put away until that device stops.
-    @State private var ignored: String?
-    /// The cover lies this far inside, and its corners run parallel to the bar's.
-    private static let gap = 6.0, corner = 16.0
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Self.corner, style: .continuous) }
-
-    var body: some View {
-        Group { if let d = model.elsewhere, d.id != ignored, model.preview == nil { other(d) } else { own } }
-            .onChange(of: model.elsewhere?.id) { _, id in if id == nil { ignored = nil } }
-    }
-
-    /// It plays somewhere else. One tap and it's controlled from here.
-    private func other(_ d: Device) -> some View {
-        HStack(spacing: 10) {
-            Button { run { await model.control(d) } } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: d.symbol).font(.system(size: 18)).frame(width: 34)
-                    VStack(alignment: .leading, spacing: 0) { Text(d.now?.title ?? "").font(.subheadline.weight(.semibold)); Text("Plays \(d.place)").font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text("Control").font(.subheadline.weight(.semibold)).padding(.horizontal, 12).frame(height: 32).background(Color.fill, in: .capsule)
-                }
-                .contentShape(.rect)
-            }
-            .accessibilityLabel("Control \(d.name), which plays \(d.now?.title ?? "")").accessibilityIdentifier("elsewhere")
-            Button("Not Now", systemImage: "xmark") { ignored = d.id }.labelStyle(.iconOnly).font(.system(size: 13, weight: .semibold)).frame(width: 32, height: 40).contentShape(.rect)
-        }
-        .buttonStyle(.plain).padding(.leading, 12).padding(.trailing, 8).frame(maxWidth: .infinity, minHeight: 58).background(Color.side, in: shape).overlay { shape.strokeBorder(Color.primary.opacity(0.18)).allowsHitTesting(false) }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-
-    private func second(_ s: Song) -> Text {
-        if model.preview != nil { return Text(model.controlled == nil ? "Preview, your music waits" : "Preview") }
-        return model.controlled.map { Text("\(Image(systemName: $0.symbol)) \($0.name)") } ?? Text(s.artist ?? "")
-    }
-    @ViewBuilder private var own: some View {
-        let known = edge ?? Grounds.of((model.preview?.song).flatMap(model.album) ?? model.currentAlbum), g = (known ?? .plain).fitting(isDark: scheme == .dark)
-        HStack(spacing: 10) {
-            Button { place.playerPath = []; place.showsPlayer = true } label: {
-                HStack(spacing: 10) {
-                    if let s = model.preview?.song ?? model.currentSong {
-                        Cover(album: model.album(of: s)).frame(width: 46, height: 46).clipShape(.rect(cornerRadius: Self.corner - Self.gap, style: .continuous)).matchedTransitionSource(id: "sleeve", in: space)
-                        VStack(alignment: .leading, spacing: 0) { Text(s.title).font(.subheadline.weight(.semibold)); second(s).font(.caption).foregroundStyle(.secondary) }.lineLimit(1)
-                    } else if let d = model.controlled { Image(systemName: d.symbol).font(.system(size: 18)).frame(width: 34); Text("Nothing is on \(d.place)").font(.subheadline) } else { Text("Nothing is playing").foregroundStyle(.secondary) }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain).accessibilityHint("Opens Now Playing").accessibilityIdentifier("mini")
-            if model.preview == nil, model.currentSong == nil, model.controlled != nil || !model.devices.isEmpty { DeviceButton(side: 40, size: 16) }
-            else if model.preview != nil { Button("Stop") { run { await model.stopListening() } }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(minHeight: 40) } else {
-                Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") { run { await model.toggle() } }.frame(width: 40, height: 40).contentShape(.rect)
-                Button("Next Song", systemImage: "forward.fill") { run { await model.next() } }.frame(width: 40, height: 40).contentShape(.rect)
-            }
-        }
-        .labelStyle(.iconOnly).buttonStyle(.plain).disabled(model.currentSong == nil && model.preview == nil && model.controlled == nil && model.devices.isEmpty).padding(.leading, Self.gap).padding(.trailing, 8)
-        // In the colour of the sleeve and solid: through glass the list behind would mix with the names.
-        .foregroundStyle(known == nil ? Color.primary : g.ink, (known == nil ? Color.primary : g.ink).opacity(0.75)).frame(maxWidth: .infinity, minHeight: 58).background(known == nil ? Color.side : g.color, in: shape)
-        // The colour of a dark sleeve is hard to tell from the page.
-        .overlay { if model.currentSong != nil || model.preview != nil { shape.strokeBorder(Color.needle, lineWidth: 1.5).allowsHitTesting(false) } }
-        .edge(of: (model.preview?.song).flatMap(model.album) ?? model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

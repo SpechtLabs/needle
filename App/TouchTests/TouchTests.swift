@@ -29,8 +29,10 @@ import XCTest
     private func see(_ start: String, _ seconds: Double = 8, line: UInt = #line) { XCTAssertTrue(text(start).waitForExistence(timeout: seconds), "no “\(start)”", line: line) }
     private func tap(_ button: String, line: UInt = #line) {
         let b = app.buttons[button].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 8), "no button “\(button)”", line: line); b.tap()
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "no button “\(button)”", line: line); (["Next Song", "Play", "Pause"].contains(button) ? top(button) : b).tap()
     }
+    /// The player lies over a bar that has the same buttons, and the tree lists that one first.
+    private func top(_ button: String) -> XCUIElement { let q = app.buttons.matching(identifier: button), n = q.count; return n > 1 && app.buttons["Close"].exists ? q.element(boundBy: n - 1) : q.firstMatch }
     /// The simulator explains its keyboard once.
     private func keyboard() { let b = app.buttons["Continue"]; if b.waitForExistence(timeout: 1.5) { b.tap() } }
     private func startTyping() {
@@ -135,6 +137,45 @@ import XCTest
         XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4))
     }
 
+    /// Scrolling down folds the tabs and the bar into one row, and a list gets the room.
+    func testBarFolds() throws {
+        if isPad { throw XCTSkip("an iPad has no tabs") }
+        launch("-open", "playlist:Drive"); let bar = app.buttons["mini"].firstMatch
+        if isShort { sleep(2); picture("bar-beside"); throw XCTSkip("the tabs stand at the side") }
+        XCTAssertTrue(bar.waitForExistence(timeout: 8)); sleep(1); let high = bar.frame; picture("bar-open")
+        app.swipeUp(velocity: .slow)
+        XCTAssertTrue(wait { bar.frame.minY > high.minY + 30 }, "it stays above the tabs"); sleep(1); picture("bar-folded")
+        // iOS 27 keeps the folded tabs out of the tree.
+        if app.buttons["Search"].firstMatch.exists {
+            let home = app.buttons["Home"].firstMatch.frame, search = app.buttons["Search"].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(bar.frame.minX, home.maxX)
+            XCTAssertLessThanOrEqual(app.buttons["Play"].firstMatch.frame.maxX, search.minX)
+            XCTAssertEqual(bar.frame.midY, home.midY, accuracy: 3)
+        }
+        tap("Play"); XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 5)); tap("Pause")
+        bar.tap(); see("Playing from"); sleep(1); tap("Close"); XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4))
+        for _ in 0..<12 { app.swipeUp(velocity: .fast) }
+        sleep(1); picture("bar-end"); let last = text("Add a song").frame; XCTAssertLessThan(last.maxY, high.minY + 4, "the end lies under the bar")
+        for _ in 0..<14 { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(wait { abs(bar.frame.minY - high.minY) < 3 }, "it doesn't come back up"); picture("bar-back")
+    }
+
+    /// A paused song can be put away. Home keeps it, and playing brings the bar back.
+    func testBarGoesWhenPaused() {
+        launch("-open", isPad ? "playlist:Drive" : "playlist:Sunday")
+        let wide = isPad && app.windows.firstMatch.frame.width > 1080
+        let bar = isPad ? app.buttons["Now Playing"].firstMatch : app.buttons["mini"].firstMatch; XCTAssertTrue(bar.waitForExistence(timeout: 8)); if wide { return }
+        func pull() { let f = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)); f.press(forDuration: 0.03, thenDragTo: f.withOffset(CGVector(dx: 0, dy: 90)), withVelocity: 500, thenHoldForDuration: 0) }
+        sleep(1); let was = bar.frame; pull(); see("Put away, and kept on Home"); XCTAssertTrue(bar.waitForNonExistence(timeout: 3)); picture("bar-away")
+        tap("Undo"); XCTAssertTrue(bar.waitForExistence(timeout: 3)); sleep(1); XCTAssertEqual(bar.frame.minY, was.minY, accuracy: 2, "it comes back where it was")
+        pull(); XCTAssertTrue(bar.waitForNonExistence(timeout: 3))
+        if isPad { app.staticTexts["Home"].firstMatch.tap() } else { app.buttons["Home"].firstMatch.tap(); if !app.descendants(matching: .any)["put-away"].firstMatch.waitForExistence(timeout: 2) { app.buttons["Home"].firstMatch.tap() } }
+        XCTAssertTrue(app.descendants(matching: .any)["put-away"].firstMatch.waitForExistence(timeout: 5)); sleep(1); picture("bar-on-home")
+        tap("Go On"); XCTAssertTrue(bar.waitForExistence(timeout: 5)); XCTAssertTrue(app.descendants(matching: .any)["put-away"].firstMatch.waitForNonExistence(timeout: 3)); sleep(1)
+        // While it plays it gives a little and stays.
+        pull(); see("It stays while music plays"); XCTAssertTrue(bar.exists); picture("bar-stays")
+    }
+
     /// The queue lies over the player, and closing it leads back to the player and from there to the page before.
     func testQueueOverPlayer() throws {
         launch("-open", "home")
@@ -172,7 +213,7 @@ import XCTest
             app.buttons["Vesper Lanes"].firstMatch.tap(); see("2 albums"); sleep(1)
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Salt Year, 2'")).firstMatch.tap(); XCTAssertTrue(app.buttons["Download"].firstMatch.waitForExistence(timeout: 5)); sleep(1); picture("from-player-album")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-            see("2 albums"); sleep(1); app.buttons["mini"].firstMatch.tap(); see("Playing from"); sleep(1)
+            see("2 albums"); sleep(1); let bars = app.buttons.matching(identifier: "mini"); bars.element(boundBy: bars.count - 1).tap(); see("Playing from"); sleep(1)
         }
         tap("Close"); XCTAssertTrue(text("Playing from").waitForNonExistence(timeout: 4)); see("8 songs"); picture("from-player-closed")
     }
@@ -374,7 +415,7 @@ import XCTest
         tap("More"); XCTAssertTrue(app.buttons["Rating"].waitForExistence(timeout: 5))
     }
 
-    func testSteering() {
+    func testSteering() throws {
         launch("-open", "player")
         tap("More"); tap("Suggest"); XCTAssertTrue(app.buttons["Less Often"].firstMatch.waitForExistence(timeout: 5)); picture("steer-open")
         // The first one is about the song.
@@ -383,10 +424,13 @@ import XCTest
         tap("More"); tap("Suggest"); see("This song: never"); XCTAssertTrue(app.buttons["Suggest Again"].firstMatch.exists)
         // It's in the settings, with the way back.
         launch("-open", "home"); see("Picked for today")
-        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Answering Light'")).firstMatch
+        // What's picked changes with the day, so it's whichever stands first.
+        let under = app.staticTexts["Picked for today"].firstMatch.frame.maxY
+        let label = try XCTUnwrap(app.buttons.allElementsBoundByIndex.first { $0.frame.minY > under && $0.frame.minX < 20 && $0.label.contains(", ") }?.label), title = String(label.prefix { $0 != "," })
+        let first = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 8)); first.press(forDuration: 1.2)
         tap("Suggest"); app.buttons["Never"].firstMatch.tap(); XCTAssertTrue(first.waitForNonExistence(timeout: 8)); picture("steer-home")
-        tap("Settings"); let back = app.buttons["Suggest Answering Light again"]
+        tap("Settings"); let back = app.buttons["Suggest \(title) again"]
         for _ in 0..<6 where !(back.exists && back.isHittable) { app.swipeUp() }
         picture("steer-settings"); back.tap(); XCTAssertTrue(back.waitForNonExistence(timeout: 5))
     }
@@ -533,7 +577,7 @@ import XCTest
         see("8 songs"); picture("large")
         app.terminate(); launch("-open", "player", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL", "-theme", "dark")
         see("Playing from"); sleep(1); picture("large-player")
-        XCTAssertTrue(app.buttons["Next Song"].firstMatch.isHittable)
+        XCTAssertTrue(top("Next Song").isHittable)
     }
 
     /// Lets go past the middle of the other row; on the middle, above and below are equally right. Rests there first, as a finger

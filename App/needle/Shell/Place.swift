@@ -33,6 +33,10 @@ enum Verb { case add, next, queue, play }
     /// The queue as a sheet, where there's no column for it.
     var showsQueue = false { didSet { if showsQueue != oldValue { clear() } } }
     var showsSettings = false
+    /// The bar with the paused song was put away. It's back as soon as something plays.
+    var isAway = UserDefaults.standard.bool(forKey: "barIsAway") { didSet { if isAway != oldValue { UserDefaults.standard.set(isAway, forKey: "barIsAway") } } }
+    /// The other device somebody didn't want to control, until it stops.
+    var ignored: String?
     /// The sheet about sharing a playlist, and about letting go of one that somebody shared.
     enum Sharing: Equatable { case share(String), leave(String); var id: String { switch self { case .share(let id), .leave(let id): id } } }
     var sharing: Sharing?
@@ -68,6 +72,22 @@ enum Verb { case add, next, queue, play }
     private(set) var focusCalls = 0
     private(set) var isAskingWithoutModel = false
     @ObservationIgnored private var fading: Task<Void, Never>?
+
+    // MARK: The bar with the song
+
+    var hasBar: Bool {
+        guard let m = model else { return false }
+        if m.preview != nil || m.isPlaying { return true }
+        if let d = m.elsewhere, d.id != ignored { return true }
+        return !isAway && (m.currentSong != nil || m.controlled != nil || !m.devices.isEmpty)
+    }
+    var canPutAway: Bool { model.map { !$0.isPlaying && $0.preview == nil } ?? false }
+    private static let away = "Put away, and kept on Home"
+    func putAway() {
+        // It may say what plays elsewhere, and then that's what goes.
+        if let d = model?.elsewhere, d.id != ignored { withAnimation(.snappy) { ignored = d.id }; return }
+        withAnimation(.snappy) { isAway = true }; message = Message(text: Self.away, canUndo: true)
+    }
 
     // MARK: Going around
 
@@ -305,6 +325,7 @@ enum Verb { case add, next, queue, play }
         message = Message(text: "Added \(Say.count(songs.count, "song")) to \(p.name)", canUndo: true)
     }
     func undo() {
+        if isAway, message?.text == Self.away { withAnimation(.snappy) { isAway = false }; message = nil; return }
         if let w = otherWords, message?.text == "Your other words made room" { otherWords = nil; model?.composer.wish = w; message = nil; return }
         undoStep()
     }

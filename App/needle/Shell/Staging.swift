@@ -80,6 +80,7 @@ enum Staging {
         if value("situation") == "waiting" { m.network.set(kind: .metered); for p in m.playlists where p.name.hasPrefix("Sunday") { await m.keep(QueueSource(.playlist, id: p.id, title: p.name)) } }
         if value("situation") == "empty" { for p in m.playlists { await m.deletePlaylist(p.id) } }
         if value("situation") == "offline" { mock.setReachable(false); await m.refresh(force: true) }
+        place.isAway = false
         if let o = value("open") {
             let kind = String(o.prefix { $0 != ":" }), name = String(o.drop { $0 != ":" }.dropFirst())
             switch kind {
@@ -122,6 +123,7 @@ enum Staging {
             case "song": if let s = song(with) { await m.play(m.catalogue.album(ofSong: s.id)!, from: s); await m.pause() }
             case "control": if let d = m.devices.first { await m.control(d); await wait { m.isFarKnown } }
             case "undo": place.undo()
+            case "away": await m.pause(); place.putAway()
             case "steer": if let s = m.pickedSongs.first { m.steer([s], .never); place.say(Steering.said(.never, 0)) }
             #if os(macOS)
             case "keys": for c in with { press(String(c), 0) ; try? await Task.sleep(for: .milliseconds(30)) }

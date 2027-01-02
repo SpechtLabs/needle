@@ -21,6 +21,9 @@ struct HomePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 heading
+                #if os(iOS)
+                PutAway()
+                #endif
                 UnsavedCard()
                 if let top { Feature(label: top.id == last ? "Last played" : "Playlist", source: QueueSource(.playlist, id: top.id, title: top.name), songs: model.songs(top)) { place.open(.playlist(top.id)) } menu: { PlaylistMenu(playlist: top, rename: { renaming = top }, delete: { deleting = top }) } } else { First() }
                 DescribeLine()

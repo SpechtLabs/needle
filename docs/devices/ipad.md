@@ -26,6 +26,8 @@ The player sits on a card below the page, with the cover, the controls and, if t
 ![needle on an upright iPad: the sidebar, a playlist, and the player on a card under it](/images/ipad-dark.png)
 
 @tab In a narrow window
+When the music is paused, swipe the cover on the card down to put the card away. Home keeps the song, and the card is back when something plays.
+
 Next to another app, in a window narrower than 740 points, needle looks and works as [on an iPhone](iphone.md). Make the window wider, and the sidebar comes back.
 :::
 

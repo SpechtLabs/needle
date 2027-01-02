@@ -6,6 +6,19 @@ Since 2027-01-01 what isn't saved is found again on Home, above the playlists, i
 
 Not tried: speaking into the real remote, since the simulator takes typed words only, and whether German is understood while the Apple TV's language is English. The text entry says "Hold to dictate in English" on an English system.
 
+## The bar with the song
+
+Since 2027-01-02 the bar above the tabs makes room (`App/needle/Touch/PlayerBar.swift`; the web player has the same in `web/src/ui/bar.ts`). Scrolling down folds the tabs, and the bar drops between the two buttons that are left. Paused, it can be swiped down; Home keeps the song, and playing brings the bar back. On an upright iPad the card under the page goes the same way.
+
+Why like this: Apple Music folds its bar too. YouTube Music's old swipe down also emptied the queue, so here the queue stays. In podcast apps people ask for a way to close a paused bar, and others fear losing their place, so Home keeps it.
+
+- The system doesn't say when the tabs are folded, so `TabWatch` looks at which parts of the tab bar are visible. If a later iOS builds it differently, the bar stays above the tabs.
+- Each page sets the room for the bar aside itself. Set on the navigation stack it didn't reach the list of a playlist, and the last rows lay under the bar for good.
+- With VoiceOver on, the tabs don't fold: iOS 27 leaves folded ones out of the accessibility tree.
+- On the outer screen of an iPhone Duo the tabs stand at the side and never fold.
+
+`testBarFolds` and `testBarGoesWhenPaused` check it on iOS 26.2 and 27.3. Looked at on iPhone and iPad in light, on iPhone also in dark, with large text and on its side. Not tried on a real phone.
+
 ## The Playlists page
 
 Since 2027-01-01 it starts with the four playlists played last, each with a play button (two by two; on a phone the second pair is a swipe away), then Favorites as a large card in its cover's colour, and then the rest, sorted by name, last played or last changed (`PlaylistsPage.swift`; the web player has the same). `-situation many` fills the demo with eleven playlists. Apple TV keeps its own list.

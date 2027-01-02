@@ -68,6 +68,12 @@ Tap the song above the tabs. In the player, a swipe across the cover goes to the
 
 The card with the next song opens the queue. Drag its songs by the handle to change their order, or swipe left to take one out.
 
+## The song above the tabs
+
+Scroll down a page, and the tabs fold into two buttons with the song between them, so more of the list shows. Scroll up, or tap the left button, and they're back.
+
+When the music is paused, swipe the song down to put it away, or hold it and choose **Put Away**. The queue stays as it is, and the song waits at the top of Home. It's above the tabs again as soon as something plays. While music plays, it can't be put away.
+
 ## Lock Screen and widgets
 
 The Lock Screen, Control Center, your headphones and a car over Bluetooth all control needle. There's no CarPlay app.

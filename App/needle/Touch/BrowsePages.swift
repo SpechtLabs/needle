@@ -383,9 +383,10 @@ struct Dock: View {
     @Environment(Place.self) private var place
     @Environment(\.colorScheme) private var scheme
     @State private var edge: Ground?
+    @State private var pull = 0.0
     var body: some View {
         let g = (edge ?? .plain).fitting(isDark: scheme == .dark)
-        if let s = model.currentSong {
+        if let s = model.currentSong, !place.isAway || model.isPlaying {
             Group {
                 if isLarge {
                     HStack(alignment: .top, spacing: 0) {
@@ -413,14 +414,15 @@ struct Dock: View {
             }
             .foregroundStyle(g.ink, g.ink.opacity(0.75), g.ink.opacity(0.3)).background(g.color, in: .rect(cornerRadius: 24)).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Color.needle, lineWidth: 1.5).allowsHitTesting(false) }.environment(\.colorScheme, g.isDark ? .dark : .light)
             .padding(.horizontal, 14).padding(.bottom, 10).edge(of: model.currentAlbum, $edge).animation(.easeOut(duration: 0.4), value: edge)
+            .offset(y: pull).opacity(1 - min(0.6, pull / 200)).transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
     /// Its corners run parallel to the card's, 24 less the space between them.
     private func sleeve(_ side: Double) -> some View {
-        Button { place.showsPlayer = true } label: { Cover(album: model.currentAlbum, size: .full).frame(width: side, height: side).clipShape(.rect(cornerRadius: isLarge ? 8 : 10, style: .continuous)) }.buttonStyle(.plain).matchedTransitionSource(id: "sleeve", in: space).accessibilityLabel("Now Playing")
+        Button { place.showsPlayer = true } label: { Cover(album: model.currentAlbum, size: .full).frame(width: side, height: side).clipShape(.rect(cornerRadius: isLarge ? 8 : 10, style: .continuous)) }.buttonStyle(.plain).matchedTransitionSource(id: "sleeve", in: space).accessibilityLabel("Now Playing").modifier(PullAway(moves: $pull))
     }
     private func names(_ s: Song, _ size: Double) -> some View {
-        VStack(alignment: .leading, spacing: 1) { Text(s.title).headline(size).lineLimit(isLarge ? 2 : 1); (model.controlled.map { Text("\(s.artist ?? ""), \($0.place)") } ?? Text(s.artist ?? "")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+        VStack(alignment: .leading, spacing: 1) { Text(s.title).headline(size).lineLimit(isLarge ? 2 : 1); (model.controlled.map { Text("\(s.artist ?? ""), \($0.place)") } ?? Text(s.artist ?? "")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }.contentShape(.rect).modifier(PullAway(moves: $pull))
     }
     private var queueButton: some View { Button("Queue", systemImage: "list.bullet") { place.open(.upNext) }.labelStyle(.iconOnly).font(.system(size: 19, weight: .medium)).buttonStyle(.plain).frame(width: 44, height: 44).contentShape(.rect) }
 
