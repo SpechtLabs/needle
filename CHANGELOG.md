@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.10](https://github.com/SpechtLabs/needle/compare/v0.1.9...v0.1.10) (2027-01-02)
+
+
+### Features
+
+* let the bar with the song make room, and be put away when paused ([d0c3564](https://github.com/SpechtLabs/needle/commit/d0c35642113d7688094e137385d1d6688c6ba62d))
+
 ## [0.1.9](https://github.com/SpechtLabs/needle/compare/v0.1.8...v0.1.9) (2027-01-01)
 
 

@@ -1,2 +1,2 @@
 // release-please writes the version here. The build number for TestFlight counts commits, see scripts/testflight.sh.
-MARKETING_VERSION = 0.1.9 // x-release-please-version
+MARKETING_VERSION = 0.1.10 // x-release-please-version
